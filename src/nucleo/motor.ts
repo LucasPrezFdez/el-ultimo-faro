@@ -756,7 +756,7 @@ export class Juego {
     if (ya) {
       if (this.enFase && e !== 'aturdido') ya.nuevo = true;
       ya.turnos = Math.max(ya.turnos, turnos);
-      ya.pot = e === 'veneno' || e === 'sangrado' ? Math.min(ya.pot + pot, Math.max(12, pot)) : Math.max(ya.pot, pot);
+      ya.pot = e === 'veneno' || e === 'sangrado' ? Math.min(ya.pot + pot, Math.max(s ? 12 : EQ.venenoTope, pot)) : Math.max(ya.pot, pot);
     } else c.estados.push(this.enFase && e !== 'aturdido' ? { e, turnos, pot, nuevo: true } : { e, turnos, pot });
     if (e === 'quemado' || e === 'cegado') this.vis = null;
     if (s && (e === 'aturdido' || e === 'miedo') && s.intencion.tipo === 'habilidad') s.intencion = INTENCION_NULA();

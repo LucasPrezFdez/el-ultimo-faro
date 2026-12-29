@@ -1,5 +1,6 @@
 // Mide lo que aporta cada talento y objeto: lo regala al empezar y compara con las mismas semillas sin él.
 // Uso: node tools/valor.ts [--n 198] [--hilos 8] [--solo id,id] [--salida valor.tmp.json]
+import { appendFileSync } from 'node:fs';
 import { writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
@@ -86,6 +87,9 @@ if (!isMainThread) {
     };
     w.on('message', (m: Medida) => {
       hechas.push(m);
+      // Rastro parcial: si se corta, no se pierde lo medido.
+      appendFileSync(`${arg('salida', 'valor.tmp.json')}l`, `${JSON.stringify(m)}\n`);
+      process.stderr.write(`${hechas.length}/${total}\n`);
       if (!m.id) base.set(m.clases.join(), m);
       if (hechas.length === total) termina();
       da();

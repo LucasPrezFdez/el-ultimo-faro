@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 245 · Pendientes: 5 · Total: 250
+Hechas: 247 · Pendientes: 3 · Total: 250
 
 ## Cimientos
 
@@ -290,11 +290,11 @@ Hechas: 245 · Pendientes: 5 · Total: 250
 - [x] **T231** (P0) Botín con las reliquias llenas en dos pasos. *Criterio:* qué cojo y luego cuál quito; nunca más de cinco opciones.
 - [x] **T232** (P1) El golpe de la Pirotécnica es físico y prende. *Criterio:* hace daño normal a los inmunes al fuego.
 - [x] **T233** (P1) Rasgo de la Pirotécnica exacto. *Criterio:* dice que solo cubre suelo en llamas y quemaduras.
-- [ ] **T234** (P1) Los jefes de las etapas 3 y 4 aguantan más que los anteriores. *Criterio:* vida creciente por etapa y letalidad entre el 5 % y el 20 %.
+- [x] **T234** (P1) Los jefes de las etapas 3 y 4 aguantan más que los anteriores. *Criterio:* vida creciente por etapa y letalidad entre el 5 % y el 20 %.
 - [x] **T235** (P1) Consumible con la bolsa llena. *Criterio:* se ofrece cambiar, fundir o dejar.
 - [x] **T236** (P1) La tienda vende reliquias con los huecos llenos. *Criterio:* tras pagar se elige cuál quitar.
 - [x] **T237** (P1) Un buhonero garantizado por etapa. *Criterio:* está en la segunda planta de cada bioma.
-- [ ] **T238** (P1) Santuario con dos opciones comparables. *Criterio:* el bot experto elige cada una al menos el 25 % de las veces.
+- [x] **T238** (P1) Santuario con dos opciones comparables. *Criterio:* el bot experto elige cada una al menos el 25 % de las veces.
 - [x] **T239** (P1) Saltar o embestir cuenta como moverse. *Criterio:* el Rey de los Cimientos pierde la coraza tras su salto.
 - [x] **T240** (P0) Intro nunca gasta un consumible que no se ha señalado. *Criterio:* navegador, tras usar uno con ratón.
 - [x] **T241** (P0) Explorar avisa y para a 40 y 20 turnos de la marea y con poca luz. *Criterio:* test; va antes al cofre visto y no gasta aceite que no cabe.

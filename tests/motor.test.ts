@@ -1073,3 +1073,22 @@ describe('segunda revisión', () => {
     expect(s.movido).toBe(true);
   });
 });
+
+describe('los jefes crecen', () => {
+  it('ninguno aguanta menos que los de la etapa anterior', () => {
+    const vida = (b: string, piso: number) => JEFES.filter((x) => x.bioma === b).map((x) => x.vida * (1 + EQ.vidaJefePorPiso * piso));
+    const biomas = [...new Set(JEFES.map((x) => x.bioma))];
+    expect(biomas).toHaveLength(5);
+    for (let e = 1; e < 5; e++) expect(Math.min(...vida(biomas[e]!, e * 3 + 2))).toBeGreaterThan(Math.max(...vida(biomas[e - 1]!, e * 3 - 1)));
+  });
+});
+
+describe('veneno', () => {
+  it('se acumula, con un tope más bajo para el jugador', () => {
+    const j = sala();
+    const s = pon(j, SIMPLE, este, { vida: 500 });
+    for (let k = 0; k < 9; k++) for (const c of [j.jug, s]) j.pon(c, 'veneno', 3, 2);
+    expect(j.pot(j.jug, 'veneno')).toBe(EQ.venenoTope);
+    expect(j.pot(s, 'veneno')).toBe(12);
+  });
+});

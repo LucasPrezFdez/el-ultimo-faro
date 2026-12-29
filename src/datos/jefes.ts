@@ -99,7 +99,7 @@ export const JEFES: DefJefe[] = [
   {
     id: 'caldera_madre', nombre: 'Caldera Madre', titulo: 'La que calienta el fondo', bioma: 'maquinas',
     sabor: 'Derrama, y luego escupe brasas. Sal del aceite antes de que prenda.',
-    vida: 112, dano: 8, armadura: 1, conducta: 'cuerpo', rasgos: ['pesado'], resiste: { fuego: 100, frio: -40 }, peso: 3,
+    vida: 118, dano: 8, armadura: 1, conducta: 'cuerpo', rasgos: ['pesado'], resiste: { fuego: 100, frio: -40 }, peso: 3,
     habilidades: [purga, derrame, escupitajo, golpe('Chapa ardiente', [dano(0.9, 'fuego')])],
     fases: [{ hasta: 0.45, nombre: 'Sobrepresión', alEntrar: [{ t: 'superficie', s: 'fuego', turnos: 4, radio: 2, en: 'yo' }, { t: 'invoca', id: 'aceitera_viva', n: 1 }], habilidades: [sobrepresion, purga, derrame, escupitajo, golpe('Chapa ardiente', [dano(1, 'fuego')])] }],
     aspecto: { cuerpo: 'caldera', tono: '#d86038', tono2: '#ffe080', detalle: ['corona', 'remaches'], escala: 1.7 },
@@ -107,7 +107,7 @@ export const JEFES: DefJefe[] = [
   {
     id: 'regulador', nombre: 'El Regulador', titulo: 'Todo a su par exacto', bioma: 'maquinas',
     sabor: 'Rueda de pared a pared. Las columnas lo paran; el vapor también le quema.',
-    vida: 136, dano: 10, armadura: 2, conducta: 'cuerpo', rasgos: ['pesado'], resiste: { rayo: 50, fuego: -20 }, peso: 3,
+    vida: 126, dano: 10, armadura: 2, conducta: 'cuerpo', rasgos: ['pesado'], resiste: { rayo: 50, fuego: -20 }, peso: 3,
     habilidades: [ajuste, rodada, dientes, golpe('Engranar', [dano(0.9)])],
     fases: [{ hasta: 0.5, nombre: 'Fuera de tolerancia', alEntrar: [{ t: 'invoca', id: 'rueda_suelta', n: 2 }], habilidades: [campoRayo, rodada, dientes, golpe('Engranar', [dano(1)])] }],
     aspecto: { cuerpo: 'engranaje', tono: '#e0b050', tono2: '#80e0ff', detalle: ['corona', 'brillo'], escala: 1.7 },
@@ -115,7 +115,7 @@ export const JEFES: DefJefe[] = [
   {
     id: 'madreperla', nombre: 'Madreperla', titulo: 'Lo que guarda no es tuyo', bioma: 'coral',
     sabor: 'Clavada en el suelo, dispara perlas en línea y siembra esporas. Entra entre una y otra.',
-    vida: 100, dano: 6, armadura: 1, conducta: 'estatico', rasgos: ['pesado'], resiste: { veneno: 100 }, peso: 3,
+    vida: 108, dano: 5.5, armadura: 1, conducta: 'estatico', rasgos: ['pesado'], resiste: { veneno: 100 }, peso: 3,
     habilidades: [cerrarse, cepo, perla, esporas],
     fases: [{ hasta: 0.5, nombre: 'Abierta de par en par', alEntrar: [{ t: 'estado', e: 'fragil', turnos: 8, a: 'yo' }, { t: 'invoca', id: 'pez_espora', n: 1 }], habilidades: [{ ...cepo, radio: 2, alcance: 2, carga: 2, efectos: [dano(2.1)] }, { ...perla, recarga: 1 }, invocar('cria', 'Soltar crías', 'erizo_suelto', 1, 13), { ...esporas, radio: 2 }] }],
     aspecto: { cuerpo: 'almeja', tono: '#f0a8d0', tono2: '#f8fff0', detalle: ['corona', 'brillo'], escala: 1.7 },
@@ -123,7 +123,7 @@ export const JEFES: DefJefe[] = [
   {
     id: 'rey_cangrejo', nombre: 'Rey de los Cimientos', titulo: 'Lleva el arrecife a cuestas', bioma: 'coral',
     sabor: 'Quieto es una muralla. Oblígalo a caminar y golpea cuando se mueva.',
-    vida: 104, dano: 7, armadura: 1, conducta: 'cuerpo', rasgos: ['acorazado', 'pesado'], resiste: { rayo: -25 }, peso: 3,
+    vida: 108, dano: 6.5, armadura: 1, conducta: 'cuerpo', rasgos: ['acorazado', 'pesado'], resiste: { rayo: -25 }, peso: 3,
     habilidades: [salto, pinza, burbujas, golpe('Tenaza', [dano(0.9)])],
     fases: [{ hasta: 0.5, nombre: 'Muda de concha', alEntrar: [{ t: 'escudo', n: 20 }, { t: 'invoca', id: 'cangrejo_ermitano', n: 1 }], habilidades: [{ ...salto, recarga: 4 }, pinza, { ...burbujas, recarga: 4 }, golpe('Tenaza', [dano(1), { t: 'estado', e: 'sangrado', turnos: 3, pot: 2 }])] }],
     aspecto: { cuerpo: 'cangrejo', tono: '#ff7858', tono2: '#ffe8a0', detalle: ['corona', 'percebes'], escala: 1.7 },
