@@ -109,7 +109,7 @@ export const RECETAS = {
   sup_luz: R(1, 0.5, tono('triangle', 1047, 1319, 0.4, 0.17, { atq: 0.09 }), tono('sine', 1568, 1568, 0.45, 0.1, { en: 0.09, atq: 0.09 })),
   bajar: R(3, 0.55, ruido(300, 130, 0.14, 0.5), ruido(270, 120, 0.14, 0.44, { en: 0.2 }), ruido(240, 110, 0.14, 0.38, { en: 0.4 }), tono('sine', 196, 65, 1, 0.33, { en: 0.1, atq: 0.12 })),
   victoria: R(3, 0.65, campana(392, 1.4, 0.24, 0, 2), campana(494, 1.4, 0.22, 0.2, 2), campana(587, 1.4, 0.22, 0.4, 2), campana(784, 2.2, 0.26, 0.65, 2), tono('triangle', 196, 196, 2.6, 0.26, { atq: 0.35 })),
-  derrota: R(3, 0.75, tono('triangle', 220, 208, 0.9, 0.3, { atq: 0.05 }), tono('triangle', 175, 165, 1, 0.3, { en: 0.5, atq: 0.05 }), tono('sine', 82, 41, 2.2, 0.42, { en: 0.95, atq: 0.12 }), ruido(500, 90, 2.1, 0.3, { en: 0.8, atq: 0.4 })),
+  derrota: R(3, 0.75, tono('triangle', 220, 208, 0.9, 0.3, { atq: 0.05 }), tono('triangle', 175, 165, 1, 0.3, { en: 0.5, atq: 0.05 }), tono('sine', 82, 41, 1.95, 0.42, { en: 0.95, atq: 0.12 }), ruido(500, 90, 2.1, 0.3, { en: 0.8, atq: 0.4 })),
 
   // Interfaz
   ui_mover: R(0, 0, tono('triangle', 740, 740, 0.04, 0.2)),
