@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Secuencia } from '../src/ui/tablero/efectos.ts';
+import { escalaCifras, etiquetasZona, lugarCifra, tapa, type Golpe } from '../src/ui/tablero/cifras.ts';
+import { rombo } from '../src/nucleo/rejilla.ts';
 import { avisos, ruido } from '../src/ui/tablero/paleta.ts';
 import { AJUSTES_BASE } from '../src/ui/ajustes.ts';
 
@@ -36,5 +38,52 @@ describe('avisos', () => {
     }
     expect(ruido(33, 2)).toBe(ruido(33, 2));
     expect(ruido(33, 2)).not.toBe(ruido(34, 2));
+  });
+});
+
+describe('cifras del tablero', () => {
+  const C = 10 * 21 + 10;
+  const zona = (l: number[], n = 14, en = 1) => new Map<number, Golpe>(l.map((p) => [p, { n, en }]));
+  it('una zona de 13 casillas lleva una sola cifra, en el centro', () => {
+    expect(etiquetasZona(zona(rombo(C, 2)), 0, new Set())).toEqual([{ p: C, n: 14, en: 1, mia: false }]);
+  });
+  it('evita tapar a quien está en el centro y une las diagonales', () => {
+    const [e, ...resto] = etiquetasZona(zona(rombo(C, 2), 5, 2), 0, new Set([C]));
+    expect(resto).toHaveLength(0);
+    expect(e!.p).not.toBe(C);
+    expect(etiquetasZona(zona([C, C + 22, C + 44]), 0, new Set())).toHaveLength(1);
+  });
+  it('separa las partes con distinto daño o distinto plazo y las zonas alejadas', () => {
+    const m = zona([C, C + 1, C + 2]);
+    m.set(C + 1, { n: 20, en: 1 });
+    expect(etiquetasZona(m, 0, new Set())).toHaveLength(3);
+    expect(etiquetasZona(zona([C, C + 5]), 0, new Set())).toHaveLength(2);
+    // El borde derecho no toca el izquierdo de la fila siguiente.
+    expect(etiquetasZona(zona([9 * 21 + 20, 10 * 21]), 0, new Set())).toHaveLength(2);
+  });
+  it('si la zona te alcanza, la cifra es la tuya y cae fuera de tu cuerpo', () => {
+    expect(etiquetasZona(zona(rombo(C, 1)), C + 1, new Set([C + 1]))).toEqual([{ p: C + 1, n: 14, en: 1, mia: true }]);
+    for (const oc of [[], [C - 21], [C - 21, C + 21], [C - 21, C + 21, C + 1], [C - 21, C + 21, C + 1, C - 1]]) {
+      const [x, y] = lugarCifra(C, new Set(oc));
+      expect(Math.max(Math.abs(x), Math.abs(y))).toBeGreaterThan(0.7);
+      const vecino = C + Math.sign(x) + Math.sign(y) * 21;
+      if (oc.length < 4) expect(oc).not.toContain(vecino);
+    }
+    expect(lugarCifra(10, new Set())[1]).toBeGreaterThan(0);
+  });
+  it('las cifras crecen con el texto y en pantallas pequeñas, con tope', () => {
+    expect(escalaCifras(1, 40)).toBe(1);
+    expect(escalaCifras(0.85, 40)).toBe(1);
+    expect(escalaCifras(1.5, 40)).toBe(1.5);
+    expect(escalaCifras(1, 18)).toBeCloseTo(1.3);
+    expect(escalaCifras(1.5, 18)).toBe(1.9);
+  });
+  it('un jefe tapa a quien queda detrás, no a los de su fila ni a los de delante', () => {
+    expect(tapa(C, C - 21, 2.2)).toBe(true);
+    expect(tapa(C, C - 42, 2.2)).toBe(true);
+    expect(tapa(C, C - 63, 2.2)).toBe(false);
+    expect(tapa(C, C - 23, 2.2)).toBe(false);
+    expect(tapa(C, C + 1, 2.2)).toBe(false);
+    expect(tapa(C, C + 21, 2.2)).toBe(false);
   });
 });

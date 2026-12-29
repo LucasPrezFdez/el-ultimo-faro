@@ -1,4 +1,5 @@
 // Iconos de habilidades y objetos. `c` es el color de acento (rareza o clase).
+import { DIBUJOS_OBJETO } from './iconosObjeto.ts';
 import { claro, el, mezcla, oscuro, poli, puntas, rec, TINTA, type Kit } from './kit.ts';
 
 type Icono = (k: Kit, c: string) => void;
@@ -184,6 +185,7 @@ export const DIBUJOS: Record<string, Icono> = {
   jeringa: (k, c) => k.l('M10 90L30 70', H, 3).con((x) => { x.translate(50, 50); x.rotate(0.785); k.v(rec(-12, -26, 24, 48, 3), V, { sombra: 0 }).f(rec(-9, -4, 18, 23), c).v(rec(-16, -31, 32, 7, 2), H, { sombra: 2 }).l('M0 -32V-44', H, 6).l('M-10 -46H10', H, 6); }),
   polvora: (k, c) => k.v('M30 34Q8 56 16 82Q50 98 84 82Q92 56 70 34Z', M, { sombra: 8 }).v('M28 16Q50 26 72 16L68 36H32Z', M, { sombra: 3 }).t('M30 35H70', c, 7).f(el(50, 62, 13), TINTA).f(puntas(50, 62, 11, 5, 8), '#ffb03a'),
   ascua: (k, c) => k.brillo(50, 54, 48, c, 0.8).v(poli(24, 72, 18, 44, 42, 22, 76, 32, 84, 62, 60, 84), mezcla(c, '#7a2a1a', 0.5), { sombra: 7 }).t('M34 60L46 44L60 56L72 44M46 44L48 30M60 56L56 74', '#ffe07a', 5),
+  ...DIBUJOS_OBJETO,
   generico: (k, c) => k.v('M30 32Q12 52 14 72Q18 92 50 92Q82 92 86 72Q88 52 70 32Z', M, { sombra: 8 }).v('M28 14Q40 22 50 14Q60 22 72 14L68 32H32Z', M, { sombra: 3 }).t('M30 33H70', c, 7).v(puntas(50, 64, 16, 7, 4), c, { sombra: 3 }),
 };
 

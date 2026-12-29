@@ -21,6 +21,11 @@ export interface Escena {
   superficies?: boolean;
   marea?: boolean;
   turnos?: number;
+  /** Coloca a este jefe a dos casillas y marca con él una zona de `radio`. */
+  jefe?: string;
+  /** Casilla del jugador respecto al jefe. */
+  junto?: [number, number];
+  en?: number;
   ajustes?: Partial<Ajustes>;
 }
 
@@ -64,6 +69,16 @@ const banco = {
       for (let i = 0; i < 12; i++) banco.actua({ t: 'esperar' });
     }
     for (let i = 0; i < (e.turnos ?? 1); i++) j.actua({ t: 'esperar' });
+    if (e.jefe) {
+      j.g.seres = [];
+      const p = 9 * 21 + 10;
+      const s = j.invoca(e.jefe, p, 'enemigo', -1)!;
+      s.alerta = 2;
+      const [dx, dy] = e.junto ?? [0, 2];
+      j.jug.p = p + dx + dy * 21;
+      const h = j.habsDe(s).findIndex((x) => x.modo === 'fijado' && (x.uso ?? 'atacar') === 'atacar');
+      if (h >= 0) s.intencion = { ...s.intencion, tipo: 'habilidad', hab: h, en: e.en ?? 1, casillas: rombo(p + 21 * 2 + 1, 2) };
+    }
     if (e.explora) n.explorado.fill(1);
     j.refresca();
     lienzo.muestra(j);
