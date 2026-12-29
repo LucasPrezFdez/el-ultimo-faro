@@ -338,10 +338,10 @@ export interface HabEnemigo {
 
 /** Aspecto para el pintor de sprites. */
 export interface Aspecto {
-  cuerpo: string; // plantilla: ver ui/sprites
+  cuerpo: CuerpoSprite;
   tono: string; // color principal hex
   tono2: string; // color secundario hex
-  detalle?: string[]; // añadidos de la plantilla
+  detalle?: DetalleSprite[];
   escala?: number;
 }
 
@@ -529,3 +529,14 @@ export type Suceso =
   | { t: 'baja'; piso: number }
   | { t: 'invalida'; motivo: string }
   | { t: 'fin'; resultado: 'victoria' | 'derrota' };
+
+// ───────────────────────── Plantillas de sprites ─────────────────────────
+
+export type CuerpoSprite =
+  | 'cangrejo' | 'pez' | 'medusa' | 'fantasma' | 'marinero' | 'polilla' | 'arana' | 'gusano' | 'anguila' | 'erizo'
+  | 'pulpo' | 'estrella' | 'caracol' | 'gota' | 'farol' | 'espejo' | 'cristal' | 'ave' | 'rata' | 'escafandra'
+  | 'engranaje' | 'caldera' | 'automata' | 'torreta' | 'coral' | 'anemona' | 'hongo' | 'sirena' | 'rape' | 'calamar'
+  | 'ojo' | 'raya' | 'tiburon' | 'esqueleto' | 'sombra' | 'isopodo' | 'almeja' | 'mueble' | 'langosta' | 'manos';
+export type DetalleSprite =
+  | 'corona' | 'farol' | 'cuerno' | 'espinas' | 'cadena' | 'percebes' | 'dientes' | 'aletas' | 'capucha' | 'sombrero'
+  | 'tentaculos' | 'vapor' | 'grietas' | 'brillo' | 'algas' | 'remaches' | 'antenas' | 'alas' | 'baston' | 'ancla' | 'red' | 'muchosojos';
