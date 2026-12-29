@@ -269,6 +269,9 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
         if (s.id === -1) cura += s.n;
         else if (s.n > 2) di(`${el(s.id)} ${pl(s.id, 'recupera', 'recuperan')} ${s.n} de vida.`);
         break;
+      case 'resiste':
+        di(`${el(s.id)} ${pl(s.id, 'resiste', 'resisten')}: aguantará ${s.turnos} ${s.turnos === 1 ? 'turno' : 'turnos'} más.`);
+        break;
       case 'escudo':
         if (s.id === -1) di(`Ganas ${s.n} de escudo.`, 'bueno');
         break;

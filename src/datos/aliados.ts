@@ -4,7 +4,7 @@ import type { DefEnemigo } from '../nucleo/tipos.ts';
 export const ALIADOS: DefEnemigo[] = [
   {
     id: 'anima', nombre: 'Ánima de guardia', bioma: 'galeria', sabor: 'No recuerda su nombre, pero sí tu cara.',
-    vida: 20, dano: 4, conducta: 'cuerpo', rasgos: ['vuela'], resiste: { fisico: 25 }, peso: 1,
+    vida: 18, dano: 4, conducta: 'cobarde', rasgos: ['vuela', 'regenera'], resiste: { fisico: 25 }, peso: 1,
     habilidades: [{ id: 'toque', nombre: 'Toque frío', modo: 'seguido', forma: 'ser', alcance: 1, efectos: [{ t: 'dano', esc: 1, tipo: 'sombra' }] }],
     aspecto: { cuerpo: 'fantasma', tono: '#9fe8e0', tono2: '#e8fffb' },
   },
