@@ -1,0 +1,44 @@
+// Constantes de equilibrio en un único sitio: el simulador las ajusta.
+import type { Clase } from './tipos.ts';
+
+export const EQ = {
+  farolRadio: [0, 3, 6],
+  farolGasto: [0, 0.25, 0.5],
+  deteccion: [2, 5, 8],
+  gastoFosa: 1.5,
+  costeGolpe: 1,
+  /** Cauterizar: luz que gasta y vida que da (más % de la máxima). */
+  cauterizaLuz: 14,
+  cauterizaVida: 6,
+  cauterizaPct: 0.14,
+  /** Escalado enemigo por planta. */
+  vidaPorPiso: 0.17,
+  danoPorPiso: 0.085,
+  vidaJefe: 1,
+  danoOscuro: 1.3,
+  golpeDesprevenido: 2,
+  /** Presupuesto de enemigos: base + porPiso × planta. */
+  presupuesto: 8,
+  presupuestoPorPiso: 0.55,
+  luzAlBajar: 22,
+  vidaAlBajar: 0.1,
+  luzFanal: 25,
+  ascuas: [2, 3, 5],
+  marea: 120,
+  mareaJefe: 170,
+  mareaRitmo: 3,
+  renunciaLuz: 25,
+  fundir: { comun: 12, raro: 20, epico: 32, abisal: 40 },
+  precio: { comun: 14, raro: 26, epico: 44, abisal: 40 },
+  escalaNivel: 0.35,
+};
+
+/** Ajuste fino por clase obtenido con el simulador: % de vida y de daño hecho. */
+export const AJUSTE: Record<Clase, { vida: number; dano: number }> = {
+  farero: { vida: 1, dano: 1 },
+  arponera: { vida: 1, dano: 1 },
+  buzo: { vida: 1, dano: 1 },
+  pirotecnica: { vida: 1, dano: 1 },
+  contrabandista: { vida: 1, dano: 1 },
+  medium: { vida: 1, dano: 1 },
+};
