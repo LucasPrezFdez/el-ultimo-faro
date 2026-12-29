@@ -17,7 +17,7 @@ export function torre(planta: number, encendida = false): SVGElement {
   const parada = (o: number, c: string, a = 1) => s('stop', { offset: o, 'stop-color': c, 'stop-opacity': a });
   const svg = s(
     'svg',
-    { viewBox: `0 0 ${W} 960`, class: 'torre', role: 'img', 'aria-label': 'Un faro construido del revés: la torre baja desde la superficie hacia el fondo del mar', preserveAspectRatio: 'xMidYMin slice' },
+    { viewBox: `0 0 ${W} 950`, class: 'torre', role: 'img', 'aria-label': 'Un faro construido del revés: la torre baja desde la superficie hacia el fondo del mar', preserveAspectRatio: 'xMidYMin meet' },
     s('defs', {},
       s('linearGradient', { id: 'tMar', x1: 0, y1: 0, x2: 0, y2: 1 }, parada(0, '#1d5560'), parada(0.35, '#0e323d'), parada(1, '#040d12')),
       s('linearGradient', { id: 'tPiedra', x1: 0, y1: 0, x2: 1, y2: 0 }, parada(0, '#0c2028'), parada(0.3, '#3d5b5e'), parada(0.55, '#5c7470'), parada(1, '#0b1c23')),
@@ -25,14 +25,14 @@ export function torre(planta: number, encendida = false): SVGElement {
       s('radialGradient', { id: 'tHalo' }, parada(0, '#ffd27a', 0.95), parada(0.25, '#f0a63c', 0.5), parada(1, '#f0a63c', 0)),
       s('linearGradient', { id: 'tHaz', x1: 0, y1: 0, x2: 1, y2: 0 }, parada(0, '#ffd27a', 0.55), parada(1, '#ffd27a', 0)),
     ),
-    s('rect', { width: W, height: 960, fill: 'url(#tMar)' }),
-    s('rect', { width: W, height: 92, fill: '#0a171d' }),
+    s('rect', { x: -900, width: 2220, height: 1400, fill: 'url(#tMar)' }),
+    s('rect', { x: -900, width: 2220, height: 92, fill: '#0a171d' }),
     s('circle', { cx: 330, cy: 40, r: 15, fill: '#d9d2bd', opacity: 0.8 }),
   );
   // Superficie
   for (const [y, o] of [[92, 0.9], [101, 0.45], [113, 0.22]] as const) {
-    let d = `M0 ${y}`;
-    for (let x = 0; x < W; x += 42) d += ` q 10.5 -7 21 0 t 21 0`;
+    let d = `M-882 ${y}`;
+    for (let x = -882; x < 1300; x += 42) d += ` q 10.5 -7 21 0 t 21 0`;
     svg.append(s('path', { d, fill: 'none', stroke: '#9cc7bd', 'stroke-width': 2, opacity: o }));
   }
   // Cimientos que asoman: el edificio cuelga de la roca
@@ -59,15 +59,15 @@ export function torre(planta: number, encendida = false): SVGElement {
     s('rect', { x: cx - 40, y: fondo + 14, width: 80, height: 50, fill: encendida ? '#ffe2a0' : '#14313a', stroke: '#b98b3e', 'stroke-width': 3 }),
     s('path', { d: `M${cx - 13} ${fondo + 14} v50 M${cx + 13} ${fondo + 14} v50`, stroke: '#b98b3e', 'stroke-width': 2 }),
     s('path', { d: `M${cx - 46} ${fondo + 64} h92 l-46 34 Z`, fill: '#8a6529' }),
-    s('rect', { y: arriba, width: W, height: 960 - arriba, fill: 'url(#tHondo)' }),
+    s('rect', { x: -900, y: arriba, width: 2220, height: 1400 - arriba, fill: 'url(#tHondo)' }),
   );
   if (encendida) {
     svg.append(
-      s('path', { d: `M${cx + 30} ${fondo + 38} L${W} ${fondo - 70} V${fondo + 160} Z`, fill: 'url(#tHaz)' }),
-      s('path', { d: `M${cx - 30} ${fondo + 38} L0 ${fondo - 70} V${fondo + 160} Z`, fill: '#ffd27a', opacity: 0.16 }),
+      s('path', { d: `M${cx + 30} ${fondo + 38} L900 ${fondo - 190} V${fondo + 300} Z`, fill: 'url(#tHaz)' }),
+      s('path', { d: `M${cx - 30} ${fondo + 38} L-480 ${fondo - 190} V${fondo + 300} Z`, fill: '#ffd27a', opacity: 0.16 }),
       s('circle', { cx, cy: fondo + 38, r: 170, fill: 'url(#tHalo)' }),
     );
   }
-  for (let i = 0; i < 16; i++) svg.append(s('circle', { cx: (i * 97) % W, cy: 160 + ((i * 211) % 760), r: 1.5 + (i % 4), fill: 'none', stroke: '#8fc0b8', opacity: 0.28, class: 'burbuja' }));
+  for (let i = 0; i < 16; i++) svg.append(s('circle', { cx: ((i * 173) % 900) - 240, cy: 160 + ((i * 211) % 760), r: 1.5 + (i % 4), fill: 'none', stroke: '#8fc0b8', opacity: 0.28, class: 'burbuja' }));
   return svg;
 }

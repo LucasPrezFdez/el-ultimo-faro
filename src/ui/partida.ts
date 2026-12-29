@@ -84,13 +84,13 @@ export class PantallaPartida {
       h('div', { clase: 'tanque', 'aria-hidden': 'true' }, h('span', { clase: 'tanque-asa' }), h('span', { clase: 'tanque-tapa' }), h('div', { clase: 'tanque-vidrio' }, z.tanque, z.llama), h('span', { clase: 'tanque-base' })),
       h('div', { clase: 'luz-cifra' }, z.luzN, z.luzMax),
     );
-    z.marco.append(this.canvas, z.guia, z.subtitulos);
+    z.marco.append(this.canvas, z.subtitulos);
     this.el = h(
       'main',
       { clase: `partida ${esTutorial ? 'partida-tutorial' : ''}` },
       h('h1', { clase: 'solo-lector', texto: 'Partida' }),
       h('section', { clase: 'lado lado-izq', 'aria-label': 'Farol y estado' }, z.luz, z.farol, z.vida, z.cauterizar, z.estados, z.equipo),
-      h('section', { clase: 'centro', 'aria-label': 'Planta' }, z.marco),
+      h('section', { clase: 'centro', 'aria-label': 'Planta' }, z.guia, h('div', { clase: 'hueco-tablero' }, z.marco)),
       h('section', { clase: 'mando', 'aria-label': 'Acciones' }, z.habs, z.cons, z.ordenes),
       h('section', { clase: 'lado lado-der', 'aria-label': 'Planta y bitácora' }, z.planta, z.ficha, z.bitacora),
     );
@@ -101,12 +101,19 @@ export class PantallaPartida {
   /** Se llama cuando el elemento ya está en el documento. */
   empieza(): void {
     this.lienzo.redimensiona();
+    let marco = 0;
     const ro = new ResizeObserver(() => {
-      this.lienzo.redimensiona();
-      this.pinta();
+      cancelAnimationFrame(marco);
+      marco = requestAnimationFrame(() => {
+        this.lienzo.redimensiona();
+        this.pinta();
+      });
     });
     ro.observe(this.z.marco);
-    this.limpieza.push(() => ro.disconnect());
+    this.limpieza.push(() => {
+      ro.disconnect();
+      cancelAnimationFrame(marco);
+    });
     this.recuerdaNombres();
     this.apunta([{ texto: `Planta ${this.j.nivel.piso + 1}. ${NOMBRE_BIOMA[this.j.nivel.bioma]}.`, tono: 'aviso' }]);
     this.refresca();
@@ -153,7 +160,8 @@ export class PantallaPartida {
     const mal = s.find((x) => x.t === 'invalida');
     if (mal && mal.t === 'invalida') {
       this.app.sonido.interfaz('error');
-      this.app.avisa(mal.motivo, '', 1800);
+      // Chocar con un muro ya suena: no hace falta además un cartel.
+      if (mal.motivo !== 'No se puede pasar') this.app.avisa(mal.motivo, '', 1800);
       this.refresca();
       return s;
     }
@@ -240,7 +248,7 @@ export class PantallaPartida {
     this.dialogo = abreDialogo({
       titulo: e.titulo,
       intro: e.texto,
-      clase: `papel eleccion-${e.tipo}`,
+      clase: `papel dialogo-eleccion eleccion-${e.tipo}`,
       cerrable: false,
       contenido: [h('div', { clase: 'opciones' }, ...e.opciones.map((o, i) => botonOpcion(o, i, () => elige(i)))), eq],
       pie: [h('p', { clase: 'pista', texto: `Vida ${this.j.jug.vida}/${this.j.vidaMax()} · Luz ${num(this.j.jug.luz)}/${this.j.luzMax()} · ${plural(this.j.jug.perlas, 'perla')}` })],
@@ -597,7 +605,7 @@ export class PantallaPartida {
       }
       const vida = this.j.jug.vida;
       const s = this.actua({ t: 'mover', a: p });
-      if (this.auto !== ficha) return;
+      if (this.auto !== ficha) break;
       if (!s.length || s.some((x) => x.t === 'invalida' || x.t === 'golpe' || x.t === 'baja' || (x.t === 'marea' && x.inicio)) || this.j.jug.vida < vida || this.j.eleccion) break;
       const ahora = new Set(enemigosALaVista(this.j));
       if ([...ahora].some((id) => !vistos.has(id))) {
@@ -653,6 +661,13 @@ export class PantallaPartida {
       return { validas: senala !== undefined ? [senala] : [], zona: [], cursor: this.encima, ...(c ? { camino: c } : {}) };
     }
     return senala !== undefined ? { validas: [senala], zona: [], cursor: -1 } : undefined;
+  }
+  /** Centro en pantalla de una casilla, para las pruebas automáticas. */
+  centroDe(p: number): { x: number; y: number } | null {
+    const r = this.canvas.getBoundingClientRect();
+    const l: [number, number][] = [];
+    for (let y = r.top + 1; y < r.bottom; y += 3) for (let x = r.left + 1; x < r.right; x += 3) if (this.lienzo.casillaEn(x, y) === p) l.push([x, y]);
+    return l.length ? { x: l.reduce((s, q) => s + q[0], 0) / l.length, y: l.reduce((s, q) => s + q[1], 0) / l.length } : null;
   }
   private pinta(): void {
     const c = this.capa();
@@ -729,7 +744,7 @@ export class PantallaPartida {
     const sube = m <= 0;
     const jefe = n.esJefe;
     rellena(this.z.planta, `${n.piso}|${Math.max(m, -1)}|${n.inundadas}|${j.jug.perlas}|${!!j.jefeVivo()}`, () => {
-      const agua = h('div', { clase: `marea ${sube ? 'marea-sube' : m <= 20 ? 'marea-cerca' : ''}` }, h('i'), h('span', { texto: this.tutorial ? 'Sin marea en el aprendizaje' : sube ? 'La marea sube' : `Marea en ${plural(m, 'turno')}` }));
+      const agua = h('div', { clase: `marea ${sube ? 'marea-sube' : m <= 20 ? 'marea-cerca' : ''}` }, h('i'), h('span', { texto: this.tutorial ? 'Sin marea' : sube ? 'La marea sube' : `Marea en ${plural(m, 'turno')}` }));
       (agua.firstElementChild as HTMLElement).style.width = `${this.tutorial ? 0 : sube ? 100 : Math.max(2, (1 - m / n.marea) * 100)}%`;
       return [
         h('div', { clase: 'plomada', role: 'img', 'aria-label': `Planta ${n.piso + 1} de ${PLANTAS}` }, ...Array.from({ length: PLANTAS }, (_, i) => h('i', { clase: `${i < n.piso ? 'pasada' : i === n.piso ? 'actual' : ''} ${esPisoJefe(i) ? 'de-jefe' : ''}` }))),
@@ -761,8 +776,9 @@ export class PantallaPartida {
       if (e.pointerType !== 'touch') return;
       largo = window.setTimeout(() => {
         // La pulsación larga enseña la ficha y anula el clic que vendría después.
-        b.addEventListener('click', (k) => k.stopImmediatePropagation(), { capture: true, once: true });
-        setTimeout(() => undefined, 0);
+        const anula = (k: Event) => k.stopImmediatePropagation();
+        b.addEventListener('click', anula, true);
+        window.addEventListener('pointerup', () => setTimeout(() => b.removeEventListener('click', anula, true), 60), { once: true });
         pon();
         this.abierta = true;
         this.z.ficha.classList.add('abierta');
@@ -883,7 +899,12 @@ export class PantallaPartida {
 
   private apunta(l: Linea[]): void {
     if (!l.length) return;
-    this.bitacora.push(...l);
+    for (const x of l) {
+      // Lo repetido se cuenta en la misma línea: «Recibes 2 de… ×3».
+      const u = this.bitacora.at(-1);
+      if (u && u.texto.replace(/ ×\d+$/, '') === x.texto) u.texto = `${x.texto} ×${Number(/ ×(\d+)$/.exec(u.texto)?.[1] ?? 1) + 1}`;
+      else this.bitacora.push({ ...x });
+    }
     if (this.bitacora.length > 400) this.bitacora.splice(0, this.bitacora.length - 400);
     const nuevas = l.length;
     const ult = this.bitacora.slice(-9);

@@ -46,6 +46,7 @@ export class App {
     const a = this.ajustes;
     const d = document.documentElement;
     d.style.setProperty('--escala', String(a.escalaTexto));
+    d.dataset.grande = a.escalaTexto > 1.15 ? 'si' : 'no';
     d.dataset.contraste = a.altoContraste ? 'alto' : 'normal';
     d.dataset.paleta = a.paleta;
     d.dataset.quieto = a.movimientoReducido ? 'si' : 'no';
@@ -72,6 +73,7 @@ export class App {
   }
   /** Nota visible unos segundos; también se anuncia. */
   avisa(texto: string, clase = '', ms = 2600): void {
+    for (const x of [...this.avisos.children]) if (x.textContent === texto) x.remove();
     const n = h('div', { clase: `aviso ${clase}`, texto });
     this.avisos.append(n);
     while (this.avisos.childElementCount > 3) this.avisos.firstElementChild!.remove();

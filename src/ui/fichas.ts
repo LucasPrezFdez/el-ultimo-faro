@@ -19,7 +19,9 @@ export const retratoSer = (id: string, tam = 56, silueta?: string) =>
   dibujo(tam, (c, t) => pintaSer(c, defSer(id).aspecto, t, { jefe: esJefe(defSer(id)), ...(silueta ? { silueta } : {}) }));
 export const retratoClase = (id: Clase, tam = 96) => dibujo(tam, (c, t) => pintaClase(c, id, t, { farol: 2 }), 'retrato');
 
-const reglas = (l: readonly string[]) => l.map((x) => h('li', { texto: x }));
+// El tipo ya figura en la cabecera de cada ficha.
+const sinTipo = (l: readonly string[]) => l.filter((x) => !/^(Pasiva|Pasivo|Un solo uso)\.$/.test(x));
+const reglas = (l: readonly string[]) => sinTipo(l).map((x) => h('li', { texto: x }));
 
 export function fichaHabilidad(id: string, nivel: number, extra?: string): HTMLElement {
   const d = habilidadNivel(id, nivel);
@@ -28,7 +30,6 @@ export function fichaHabilidad(id: string, nivel: number, extra?: string): HTMLE
     'article',
     { clase: 'ficha-cosa' },
     h('div', { clase: 'ficha-titulo' }, iconoHabilidad(id, 36), h('div', {}, h('h3', { texto: b.nombre }), h('p', { clase: 'ficha-tipo', texto: `Talento ${d.tipo === 'activa' ? 'activo' : 'pasivo'}, nivel ${nivel}` }))),
-    d.tipo === 'activa' ? h('p', { clase: 'ficha-coste', texto: `${d.luz ?? 0} de luz · recarga ${plural(d.recarga ?? 0, 'turno')}` }) : null,
     h('ul', { clase: 'reglas' }, ...reglas(describeHabilidad(id, nivel))),
     extra ? h('p', { clase: 'ficha-extra', texto: extra }) : null,
     b.sabor ? h('p', { clase: 'sabor', texto: b.sabor }) : null,
@@ -73,7 +74,7 @@ export function fichaDeCasilla(j: Juego, f: FichaCasilla): HTMLElement {
   mete(
     el,
     h('div', { clase: 'ficha-titulo' }, retratoSer(s.def, 56), h('div', {}, h('h3', { texto: f.titulo }), h('p', { clase: 'ficha-tipo', texto: `Vida ${s.vida} de ${s.vidaMax}${s.armadura ? ` · armadura ${s.armadura}` : ''}${s.escudo ? ` · escudo ${s.escudo}` : ''}` }), barraVida(s.vida, s.vidaMax))),
-    s.bando === 'enemigo' ? h('p', { clase: s.alerta < 2 ? 'intencion intencion-tranquila' : 'intencion', texto: s.alerta < 2 ? ALERTA[s.alerta] : describeIntencion(j, s) }) : h('p', { clase: 'intencion intencion-tranquila', texto: s.turnos > 0 ? `Lucha a tu lado ${plural(s.turnos, 'turno')} más.` : 'Lucha a tu lado.' }),
+    s.bando === 'enemigo' ? h('p', { clase: s.alerta < 2 || s.intencion.tipo !== 'habilidad' ? 'intencion intencion-tranquila' : 'intencion', texto: s.alerta < 2 ? ALERTA[s.alerta] : describeIntencion(j, s) }) : h('p', { clase: 'intencion intencion-tranquila', texto: s.turnos > 0 ? `Lucha a tu lado ${plural(s.turnos, 'turno')} más.` : 'Lucha a tu lado.' }),
     estadosEl(s.estados),
     h('ul', { clase: 'reglas reglas-menores' }, ...reglas(describeEnemigo(s.def))),
     d.sabor ? h('p', { clase: 'sabor', texto: d.sabor }) : null,
@@ -89,7 +90,7 @@ export function botonOpcion(o: Opcion, i: number, alElegir: () => void): HTMLBut
   const icono = r?.tipo === 'habilidad' ? iconoHabilidad(r.id, 44) : r?.tipo === 'objeto' ? iconoObjeto(r.id, 44) : null;
   const hab = r?.tipo === 'habilidad' ? habilidadNivel(r.id, r.nivel ?? 1) : null;
   const obj = r?.tipo === 'objeto' ? objeto(r.id) : null;
-  const datos = hab ? `${hab.tipo === 'activa' ? `Activo · ${hab.luz ?? 0} de luz · recarga ${hab.recarga ?? 0}` : 'Pasivo'}` : obj ? `${NOMBRE_HUECO[obj.hueco]}, ${NOMBRE_RAREZA[obj.rareza]}` : '';
+  const datos = hab ? `${o.detalle ? `${o.detalle} · ` : ''}${hab.tipo === 'activa' ? 'talento activo' : 'talento pasivo'}` : obj ? `${NOMBRE_HUECO[obj.hueco]}, ${NOMBRE_RAREZA[obj.rareza]}` : '';
   return h(
     'button',
     { clase: `opcion ${obj ? `rareza-${obj.rareza}` : ''} ${r ? '' : 'opcion-llana'}`, type: 'button', disabled: !o.disponible, onclick: alElegir },
@@ -99,8 +100,8 @@ export function botonOpcion(o: Opcion, i: number, alElegir: () => void): HTMLBut
       { clase: 'opcion-texto' },
       h('strong', { texto: o.texto }),
       datos ? h('span', { clase: 'opcion-datos', texto: datos }) : null,
-      ...lineas.map((l) => h('span', { clase: 'opcion-regla', texto: l })),
-      o.detalle && o.detalle !== sabor ? h('span', { clase: 'opcion-detalle', texto: o.detalle }) : null,
+      ...sinTipo(lineas).map((l) => h('span', { clase: 'opcion-regla', texto: l })),
+      o.detalle && !hab ? h('span', { clase: 'opcion-detalle', texto: o.detalle }) : null,
       sabor ? h('span', { clase: 'sabor', texto: sabor }) : null,
     ),
     i < 9 ? h('kbd', { 'aria-hidden': 'true', texto: String(i + 1) }) : null,

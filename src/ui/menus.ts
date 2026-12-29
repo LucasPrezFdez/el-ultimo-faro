@@ -49,7 +49,7 @@ export function pantallaMenu(app: App, nav: Navega): HTMLElement {
         { clase: 'menu-lista' },
         partida ? entrada('Continuar', `${clase(partida.jugador.clase).nombre}, planta ${partida.nivel.piso + 1}`, () => nav.continua(partida), 'entrada-principal', true) : null,
         nuevo ? entrada('Aprender el oficio', 'Una planta guiada, cinco minutos', nav.tutorial, 'entrada-principal', true) : null,
-        entrada('Bajar de nuevo', partida || nuevo ? '' : 'Elegir quién hace la guardia', () => void empezar(), partida || nuevo ? '' : 'entrada-principal', !partida && !nuevo),
+        entrada('Nueva guardia', partida || nuevo ? '' : 'Elegir quién hace la guardia', () => void empezar(), partida || nuevo ? '' : 'entrada-principal', !partida && !nuevo),
         nuevo ? null : entrada('Aprender el oficio', '', nav.tutorial),
         entrada('Códice', '', () => abreCodice(app)),
         entrada('Hoja de servicio', '', () => abreEstadisticas(app)),
@@ -207,7 +207,7 @@ export function abreOpciones(app: App, alCambiar?: () => void): void {
   const lista = <V extends string | number>(t: string, valor: V, ops: [V, string][], pon: (v: V) => void, nota = '') => {
     const i = `op${++id}`;
     const s = h('select', { id: i, onchange: () => { pon(ops[s.selectedIndex]![0]); guarda(); } }, ...ops.map(([v, x]) => h('option', { value: String(v), selected: v === valor }, x)));
-    return h('div', { clase: 'opcion-fila' }, h('label', { for: i }, t, nota ? h('small', { texto: nota }) : null), s);
+    return h('div', { clase: `opcion-fila ${nota ? 'opcion-ancha' : ''}` }, h('label', { for: i }, t, nota ? h('small', { texto: nota }) : null), s);
   };
   const teclas = h('div', { clase: 'teclas' });
   let esperando: string | null = null;

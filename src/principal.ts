@@ -52,5 +52,5 @@ nav.menu();
 
 // Solo para las pruebas automáticas: se activa con ?prueba en la dirección.
 if (new URLSearchParams(location.search).has('prueba')) {
-  Object.assign(window, { __faro: { juego: () => actual?.j ?? null, actua: (a: Accion) => actual?.actua(a) } });
+  Object.assign(window, { __faro: { juego: () => actual?.j ?? null, actua: (a: Accion) => actual?.actua(a), centro: (p: number) => actual?.centroDe(p) } });
 }
