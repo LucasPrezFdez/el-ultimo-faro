@@ -22,6 +22,29 @@ const lista = (l: string[]): string => {
   return `${l.slice(0, -1).join(', ')} ${/^h?i(?!e)/i.test(u) ? 'e' : 'y'} ${u}`;
 };
 
+// ───────────────────────── Artículos ─────────────────────────
+
+/** Acaban en -a y son masculinos, o al revés. Lo demás se deduce de la primera palabra. */
+const MASCULINOS: ReadonlySet<string> = new Set(['Vigía', 'Autómata']);
+const FEMENINOS: ReadonlySet<string> = new Set(['Humedad', 'Gran']);
+function genero(nombre: string): 'm' | 'f' | 'fp' {
+  const p = nombre.split(' ')[0]!;
+  if (p === 'Manos') return 'fp';
+  return FEMENINOS.has(p) || (p.endsWith('a') && !MASCULINOS.has(p)) ? 'f' : 'm';
+}
+/** «el Fogonero», «la Bobina», «las Manos del pecio». Los nombres propios y «Algo» van solos. */
+export function conArticulo(nombre: string): string {
+  if (nombre === 'Algo') return 'algo';
+  if (nombre === 'Madreperla') return nombre;
+  if (/^(El|La|Los|Las) /.test(nombre)) return minus(nombre);
+  if (nombre.startsWith('Ánima')) return `el ${nombre}`;
+  return `${{ m: 'el', f: 'la', fp: 'las' }[genero(nombre)]} ${nombre}`;
+}
+const conIndefinido = (nombre: string): string => `${nombre.startsWith('Ánima') ? 'un' : { m: 'un', f: 'una', fp: 'unas' }[genero(nombre)]} ${nombre}`;
+/** Contrae la preposición con el artículo: «del Fogonero». */
+export const de = (x: string): string => (x.startsWith('el ') ? `del ${x.slice(3)}` : `de ${x}`);
+export const enPlural = (x: string): boolean => /^(las|los) /.test(x);
+
 // ───────────────────────── Nombres ─────────────────────────
 
 export const NOMBRE_ESTADO: Record<Estado, string> = {
@@ -51,7 +74,7 @@ export const EXPLICA_ESTADO: Record<Estado, string> = {
 };
 export const NOMBRE_STAT: Record<Stat, string> = {
   vidaMax: 'vida máxima', luzMax: 'luz máxima', ataque: 'ataque', armadura: 'armadura', alcance: 'alcance del golpe', critico: 'probabilidad de crítico',
-  danoCritico: 'daño crítico', esquiva: 'esquiva', potencia: 'potencia', radio: 'radio del farol', consumo: 'gasto del farol', costeLuz: 'coste de las habilidades',
+  danoCritico: 'daño crítico', esquiva: 'esquiva', potencia: 'potencia', radio: 'radio del farol', consumo: 'gasto del farol', costeLuz: 'coste de los talentos',
   costeGolpe: 'coste del golpe', recarga: 'tiempo de recarga', cura: 'curación recibida', sigilo: 'sigilo', botin: 'calidad del botín', perlas: 'perlas obtenidas',
   espinas: 'espinas', resElemental: 'resistencia elemental', danoSuperficies: 'daño del terreno', aliados: 'fuerza de los aliados',
 };
@@ -75,18 +98,18 @@ export function textoMod(s: Stat, v: number): string {
     case 'critico': return `${signo(v)} % de probabilidad de crítico`;
     case 'danoCritico': return `${signo(v)} % de daño crítico`;
     case 'esquiva': return `${signo(v)} % de esquiva`;
-    case 'potencia': return `${signo(v)} % de daño con habilidades y consumibles`;
+    case 'potencia': return `${signo(v)} % de daño con talentos y consumibles`;
     case 'radio': return `${signo(v)} al radio del farol`;
     case 'consumo': return `el farol gasta un ${pct(a)} ${masMenos}`;
-    case 'costeLuz': return `las habilidades cuestan un ${pct(a)} ${masMenos}`;
+    case 'costeLuz': return `los talentos cuestan un ${pct(a)} ${masMenos}`;
     case 'costeGolpe': return `cada golpe básico cuesta ${num(a)} de luz ${masMenos}`;
-    case 'recarga': return `las habilidades tardan ${turnos(a)} ${masMenos} en recargarse`;
+    case 'recarga': return `los talentos tardan ${turnos(a)} ${masMenos} en recargarse`;
     case 'cura': return `${signo(v)} % de curación recibida`;
     case 'sigilo': return v < 0 ? `los enemigos te detectan desde ${casillas(a)} más lejos` : `los enemigos te detectan ${casillas(a)} más tarde`;
     case 'botin': return `${signo(v)} % de calidad del botín`;
     case 'perlas': return `${signo(v)} % de perlas`;
     case 'espinas': return `devuelves ${num(v)} de daño a quien te golpea de cerca`;
-    case 'resElemental': return v < 0 ? `un ${pct(a)} más de daño no físico recibido` : `un ${pct(a)} menos de daño no físico recibido`;
+    case 'resElemental': return v < 0 ? `recibes un ${pct(a)} más de daño no físico` : `recibes un ${pct(a)} menos de daño no físico`;
     case 'danoSuperficies': return `el terreno y las superficies te hacen un ${pct(a)} ${masMenos} de daño`;
     case 'aliados': return `${signo(v)} % de vida y daño de tus aliados`;
     default: return nunca(s);
@@ -137,7 +160,7 @@ function textoMomento(m: Momento): [cuando: string, plural: string] {
     case 'esquivar': return ['Al esquivar', 'esquivas'];
     case 'turno': return ['Cada turno', 'turnos'];
     case 'bajar': return ['Al llegar a una planta', 'plantas'];
-    case 'habilidad': return ['Al usar una habilidad', 'habilidades usadas'];
+    case 'habilidad': return ['Al usar un talento', 'talentos usados'];
     case 'cauterizar': return ['Al cauterizar', 'veces que cauterizas'];
     case 'mover': return ['Al moverte', 'pasos'];
     case 'cofre': return ['Al abrir un cofre', 'cofres abiertos'];
@@ -233,10 +256,10 @@ export function textoEfecto(e: Efecto, voz: Voz = 'habilidad', cifra?: CifraDano
     }
     case 'invoca': {
       const d = defSer(e.id);
-      const quien = e.n === 1 ? d.nombre : `${d.nombre} ×${e.n}`;
+      const quien = e.n === 1 ? conIndefinido(d.nombre) : `${d.nombre} ×${e.n}`;
       return `${enemigo ? 'llama' : 'llamas'} a ${quien}${e.turnos !== undefined && e.turnos > 0 ? ` durante ${turnos(e.turnos)}` : ''}${enemigo ? '' : ` (${d.vida} de vida y ${d.dano} de ataque en la primera planta)`}`;
     }
-    case 'recarga': return `tus habilidades en recarga avanzan ${turnos(e.n)}`;
+    case 'recarga': return `tus talentos en recarga avanzan ${turnos(e.n)}`;
     case 'mejoraGolpe': return `tu próximo golpe básico hace un ${pct(e.pct)} más de daño`;
     case 'revela': return 'descubres el mapa de la planta';
     case 'duerme': return `los enemigos a ${casillas(e.radio)} o menos, salvo los jefes, se duermen`;
@@ -275,7 +298,7 @@ export function textoGatillo(g: Gatillo): string {
   ].filter(Boolean);
   return `${cabeza}: ${g.efectos.map((e) => textoEfecto(e, 'gatillo')).join('; ')}${limites.length ? ` (${lista(limites)})` : ''}.`;
 }
-const textoModsSi = (m: ModsSi): string => `Mientras ${textoCondicion(m.si)}: ${describeMods(m.mods)}.`;
+const textoModsSi = (m: ModsSi): string => `${m.si === 'acabaDeMoverse' ? 'Si' : 'Mientras'} ${textoCondicion(m.si)}: ${describeMods(m.mods)}.`;
 
 function pasivos(x: { mods?: Mods; modsSi?: ModsSi[]; gatillos?: Gatillo[] }): string[] {
   const l: string[] = [];
@@ -290,7 +313,7 @@ function pasivos(x: { mods?: Mods; modsSi?: ModsSi[]; gatillos?: Gatillo[] }): s
 /** Frases cortas con las reglas exactas, sin el texto de ambiente. `real`: coste, recarga y daño ya con el equipo. */
 export function describeHabilidad(id: string, nivel = 1, real?: { luz: number; recarga: number; dano?: CifraDano }): string[] {
   const h = { ...habilidadNivel(id, nivel), ...(real ? { luz: real.luz, recarga: real.recarga } : {}) };
-  if (h.tipo === 'pasiva') return ['Pasiva.', ...pasivos(h)];
+  if (h.tipo === 'pasiva') return ['Pasivo.', ...pasivos(h)];
   const coste = h.luz ? `Cuesta ${h.luz} de luz` : 'No cuesta luz';
   const l = [`${coste}${h.recarga ? ` y tarda ${turnos(h.recarga)} en recargarse` : ''}.`];
   if (h.porPlanta) l.push(h.porPlanta === 1 ? 'Una vez por planta.' : `Hasta ${num(h.porPlanta)} veces por planta.`);
@@ -312,6 +335,9 @@ export function describeObjeto(id: string, cifra?: CifraDano): string[] {
   if (o.hueco === 'consumible') l.push('Un solo uso.');
   return l;
 }
+
+/** ¿Se usa sin gastar el turno? */
+export const esGratis = (x: { efectos?: Efecto[] }): boolean => (x.efectos ?? []).some((e) => e.t === 'turnoExtra');
 
 export const describePacto = (id: string): string[] => [...pasivos(pacto(id)), 'Dura hasta el final de la partida.'];
 
@@ -338,6 +364,27 @@ function secundarios(h: HabEnemigo): string {
 }
 const cuandoCae = (n: number): string => (n <= 1 ? 'próximo turno' : `dentro de ${turnos(n)}`);
 
+/** Turnos que faltan de verdad para que haga lo anunciado: quien va lento solo actúa uno de cada dos. */
+export function turnosHasta(j: Juego, s: Ser): number {
+  let quedan = Math.max(1, s.intencion.en);
+  const lento = s.estados.find((e) => e.e === 'lento');
+  const dura = lento ? lento.turnos + (lento.nuevo ? 1 : 0) : 0;
+  for (let k = 1; ; k++) if (!(k <= dura && (j.g.turno + k + s.id) % 2 === 0) && --quedan === 0) return k;
+}
+/** Hasta dónde llega un golpe que te sigue. */
+function siSigues(h: HabEnemigo): string {
+  const r = h.radio ?? 1;
+  switch (h.forma) {
+    case 'linea': return ` si sigues en línea recta, a ${casillas(h.alcance)} o menos`;
+    case 'cono': return ` si sigues dentro de su cono, de ${casillas(h.alcance)} de fondo`;
+    case 'nova': return r === 1 ? ' si sigues a su lado' : ` si sigues a ${casillas(r)} o menos`;
+    default: {
+      const n = h.alcance + (h.forma === 'area' ? r : 0);
+      return n === 1 ? ' si sigues a su lado' : ` si sigues a la vista, a ${casillas(n)} o menos`;
+    }
+  }
+}
+
 /** Qué va a hacer un ser que se ve bien, con su daño real. */
 export function describeIntencion(j: Juego, s: Ser): string {
   if (j.ve(s) < 2) return 'Está a oscuras: no se distingue qué prepara.';
@@ -345,7 +392,7 @@ export function describeIntencion(j: Juego, s: Ser): string {
   const i = s.intencion;
   if (s.bando === 'enemigo' && s.alerta === 0) return 'Duerme.';
   if (s.bando === 'enemigo' && s.alerta === 1) return 'Patrulla: aún no te ha descubierto.';
-  if (j.tiene(s, 'aturdido')) return 'Está aturdido y perderá el turno.';
+  if (j.tiene(s, 'aturdido')) return 'Perderá el turno por el aturdimiento.';
   if (i.tipo === 'nada') return 'No prepara nada.';
   if (i.tipo === 'mover') {
     if (j.tiene(s, 'miedo') || (def.conducta === 'cobarde' && s.vida < s.vidaMax * 0.4)) return 'Va a huir.';
@@ -354,15 +401,16 @@ export function describeIntencion(j: Juego, s: Ser): string {
   }
   const h = j.habsDe(s)[i.hab];
   if (!h) return 'No prepara nada.';
-  if (h.uso === 'propia') return `«${h.nombre}», ${cuandoCae(i.en)}: ${h.efectos.map((e) => textoEfecto(e, 'enemigo')).join('; ')}.`;
+  const cuando = cuandoCae(turnosHasta(j, s));
+  if (h.uso === 'propia') return `«${h.nombre}», ${cuando}: ${h.efectos.map((e) => textoEfecto(e, 'enemigo')).join('; ')}.`;
   const otro = i.objetivo >= 0 ? j.ser(i.objetivo) : undefined;
-  if (h.uso === 'ayudar') return `«${h.nombre}» para ${otro ? defSer(otro.def).nombre : 'un compañero'}, ${cuandoCae(i.en)}: ${h.efectos.map((e) => textoEfecto(e, 'enemigo')).join('; ')}.`;
-  if (s.bando === 'aliado') return `Va a usar «${h.nombre}»${otro ? ` contra ${defSer(otro.def).nombre}` : ''}.`;
+  if (h.uso === 'ayudar') return `«${h.nombre}» para ${otro ? conArticulo(defSer(otro.def).nombre) : 'un compañero'}, ${cuando}: ${h.efectos.map((e) => textoEfecto(e, 'enemigo')).join('; ')}.`;
+  if (s.bando === 'aliado') return `Va a usar «${h.nombre}»${otro ? ` contra ${conArticulo(defSer(otro.def).nombre)}` : ''}.`;
   const n = j.danoIntencion(s);
   const dano = n > 0 ? `${n} de daño` : 'sin daño';
-  if (h.modo === 'fijado') return `«${h.nombre}», ${cuandoCae(i.en)}: ${dano} en ${casillas(i.casillas.length)}.${secundarios(h)} No te sigue: sal de la zona marcada.`;
-  const donde = otro ? ` contra ${defSer(otro.def).nombre}` : ' si sigues a su alcance';
-  return `«${h.nombre}», ${cuandoCae(i.en)}: ${dano}${donde}.${secundarios(h)}`;
+  if (h.modo === 'fijado') return `«${h.nombre}», ${cuando}: ${dano} en ${casillas(i.casillas.length)}.${secundarios(h)} No te sigue: sal de la zona marcada.`;
+  const donde = otro ? ` contra ${conArticulo(defSer(otro.def).nombre)}` : siSigues(h);
+  return `«${h.nombre}», ${cuando}: ${dano}${donde}.${secundarios(h)}`;
 }
 
 function textoConducta(c: Conducta): string {

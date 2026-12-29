@@ -1,6 +1,7 @@
 // Avisos sobre el tablero: intenciones, estados, vida y puntería.
 // Regla: la información siempre va en forma o número, nunca solo en color.
 import { defSer } from '../../datos/catalogo.ts';
+import { turnosHasta } from '../../datos/textos.ts';
 import type { Juego } from '../../nucleo/motor.ts';
 import { distancia, xDe, yDe } from '../../nucleo/rejilla.ts';
 import type { Estado, Ser } from '../../nucleo/tipos.ts';
@@ -48,7 +49,7 @@ export function pintaFijadas(ctx: Ctx, j: Juego, c: number, av: Avisos, pulso: n
     if (s.bando !== 'enemigo' || s.intencion.tipo !== 'habilidad' || j.ve(s) !== 2) continue;
     const h = j.habsDe(s)[s.intencion.hab];
     if (!h || h.modo !== 'fijado' || (h.uso ?? 'atacar') !== 'atacar') continue;
-    for (const p of s.intencion.casillas) turnos.set(p, Math.min(turnos.get(p) ?? 9, s.intencion.en));
+    for (const p of s.intencion.casillas) turnos.set(p, Math.min(turnos.get(p) ?? 9, turnosHasta(j, s)));
   }
   for (const [p, en] of turnos) {
     const x = xDe(p) * c;
@@ -99,7 +100,7 @@ export function pintaFijadasNumeros(ctx: Ctx, j: Juego, c: number, av: Avisos, e
     const n = j.danoIntencion(s);
     for (const p of s.intencion.casillas) {
       const y = suma.get(p);
-      suma.set(p, { n: (y?.n ?? 0) + n, en: Math.min(y?.en ?? 9, s.intencion.en) });
+      suma.set(p, { n: (y?.n ?? 0) + n, en: Math.min(y?.en ?? 9, turnosHasta(j, s)) });
     }
   }
   for (const e of etiquetasZona(suma, j.jug.p, ocupadas)) {
@@ -233,14 +234,15 @@ export function pintaIntencion(ctx: Ctx, j: Juego, s: Ser, x: number, y: number,
     ctx.stroke();
   }
   if (et) texto(ctx, et, hx + c * 0.36, iy + c * 0.01, c * 0.28, '#fff', av.tinta, 'left');
-  if (it.en > 1) {
+  const en = turnosHasta(j, s);
+  if (en > 1) {
     const r2 = c * 0.15;
     ctx.fillStyle = av.tinta;
     ctx.beginPath();
     ctx.roundRect(hx + w - c * 0.04, hy - c * 0.02, c * 0.52, al * 0.95, al * 0.3);
     ctx.fill();
     reloj(ctx, hx + w + c * 0.14, hy + al * 0.46, r2 * 0.72, '#ffe9a8');
-    texto(ctx, `${it.en}`, hx + w + c * 0.36, hy + al * 0.48, c * 0.25, '#ffe9a8', av.tinta);
+    texto(ctx, `${en}`, hx + w + c * 0.36, hy + al * 0.48, c * 0.25, '#ffe9a8', av.tinta);
   }
 }
 

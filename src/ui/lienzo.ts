@@ -22,8 +22,8 @@ export interface CapaPunteria {
   zona: number[];
   /** Casilla del cursor; −1 = ninguna. */
   cursor: number;
-  /** Daño previsto por casilla. */
-  dano?: Map<number, number>;
+  /** Vida que perderá quien esté en cada casilla. */
+  dano?: Map<number, number | string>;
   /** Camino previsto al moverse con clic. */
   camino?: number[];
 }
@@ -83,6 +83,8 @@ export class Lienzo {
   private reloj = 0;
   private sucio = true;
   private vivo = true;
+  /** Casillas donde se vio por última vez a quien ahora no se ve. */
+  recuerdos: readonly number[] = [];
   private burbujas = Array.from({ length: 26 }, (_, i) => ({ a: ruido(i, 1) * TAU, d: ruido(i, 2), v: 0.03 + ruido(i, 3) * 0.05, r: 0.05 + ruido(i, 4) * 0.13, f: ruido(i, 5) }));
   private medida = { n: 0, ms: 0 };
   /** Milisegundos medios por dibujo desde la última puesta a cero, para las pruebas de rendimiento. */
@@ -574,9 +576,21 @@ export class Lienzo {
     // Seres, de arriba abajo.
     const orden = [...this.actores.values()].filter((a) => a.alfa > 0.02).sort((a, b) => Math.round(a.y) - Math.round(b.y) || +this.esJefe(b) - +this.esJefe(a) || b.id - a.id);
     for (const a of orden) this.pintaActor(j, a, t);
+    // Quien queda detrás de un jefe se repinta encima: el jefe es translúcido, no una pared.
+    const jefes = orden.filter((a) => this.esJefe(a) && !a.muerto);
+    if (jefes.length) for (const a of orden) if (jefes.some((x) => this.tapado(x, a))) this.pintaActor(j, a, t);
     // Partículas y cifras antes que los avisos: nunca tapan una intención.
     this.efectos.pintaSobre(ctx, c);
     for (const a of orden) this.pintaMarcas(j, a, t, quieto);
+    for (const p of this.recuerdos)
+      en(p, () => {
+        ctx.globalAlpha = 0.75;
+        ctx.strokeStyle = '#93a8dc';
+        ctx.lineWidth = Math.max(1, c * 0.035);
+        ctx.setLineDash([c * 0.08, c * 0.1]);
+        ctx.strokeRect(c * 0.16, c * 0.16, c * 0.68, c * 0.68);
+        texto(ctx, '?', c * 0.5, c * 0.52, c * 0.42, '#93a8dc', av.tinta);
+      });
     if (quieto) pintaFijadasNumeros(ctx, j, c, av, this.ec);
     if (this.capa && quieto) pintaPunteria(ctx, { cursor: this.capa.cursor, validas: [], zona: [], ...(this.capa.dano ? { dano: this.capa.dano } : {}) }, c, av, t, this.ec);
 
@@ -750,10 +764,13 @@ export class Lienzo {
   private esJefe(a: Actor): boolean {
     return !!a.ser && esJefe(defSer(a.ser.def));
   }
-  /** Alguien a la vista queda detrás del dibujo de este jefe. */
-  private cubre(jefe: Actor): boolean {
+  /** ¿Queda `o` detrás del dibujo de este jefe? */
+  private tapado(jefe: Actor, o: Actor): boolean {
     const p = Math.round(jefe.y) * LADO + Math.round(jefe.x);
-    return [...this.actores.values()].some((o) => o !== jefe && !o.muerto && o.alfa > 0.02 && tapa(p, Math.round(o.y) * LADO + Math.round(o.x), ALTO_JEFE));
+    return o !== jefe && !o.muerto && o.alfa > 0.02 && tapa(p, Math.round(o.y) * LADO + Math.round(o.x), ALTO_JEFE);
+  }
+  private cubre(jefe: Actor): boolean {
+    return [...this.actores.values()].some((o) => this.tapado(jefe, o));
   }
 
   private pintaActor(j: Juego, a: Actor, t: number): void {
@@ -795,7 +812,7 @@ export class Lienzo {
     const k = jefe ? ALTO_JEFE : s.elite ? 1.12 : 1;
     const tam = c * k;
     ctx.translate(x + (c - tam) / 2, y + (c - tam) * 0.9);
-    if (jefe && this.cubre(a)) ctx.globalAlpha = a.alfa * 0.32;
+    if (jefe && this.cubre(a)) ctx.globalAlpha = a.alfa * 0.5;
     const o = { t: t + s.id * 0.7, jefe, elite: s.elite, volteado: a.volteado || (a.dx === 0 && s.alerta === 2 && a.x > (this.actores.get(-1)?.x ?? 0)) };
     if (a.ve === 1) {
       ctx.globalAlpha *= 0.9;

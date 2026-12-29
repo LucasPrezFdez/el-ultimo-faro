@@ -16,7 +16,7 @@ export const ORDENES: readonly { id: Orden; nombre: string; tecla: string; grupo
   { id: 'golpear', nombre: 'Golpear a distancia', tecla: 'g', grupo: 'Movimiento' },
   { id: 'farol', nombre: 'Cambiar el farol', tecla: 'f', grupo: 'Luz' },
   { id: 'cauterizar', nombre: 'Cauterizar', tecla: 'c', grupo: 'Luz' },
-  ...([1, 2, 3, 4, 5, 6] as const).map((n) => ({ id: `hab${n}` as Orden, nombre: `Habilidad ${n}`, tecla: `d${n}`, grupo: 'Habilidades' })),
+  ...([1, 2, 3, 4, 5, 6] as const).map((n) => ({ id: `hab${n}` as Orden, nombre: `Talento ${n}`, tecla: `d${n}`, grupo: 'Talentos' })),
   ...([1, 2, 3, 4, 5, 6] as const).map((n) => ({ id: `con${n}` as Orden, nombre: `Consumible ${n}`, tecla: `may+d${n}`, grupo: 'Consumibles' })),
   { id: 'examinar', nombre: 'Examinar el tablero', tecla: 'x', grupo: 'Información' },
   { id: 'leer', nombre: 'Leer el entorno', tecla: 'l', grupo: 'Información' },

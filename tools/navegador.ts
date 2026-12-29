@@ -6,6 +6,8 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { createServer, type ViteDevServer } from 'vite';
 import { Azar } from '../src/nucleo/azar.ts';
 import type { Juego } from '../src/nucleo/motor.ts';
+import { rotulo, teclaPara } from '../src/ui/teclas.ts';
+import { PASOS } from '../src/ui/tutorial.ts';
 
 const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
 const TURNOS = Number(arg('turnos') ?? 60);
@@ -15,7 +17,7 @@ mkdirSync(DIR, { recursive: true });
 
 declare global {
   interface Window {
-    __faro?: { juego: () => Juego | null; actua: (a: unknown) => unknown; centro: (p: number) => { x: number; y: number } | null };
+    __faro?: { juego: () => Juego | null; actua: (a: unknown) => unknown; centro: (p: number) => { x: number; y: number } | null; despide: () => void };
   }
 }
 const fallos: string[] = [];
@@ -223,7 +225,8 @@ try {
   await p.waitForSelector('.final', { timeout: 8000 });
   await p.waitForTimeout(300);
   await foto(p, '13-final');
-  comprueba(await p.getByText('Se apagó el farol').isVisible(), 'la derrota lleva al resumen');
+  comprueba((await p.locator('.final h1').textContent()) === 'Aquí acaba tu guardia', 'la derrota lleva al resumen, y no habla del farol si quedaba luz');
+  comprueba(/Turno \d+\. .+: \d+ de daño.* con 1 de vida\./.test((await p.locator('.final-golpes li').last().textContent()) ?? ''), 'el final cuenta el último golpe con su daño y la vida que quedaba');
   await ctx.close();
 
   // ── Lo que se decide con el teclado: golpe a distancia, vista previa y ayuda ──
@@ -392,6 +395,168 @@ try {
   comprueba(await k.getByRole('button', { name: 'Ayuda', exact: true }).isVisible(), 'resumen final: botón de ayuda');
   await ck.close();
 
+  // ── Segunda revisión: Intro, avisos de muerte, luz y paneles ──
+  for (const [n, viewport] of [['1366', { width: 1366, height: 768 }], ['1280', { width: 1280, height: 800 }], ['390', { width: 390, height: 844 }]] as const) {
+    const cr = await nav.newContext({ viewport, locale: 'es-ES', hasTouch: viewport.width < 500 });
+    const r = await cr.newPage();
+    vigila(r, `revisión ${n}`);
+    await r.addInitScript(() => localStorage.setItem('faro:ajustes', '{"consejos":false}'));
+    await r.goto(url, { waitUntil: 'load' });
+    await r.getByRole('button', { name: /Nueva guardia/ }).click();
+    await r.fill('#semilla', '7');
+    await r.getByRole('button', { name: 'Empezar a bajar' }).click();
+    await r.waitForSelector('.partida');
+    /** Sala despejada, con un enemigo a `d` casillas (0: ninguno) y estos consumibles. */
+    const monta = (d: number, consumibles: string[], alerta = 2) =>
+      r.evaluate(([d, consumibles, alerta]) => {
+        const j = window.__faro!.juego()!;
+        const n = j.nivel;
+        for (let y = 5; y <= 15; y++) for (let x = 5; x <= 15; x++) (n.terreno[y * 21 + x] = 2), (n.superficie[y * 21 + x] = 0), (n.explorado[y * 21 + x] = 1);
+        n.rasgos = [];
+        n.suelo = [];
+        n.marea = 9999;
+        j.jug.p = 220;
+        j.jug.luz = j.luzMax();
+        j.jug.vida = j.vidaMax();
+        j.jug.escudo = 0;
+        j.jug.estados = [];
+        j.jug.farol = 2;
+        j.jug.consumibles = consumibles;
+        j.g.seres = [];
+        if (d) Object.assign(j.invoca('sanguijuela', 220 + d, 'enemigo', -1)!, { vida: 400, vidaMax: 400, alerta });
+        j.refresca();
+        window.__faro!.actua({ t: 'farol', modo: 1 });
+      }, [d, consumibles, alerta] as const);
+    const mira = () => r.evaluate(() => { const j = window.__faro!.juego()!; return { turno: j.g.turno, luz: j.jug.luz, con: j.jug.consumibles.join() }; });
+    const avisos = async () => (await r.locator('.aviso').allTextContents()).join(' ');
+    const huecos = r.locator('.cons button.con');
+
+    // Intro no gasta nunca lo que no se ha señalado.
+    await monta(0, ['trueno_enlatado', 'tinta_fosa', 'frasco_aceite']);
+    await huecos.nth(0).click();
+    await r.keyboard.press('Enter');
+    comprueba((await mira()).con === 'trueno_enlatado,tinta_fosa,frasco_aceite' && /no alcanza a nadie/.test(await avisos()), `${n}: gastar sin nadie delante pide confirmar otra vez`);
+    await r.keyboard.press('Enter');
+    comprueba((await mira()).con === 'tinta_fosa,frasco_aceite', `${n}: la segunda vez se gasta, y solo ese`);
+    await r.waitForTimeout(300);
+    for (let k = 0; k < 3; k++) await r.keyboard.press('Enter');
+    comprueba((await mira()).con === 'tinta_fosa,frasco_aceite' && (await r.locator('.orden-si').count()) === 0, `${n}: Intro tras usar uno con el ratón no toca el siguiente`);
+    await huecos.nth(0).focus();
+    await r.keyboard.press('Shift+Digit1');
+    const abierta = (await r.locator('.orden-si').count()) === 1;
+    if (abierta) await r.locator('[data-foco="cancelar"]').focus();
+    if (abierta) await r.keyboard.press('Enter');
+    comprueba(abierta && (await mira()).con === 'tinta_fosa,frasco_aceite', `${n}: Intro sobre «Cancelar» cancela`);
+
+    // Te mata, y por qué.
+    await monta(1, []);
+    await r.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      const s = j.g.seres[0]!;
+      s.intencion = { tipo: 'habilidad', hab: 0, casillas: [220], en: 1, objetivo: -1 };
+      j.jug.vida = 2;
+      j.refresca();
+    });
+    await r.keyboard.press('x');
+    await r.keyboard.press('Escape');
+    await r.waitForTimeout(150);
+    comprueba(await r.locator('.te-mata').isVisible(), `${n}: avisa de que te mata`);
+    const mal = await maqueta(r);
+    comprueba(mal.length === 0, `${n}: con el aviso de muerte todo cabe ${mal.join('; ')}`);
+    await foto(r, `60-te-mata-${n}`);
+
+    // Dormido a la vista: explorar sigue.
+    await monta(5, [], 0);
+    let antes = await mira();
+    await r.keyboard.press('o');
+    await r.waitForTimeout(500);
+    comprueba((await mira()).turno > antes.turno, `${n}: explorar sigue con alguien dormido a la vista`);
+    await reposa(r);
+
+    // Farol apagado con luz ajena.
+    await monta(0, []);
+    await r.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      j.nivel.rasgos = [{ tipo: 'fanal', p: 222, usado: true }];
+      j.refresca();
+      window.__faro!.actua({ t: 'farol', modo: 0 });
+    });
+    comprueba((await r.locator('.brillo').textContent()) === 'Te ilumina un fanal', `${n}: dice qué te ilumina con el farol apagado`);
+    await foto(r, `61-fanal-${n}`);
+    await r.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      j.nivel.rasgos = [];
+      j.refresca();
+      window.__faro!.actua({ t: 'esperar' });
+    });
+    comprueba((await r.locator('.brillo').textContent()) === 'Estás a oscuras', `${n}: dice que estás a oscuras`);
+
+    // Puntería: posiciones con palabras, una sola vez.
+    await monta(1, ['trueno_enlatado', 'frasco_aceite']);
+    await r.keyboard.press('1');
+    await r.waitForTimeout(150);
+    const dicho = (await r.locator('[role="log"]').textContent()) ?? '';
+    comprueba(/(Apunta a una casilla a|Hacia) la derecha\./.test(dicho) && !/Apunta a -?\d/.test(dicho), `${n}: lo que se apunta se dice con palabras «${dicho.slice(-120)}»`);
+    await foto(r, `62-punteria-${n}`);
+    await r.keyboard.press('Escape');
+
+    if (viewport.width > 860) {
+      comprueba((await huecos.nth(0).locator('kbd').textContent()) === '⇧1', `${n}: cada consumible lleva su tecla`);
+      // Un panel más largo que su hueco lo dice.
+      const cortos = await r.evaluate(async () => {
+        const f = document.querySelector<HTMLElement>('.ficha')!;
+        const relleno = document.createElement('div');
+        relleno.style.height = '2000px';
+        f.append(relleno);
+        f.dispatchEvent(new Event('scroll'));
+        await new Promise((s) => setTimeout(s, 100));
+        const si = [f, ...document.querySelectorAll('.lado')].some((x) => x.classList.contains('hay-mas'));
+        relleno.remove();
+        f.dispatchEvent(new Event('scroll'));
+        await new Promise((s) => setTimeout(s, 100));
+        return si;
+      });
+      comprueba(cortos, `${n}: el panel que sigue más abajo lo indica`);
+    }
+    // Al volver al menú no queda nada de la partida en la región viva.
+    await r.keyboard.press('Escape');
+    await r.locator('.dialogo').getByRole('button', { name: /menú/i }).click();
+    await r.waitForSelector('.menu');
+    comprueba(((await r.locator('[role="log"]').textContent()) ?? '') === '', `${n}: el menú no arrastra los anuncios de la partida`);
+    await cr.close();
+  }
+
+  // ── Tutorial: cada texto cabe, y al acabar se despide ──
+  for (const [n, viewport, escala] of [['1366', { width: 1366, height: 768 }, 1], ['1280', { width: 1280, height: 800 }, 1], ['390', { width: 390, height: 844 }, 1]] as const) {
+    const ct = await nav.newContext({ viewport, locale: 'es-ES', hasTouch: viewport.width < 500 });
+    const t = await ct.newPage();
+    vigila(t, `tutorial ${n}`);
+    await t.addInitScript((e) => localStorage.setItem('faro:ajustes', JSON.stringify({ escalaTexto: e, consejos: false })), escala);
+    await t.goto(url, { waitUntil: 'load' });
+    await t.getByRole('button', { name: /Aprender el oficio/ }).click();
+    await t.waitForSelector('.guia');
+    const largos: string[] = [];
+    for (const x of PASOS) {
+      const sobra = await t.locator('.guia').evaluate((g, texto) => {
+        const p = [...g.querySelectorAll('p')].at(-1)!;
+        const antes = p.textContent;
+        p.textContent = texto;
+        const s = g.scrollHeight - g.clientHeight;
+        p.textContent = antes;
+        return s;
+      }, x.texto((o) => rotulo(teclaPara({}, o as Parameters<typeof teclaPara>[1])), viewport.width < 500));
+      if (sobra > 1) largos.push(`${x.id} (${sobra} px)`);
+    }
+    comprueba(largos.length === 0, `${n}: los textos del tutorial caben ${largos.join(', ')}`);
+    await t.evaluate(() => window.__faro!.despide());
+    await t.waitForSelector('.dialogo h2', { timeout: 4000 });
+    comprueba((await t.locator('.dialogo h2').textContent()) === 'Ya conoces el oficio', `${n}: el tutorial se despide`);
+    await foto(t, `63-despedida-${n}`);
+    await t.getByRole('button', { name: 'Empezar una guardia' }).click();
+    comprueba(await t.locator('.clases').isVisible(), `${n}: de la despedida se pasa a elegir clase`);
+    await ct.close();
+  }
+
   // ── Opciones: preferencia del sistema y restaurar ──
   const cs = await nav.newContext({ viewport: { width: 1366, height: 768 }, locale: 'es-ES', reducedMotion: 'no-preference' });
   const s = await cs.newPage();
@@ -420,7 +585,7 @@ try {
   await s.getByLabel(/^Daño que recibes/).selectOption('0.5');
   const cambiados = await controles();
   await s.getByRole('button', { name: 'Restaurar todo' }).click();
-  comprueba(cambiados !== fabrica && (await controles()) === fabrica && fabrica.includes('70 %') && (await quieto()) === 'si', '«Restaurar todo» deja los controles con los valores nuevos');
+  comprueba(cambiados !== fabrica && (await controles()) === fabrica && /70\s%/.test(fabrica) && (await quieto()) === 'si', '«Restaurar todo» deja los controles con los valores nuevos');
   await cs.close();
 
   // ── Paneles, pausa y opciones en plena partida ──

@@ -1,12 +1,12 @@
 // Pantalla de juego: une motor, lienzo, sonido, entrada y paneles.
 import { defSer, esJefe, habilidad, objeto } from '../datos/catalogo.ts';
 import { GUARDIAS } from '../nucleo/guardias.ts';
-import { describeHabilidad, describeIntencion, describeObjeto } from '../datos/textos.ts';
+import { conArticulo, describeHabilidad, describeIntencion, describeObjeto, esGratis } from '../datos/textos.ts';
 import { EQ } from '../nucleo/equilibrio.ts';
 import { esPisoJefe } from '../nucleo/mapa.ts';
 import { MAX_CONSUMIBLES, MAX_RELIQUIAS, type Juego } from '../nucleo/motor.ts';
-import { dirDominante, distancia, paso, VECINOS, xDe, yDe } from '../nucleo/rejilla.ts';
-import { PLANTAS, T, type Accion, type Forma, type Habilidad, type Objeto, type Suceso } from '../nucleo/tipos.ts';
+import { dirDominante, distancia, esSolido, hayLinea, paso, VECINOS, xDe, yDe } from '../nucleo/rejilla.ts';
+import { PLANTAS, T, type Accion, type Forma, type Habilidad, type Objeto, type Ser, type Suceso } from '../nucleo/tipos.ts';
 import { alternaSilencio, type Ajustes } from './ajustes.ts';
 import type { App } from './app.ts';
 import { abreAyuda, abreOpciones, copiaTexto } from './menus.ts';
@@ -14,26 +14,27 @@ import { consejoPara } from './consejos.ts';
 import { abreDialogo, confirma, hayDialogo, type Dialogo } from './dialogo.ts';
 import { diaDe, fechaLarga, fechaLocal } from './dia.ts';
 import { h, rellena } from './dom.ts';
-import { caminoHasta, enemigosALaVista, exploraPaso, recogido } from './exploracion.ts';
+import { avisoReservas, caminoHasta, enCombate, enemigosALaVista, exploraPaso, quedaPorDescubrir, recogido, reservas } from './exploracion.ts';
 import { botonOpcion, estadosEl, fichaDeCasilla, fichaHabilidad, fichaObjeto, fichaPacto, iconoHabilidad, iconoObjeto, NOMBRE_HUECO } from './fichas.ts';
 import { borraPartida, exporta, guardaPartida } from './guardado.ts';
+import { anotaHeridas, type Herida } from './historial.ts';
 import { Lienzo, type CapaPunteria } from './lienzo.ts';
-import { fichaCasilla, leeEntorno, narra, NOMBRE_BIOMA, NOMBRE_FAROL, textoCamara, textoPagina, type Linea } from './narrador.ts';
-import { afectaSinApuntar, amenazas, cifrasReales, danoLimpio, previsionDano, previsionGolpe, protagonista, zonaPrevista, type Apuntable } from './prevision.ts';
+import { fichaCasilla, leeEntorno, narra, NOMBRE_BIOMA, NOMBRE_FAROL, queIlumina, relativo, textoCamara, textoPagina, type FichaCasilla, type Linea } from './narrador.ts';
+import { afectaSinApuntar, amenazas, cifrasReales, danoLimpio, porQue, preve, preveGolpe, previsionDano, previsionGolpe, protagonista, riesgo, soloHiere, textoPrevision, zonaPrevista, type Apuntable, type Prevision } from './prevision.ts';
 import { abandona, anota, nuevosLogros } from './progreso.ts';
 import { ordenDe, teclaDe, type Orden } from './teclas.ts';
-import { num, plural } from './texto.ts';
+import { conPunto, mayus, num, plural } from './texto.ts';
 import { avanza, memoriaNueva, PASOS, recuerda } from './tutorial.ts';
 
-type Punteria = { que: 'habilidad' | 'consumible'; i: number; def: Apuntable; nombre: string; validas: number[]; cursor: number };
+type Punteria = { que: 'habilidad' | 'consumible'; i: number; def: Apuntable; nombre: string; validas: number[]; cursor: number; /** Casilla en la que ya se avisó de que no alcanza a nadie. */ avisado?: number };
 type Modo = { t: 'normal' } | { t: 'punteria'; p: Punteria } | { t: 'examinar'; cursor: number };
 const DIR: Partial<Record<Orden, number>> = { arriba: -21, derecha: 1, abajo: 21, izquierda: -1 };
 const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export interface Salidas {
   menu: () => void;
-  fin: (j: Juego) => void;
-  finTutorial: () => void;
+  fin: (j: Juego, heridas: readonly Herida[]) => void;
+  finTutorial: (a?: 'clases') => void;
 }
 
 export class PantallaPartida {
@@ -50,6 +51,14 @@ export class PantallaPartida {
   private limpieza: (() => void)[] = [];
   private nombres = new Map<number, string>();
   private cerrada = false;
+  private defs = new Map<number, string>();
+  private heridas: Herida[] = [];
+  /** Rasgos junto a los que ya se paró al explorar. */
+  private dejados = new Set<number>();
+  private ultimaVez = new Map<number, { p: number; nombre: string }>();
+  private piso = -1;
+  private avisadoMuerte = false;
+  private insiste = '';
   private tutorial: { i: number; m: ReturnType<typeof memoriaNueva> } | null;
   private ultimoMov = 0;
   private abierta = false;
@@ -62,6 +71,7 @@ export class PantallaPartida {
     luzMax: h('span', { clase: 'luz-max' }),
     llama: h('span', { clase: 'llama' }),
     farol: h('div', { clase: 'farol-modos', role: 'group', 'aria-label': 'Farol' }),
+    brillo: h('p', { clase: 'brillo' }),
     vida: h('div', { clase: 'vida' }),
     estados: h('div', { clase: 'zona-estados' }),
     cauterizar: h('div', { clase: 'zona-cauterizar' }),
@@ -93,11 +103,17 @@ export class PantallaPartida {
       'main',
       { clase: `partida ${esTutorial ? 'partida-tutorial' : ''}` },
       h('h1', { clase: 'solo-lector', texto: 'Partida' }),
-      h('section', { clase: 'lado lado-izq', 'aria-label': 'Farol y estado' }, z.luz, z.farol, z.vida, z.cauterizar, z.estados, z.equipo),
+      h('section', { clase: 'lado lado-izq', 'aria-label': 'Farol y estado' }, z.luz, z.farol, z.brillo, z.vida, z.cauterizar, z.estados, z.equipo),
       h('section', { clase: 'centro', 'aria-label': 'Planta' }, z.guia, z.jefe, h('div', { clase: 'hueco-tablero' }, z.marco)),
       h('section', { clase: 'mando', 'aria-label': 'Acciones' }, z.habs, z.cons, z.ordenes),
       h('section', { clase: 'lado lado-der', 'aria-label': 'Planta y bitácora' }, z.planta, z.ficha, z.bitacora),
     );
+    // Con el ratón el foco se queda en el tablero: si no, Intro repetiría el botón recién pulsado.
+    this.el.addEventListener('mousedown', (e) => {
+      if (!(e.target as Element).closest('button')) return;
+      e.preventDefault();
+      this.canvas.focus({ preventScroll: true });
+    });
     this.lienzo = new Lienzo(this.canvas, app.ajustes);
     this.entrada();
   }
@@ -112,16 +128,19 @@ export class PantallaPartida {
         this.lienzo.redimensiona();
         this.pinta();
         this.mideHueco();
+        this.marcaMas();
       });
     });
     ro.observe(this.z.marco);
     ro.observe(this.z.marco.parentElement!);
     this.mideHueco();
+    for (const x of this.desplazables()) x.addEventListener('scroll', this.marcaMas, { passive: true });
     this.limpieza.push(() => {
       ro.disconnect();
       cancelAnimationFrame(marco);
     });
     this.recuerdaNombres();
+    this.recuerdaVistos();
     const guardia = this.j.g.guardia ?? 0;
     this.apunta([
       { texto: `Planta ${this.j.nivel.piso + 1}. ${NOMBRE_BIOMA[this.j.nivel.bioma]}.`, tono: 'aviso' },
@@ -138,6 +157,15 @@ export class PantallaPartida {
     this.el.dataset.hueco = hueco.bottom - this.z.marco.getBoundingClientRect().bottom >= 90 ? 'si' : 'no';
     document.documentElement.style.setProperty('--sobre-mando', `${Math.round(innerHeight - hueco.bottom)}px`);
   }
+  private desplazables = (): HTMLElement[] => [this.z.ficha, ...this.el.querySelectorAll<HTMLElement>('.lado')];
+  private porMarcar = 0;
+  /** Sombra al pie de lo que sigue más abajo. */
+  private marcaMas = (): void => {
+    cancelAnimationFrame(this.porMarcar);
+    this.porMarcar = requestAnimationFrame(() => {
+      for (const x of this.desplazables()) x.classList.toggle('hay-mas', x.scrollHeight - x.scrollTop - x.clientHeight > 6);
+    });
+  };
   cierra(): void {
     this.cerrada = true;
     this.auto++;
@@ -149,7 +177,37 @@ export class PantallaPartida {
   // ───────────── Acciones ─────────────
 
   private recuerdaNombres(): void {
-    for (const s of this.j.g.seres) this.nombres.set(s.id, s.bando === 'enemigo' && this.j.ve(s) === 1 ? 'Algo' : defSer(s.def).nombre);
+    for (const s of this.j.g.seres) {
+      this.defs.set(s.id, s.def);
+      // Lo que el tablero oculta, la bitácora tampoco lo nombra.
+      this.nombres.set(s.id, s.bando === 'enemigo' && this.j.ve(s) < 2 ? 'algo' : conArticulo(defSer(s.def).nombre));
+    }
+  }
+  /** Dónde se vio por última vez a cada enemigo que ha salido de la vista. */
+  private recuerdaVistos(): void {
+    const j = this.j;
+    if (this.piso !== j.nivel.piso) {
+      this.piso = j.nivel.piso;
+      this.ultimaVez.clear();
+      this.dejados.clear();
+    }
+    const { ve } = j.vision();
+    for (const s of j.enemigos()) if (j.ve(s)) this.ultimaVez.set(s.id, { p: s.p, nombre: j.ve(s) === 2 ? conArticulo(defSer(s.def).nombre) : (this.ultimaVez.get(s.id)?.nombre ?? 'algo') });
+    for (const [id, u] of this.ultimaVez) {
+      const s = j.ser(id);
+      if (!s || (!j.ve(s) && ve[u.p])) this.ultimaVez.delete(id);
+    }
+    this.lienzo.recuerdos = [...this.recuerdos().keys()];
+  }
+  private recuerdos(): Map<number, string> {
+    return new Map([...this.ultimaVez].filter(([id]) => !this.j.ve(this.j.ser(id)!)).map(([, u]) => [u.p, u.nombre]));
+  }
+  /** Lo que se sabe de una casilla, con lo que se recuerda de ella. */
+  private ficha(p: number): FichaCasilla {
+    const f = fichaCasilla(this.j, p);
+    const quien = f.ser ? undefined : this.recuerdos().get(p);
+    if (!quien) return f;
+    return { ...f, banal: false, lineas: [`Aquí viste por última vez ${quien.startsWith('el ') ? `al ${quien.slice(3)}` : `a ${quien}`}.`, ...f.lineas] };
   }
 
   /** Punto único por el que pasan todas las jugadas. */
@@ -167,7 +225,7 @@ export class PantallaPartida {
       this.app.progreso.tutorial = true;
       this.app.celebra(nuevosLogros(this.app.progreso, null, hoy()));
       this.app.guardaProgreso();
-      this.salidas.finTutorial();
+      this.despideTutorial();
       return [];
     }
     this.app.cierraNota(this.el.dataset.hueco === 'no' && matchMedia('(max-width: 860px)').matches);
@@ -175,6 +233,8 @@ export class PantallaPartida {
     const previos = new Set(j.jug.estados.map((e) => e.e));
     this.modo = { t: 'normal' };
     this.cierraFicha();
+    const vida = j.jug.vida;
+    const turno = j.g.turno + 1;
     const s = j.actua(a);
     const mal = s.find((x) => x.t === 'invalida');
     // Quedaba algo por elegir y su diálogo no está a la vista: se enseña ya.
@@ -190,8 +250,13 @@ export class PantallaPartida {
       this.abreEleccion();
       return s;
     }
-    for (const x of j.g.seres) if (!this.nombres.has(x.id) || j.ve(x) === 2) this.nombres.set(x.id, defSer(x.def).nombre);
-    this.apunta(narra(s, j, (id) => (id === -1 ? 'Tú' : (this.nombres.get(id) ?? 'Algo')), previos));
+    for (const x of j.g.seres) {
+      this.defs.set(x.id, x.def);
+      if (x.bando === 'aliado' || j.ve(x) === 2) this.nombres.set(x.id, conArticulo(defSer(x.def).nombre));
+    }
+    anotaHeridas(this.heridas, s, vida, turno, (id) => this.defs.get(id));
+    this.recuerdaVistos();
+    this.apunta(narra(s, j, (id) => (id === -1 ? 'Tú' : (this.nombres.get(id) ?? 'algo')), previos));
     const subt = this.app.sonido.sucesos(s, j);
     if (this.app.ajustes.subtitulos && subt.length) this.subtitula(subt);
     const animado = this.lienzo.anima(s, j).catch(() => undefined);
@@ -204,6 +269,9 @@ export class PantallaPartida {
       } else borraPartida(this.app.almacen);
     }
     this.refresca(false);
+    // Tras gastar un consumible su hueco lo ocupa otro: el foco no puede quedarse ahí.
+    if (a.t === 'consumir') this.fichaFija = null;
+    if (a.t === 'consumir' && !hayDialogo()) this.canvas.focus({ preventScroll: true });
     this.musica();
     // Cast: `actua` ha podido cambiar el estado que TypeScript daba por fijo.
     if ((j.g.estado as string) !== 'jugando') {
@@ -211,7 +279,7 @@ export class PantallaPartida {
       void animado.then(() => espera(700)).then(() => {
         if (this.cerrada) return;
         if (this.tutorial) this.repiteTutorial();
-        else this.salidas.fin(j);
+        else this.salidas.fin(j, this.heridas);
       });
     } else if (j.eleccion) {
       this.para();
@@ -237,12 +305,25 @@ export class PantallaPartida {
     t.i = avanza(t.i, this.j, t.m);
     if (t.m.sucesos.length) {
       const s2 = t.m.sucesos.splice(0);
-      this.apunta(narra(s2, this.j, () => 'Algo'));
+      this.apunta(narra(s2, this.j, () => 'algo'));
       this.app.sonido.sucesos(s2, this.j);
       void this.lienzo.anima(s2, this.j).catch(() => undefined);
     }
     if (t.i !== antes) this.app.anuncia(this.textoGuia());
     else if (t.m.tocado && PASOS[t.i]?.id === 'esquivar') this.app.avisa('Te ha dado. Fíjate en el suelo: apártate de las casillas marcadas.');
+  }
+  private despideTutorial(): void {
+    const sale = (a?: 'clases') => () => this.salidas.finTutorial(a);
+    this.dialogo = abreDialogo({
+      titulo: 'Ya conoces el oficio',
+      intro: 'Lo que te llevas de esta planta:',
+      cerrable: false,
+      clase: 'papel dialogo-corto',
+      contenido: [
+        h('ul', { clase: 'reglas' }, ...['La luz sirve para ver, golpear y curarte. No la gastes toda en lo mismo.', 'Lee lo que va a hacer cada enemigo y sal de las casillas marcadas.', 'Apagar el farol deja sorprender, pero también te expone.', `Baja quince plantas y enciende la lámpara del fondo. Con ${this.app.tecla('ayuda')} se abre el manual en cualquier momento.`].map((x) => h('li', { texto: x }))),
+      ],
+      pie: [h('button', { clase: 'boton boton-tinta', type: 'button', onclick: sale() }, 'Volver al menú'), h('button', { clase: 'boton boton-tinta-principal', type: 'button', 'data-inicial': true, onclick: sale('clases') }, 'Empezar una guardia')],
+    });
   }
   private repiteTutorial(): void {
     this.dialogo = abreDialogo({ titulo: 'Se apaga la luz', intro: 'En una partida de verdad acabaría aquí. En el aprendizaje, no.', cerrable: false, contenido: [], pie: [h('button', { clase: 'boton boton-principal', type: 'button', 'data-inicial': true, onclick: () => this.salidas.finTutorial() }, 'Continuar')] });
@@ -291,7 +372,7 @@ export class PantallaPartida {
     const sale = e.opciones.length > 1 && e.opciones.at(-1)!.accion.t === 'nada';
     this.dialogo = abreDialogo({
       titulo: e.titulo,
-      intro: e.texto,
+      intro: e.texto.replace(/^Póntelo o fúndelo/, 'Se puede equipar o fundir'),
       clase: `papel dialogo-eleccion eleccion-${e.tipo}`,
       cerrable: false,
       contenido: [h('div', { clase: 'opciones' }, ...botones.slice(0, sale ? -1 : undefined)), eq],
@@ -359,10 +440,11 @@ export class PantallaPartida {
   }
 
   private pulsa(e: KeyboardEvent): void {
-    const enBoton = document.activeElement instanceof HTMLButtonElement;
+    const boton = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
     const t = teclaDe(e);
-    if (enBoton && (t === ' ' || t === 'enter')) return;
     const m = this.modo;
+    // Apuntando o examinando, Intro confirma aunque el foco esté en otro botón; en «Cancelar», cancela.
+    if (boton && (t === ' ' || (t === 'enter' && (m.t === 'normal' || boton.dataset.foco === 'cancelar')))) return;
     if (t === 'escape') {
       e.preventDefault();
       if (this.abierta) this.cierraFicha();
@@ -394,7 +476,7 @@ export class PantallaPartida {
         return;
       }
       this.para();
-      if (e.repeat && (enemigosALaVista(this.j).length || performance.now() - this.ultimoMov < 110)) return;
+      if (e.repeat && (enCombate(this.j).length || performance.now() - this.ultimoMov < 110)) return;
       this.ultimoMov = performance.now();
       this.mueve(d);
       return;
@@ -438,8 +520,8 @@ export class PantallaPartida {
         break;
       case 'leer': {
         const t = leeEntorno(j);
-        this.app.anuncia(t);
-        this.dialogo = abreDialogo({ titulo: 'A tu alrededor', contenido: [h('p', { clase: 'lectura', texto: t })], clase: 'dialogo-corto', alCerrar: this.alCerrarPanel });
+        // El foco va al texto: el lector de pantalla lo lee desde ahí, una vez.
+        this.dialogo = abreDialogo({ titulo: 'A tu alrededor', contenido: [h('p', { clase: 'lectura', tabindex: '0', 'data-inicial': true, texto: t })], clase: 'dialogo-corto', alCerrar: this.alCerrarPanel });
         break;
       }
       case 'equipo':
@@ -468,13 +550,13 @@ export class PantallaPartida {
     const l = j.golpeables();
     if (!l.length) {
       this.app.sonido.interfaz('error');
-      this.app.avisa('Tu golpe no alcanza a nadie.', '', 1800);
+      const n = j.alcanceGolpe();
+      this.app.avisa(n > 1 ? `Tu golpe no alcanza a nadie: llega a ${n} casillas, solo en línea recta.` : 'No hay enemigos pegados a ti.', '', 2200);
       return;
     }
     const manda = protagonista(j);
     const s = manda && l.includes(manda) ? manda : [...l].sort((a, b) => a.vida - b.vida)[0]!;
-    this.app.anuncia(`Intro golpea: ${previsionGolpe(j, s.p)} de daño.`);
-    this.examina(s.p);
+    this.examina(s.p, `Intro golpea: ${textoPrevision(preveGolpe(j, s.p)!)}.`);
   }
   private mueve(d: number): void {
     const p = paso(this.j.jug.p, d);
@@ -523,12 +605,14 @@ export class PantallaPartida {
     }
     if (!validas.length) {
       this.app.sonido.interfaz('error');
-      this.app.avisa(f === 'ser' ? `${d.nombre}: no hay ningún enemigo a alcance` : `${d.nombre}: no hay dónde usarlo`, '', 1800);
+      this.app.avisa(f === 'ser' ? `${d.nombre}: no hay ningún enemigo a su alcance` : `${d.nombre}: no hay dónde usarlo`, '', 1800);
       return;
     }
     // Empieza en la opción que más daño haría.
-    const valor = (p: number) => [...previsionDano(this.j, d, this.j.casillas(d, p), que).values()].reduce((a, b) => a + b, 0) * 100 - Math.min(...this.j.enemigos().filter((s) => this.j.ve(s) > 0).map((s) => distancia(s.p, p)), 40);
-    const cursor = [...validas].sort((a, b) => valor(b) - valor(a))[0]!;
+    const cuanto = (p: number) => [...previsionDano(this.j, d, this.j.casillas(d, p), que).values()].reduce((a, b) => a + b, 0) * 100 - Math.min(...this.j.enemigos().filter((s) => this.j.ve(s) > 0).map((s) => distancia(s.p, p)), 40);
+    const valor = new Map(validas.map((p) => [p, cuanto(p)]));
+    const cursor = [...validas].sort((a, b) => valor.get(b)! - valor.get(a)!)[0]!;
+    this.fichaFija = null; // la previsión manda sobre la ficha del botón pulsado
     this.modo = { t: 'punteria', p: { que, i, def: d, nombre: d.nombre, validas, cursor } };
     this.app.sonido.interfaz('elegir');
     this.app.anuncia(`${d.nombre}. ${this.describeApunte()}`);
@@ -538,12 +622,21 @@ export class PantallaPartida {
     if (this.modo.t !== 'punteria') return '';
     const { def, cursor, que } = this.modo.p;
     const zona = this.j.casillas(def, cursor);
-    const d = previsionDano(this.j, def, zona, que);
-    const l = zonaPrevista(this.j, def, zona).flatMap((p) => {
-      const s = this.j.serEn(p);
-      return s?.bando === 'enemigo' && this.j.ve(s) > 0 ? [`${this.j.ve(s) === 2 ? defSer(s.def).nombre : 'un bulto'}${d.get(p) ? `, ${d.get(p)} de daño` : ''}`] : [];
+    const d = preve(this.j, def, zona, que);
+    const l = this.alcanzados(this.modo.p).map((s) => {
+      const r = d.get(s.p);
+      return `${this.j.ve(s) === 2 ? defSer(s.def).nombre : 'un bulto'}${r ? `, ${textoPrevision(r)}` : ''}`;
     });
-    return `Apunta a ${xDe(cursor) - xDe(this.j.jug.p)}, ${yDe(this.j.jug.p) - yDe(cursor)}. ${l.length ? `Alcanza: ${l.join('; ')}.` : 'No alcanza a nadie.'}`;
+    const donde = relativo(this.j.jug.p, cursor);
+    const hacia = def.forma === 'linea' || def.forma === 'cono' ? `Hacia ${donde.replace(/^una casilla (a )?/, '')}` : `Apunta a ${donde}`;
+    return `${hacia}. ${l.length ? `Alcanza: ${l.join('; ')}.` : 'No alcanza a nadie.'}`;
+  }
+  /** Enemigos a la vista dentro de lo que se apunta. */
+  private alcanzados(p: Punteria): Ser[] {
+    return zonaPrevista(this.j, p.def, this.j.casillas(p.def, p.cursor)).flatMap((q) => {
+      const s = this.j.serEn(q);
+      return s?.bando === 'enemigo' && this.j.ve(s) > 0 ? [s] : [];
+    });
   }
   private mueveCursor(d: number): void {
     if (this.modo.t !== 'punteria') return;
@@ -570,7 +663,14 @@ export class PantallaPartida {
   }
   private confirma(): void {
     if (this.modo.t !== 'punteria') return;
-    const { que, i, cursor } = this.modo.p;
+    const p = this.modo.p;
+    const { que, i, cursor } = p;
+    if (soloHiere(p.def) && p.avisado !== cursor && !this.alcanzados(p).length) {
+      p.avisado = cursor;
+      this.app.sonido.interfaz('error');
+      this.app.avisa(`${p.nombre} no alcanza a nadie a la vista. Confirma otra vez para ${que === 'habilidad' ? 'usarlo' : 'gastarlo'} igualmente.`, '', 3200);
+      return;
+    }
     this.actua(que === 'habilidad' ? { t: 'habilidad', i, a: cursor } : { t: 'consumir', i, a: cursor });
   }
   /** Casilla válida a la que equivale apuntar con el puntero a p. */
@@ -590,11 +690,11 @@ export class PantallaPartida {
     this.app.sonido.interfaz('cancelar');
     this.refresca();
   }
-  private examina(p: number): void {
+  private examina(p: number, antes = ''): void {
     this.modo = { t: 'examinar', cursor: p };
     this.examinado(p);
-    const f = fichaCasilla(this.j, p);
-    this.app.anuncia([f.titulo, f.ser && f.legible ? `Vida ${f.ser.vida} de ${f.ser.vidaMax}. ${f.ser.bando === 'enemigo' && f.ser.alerta === 2 ? describeIntencion(this.j, f.ser) : ''}` : '', ...f.lineas].filter(Boolean).join('. '));
+    const f = this.ficha(p);
+    this.app.anuncia([antes, relativo(this.j.jug.p, p), f.titulo, f.ser && f.legible ? `Vida ${f.ser.vida} de ${f.ser.vidaMax}. ${f.ser.bando === 'enemigo' && f.ser.alerta === 2 ? describeIntencion(this.j, f.ser) : ''}` : '', ...f.lineas].map((x) => mayus(conPunto(x.trim()))).filter(Boolean).join(' '));
     this.refresca();
   }
   /** El tutorial comprueba que se ha leído una intención. */
@@ -650,11 +750,24 @@ export class PantallaPartida {
       this.actua({ t: 'golpear', a: p });
       return;
     }
+    // En diagonal el golpe a distancia no llega: se explica antes de acercarse.
+    const clave = `${j.g.turno}:${p}`;
+    if (s?.bando === 'enemigo' && this.enDiagonal(s) && this.insiste !== clave) {
+      this.insiste = clave;
+      this.app.avisa('Tu golpe solo llega en línea recta: colócate en su fila o en su columna. Púlsalo otra vez para acercarte.', '', 3600);
+      return;
+    }
     if (VECINOS[j.jug.p]!.includes(p)) {
       void this.pisaCon(p);
       return;
     }
     void this.paseaA(p);
+  }
+
+  /** A tiro por distancia, pero fuera de la fila y la columna. */
+  private enDiagonal(s: Ser): boolean {
+    const j = this.j;
+    return j.ve(s) > 0 && j.alcanceGolpe() > 1 && distancia(s.p, j.jug.p) <= j.alcanceGolpe() && !j.golpeables().includes(s) && hayLinea(j.nivel, j.jug.p, s.p);
   }
 
   // ───────────── Paseos automáticos ─────────────
@@ -669,6 +782,7 @@ export class PantallaPartida {
     this.modo = { t: 'normal' };
     const ms = this.app.ajustes.movimientoReducido ? 60 : 130 / this.app.ajustes.velocidad;
     let vistos = new Set(enemigosALaVista(this.j));
+    let pelea = new Set(enCombate(this.j));
     for (let n = 0; this.auto === ficha && n < 300; n++) {
       const p = siguiente();
       if (typeof p === 'string') {
@@ -677,12 +791,15 @@ export class PantallaPartida {
       }
       const vida = this.j.jug.vida;
       const suelo = this.j.nivel.suelo;
+      const antes = reservas(this.j);
+      const piso = this.j.nivel.piso;
       const s = this.actua({ t: 'mover', a: p });
       const cosa = explora ? recogido(suelo, this.j, s) : '';
       // Una página o una cámara ya traen su propio rótulo.
       const hallazgo = s.some((x) => x.t === 'pagina' || x.t === 'camara');
-      if (cosa && !hallazgo) this.app.avisa(`Recoges ${cosa}. Te detienes.`, '', 2200);
-      if (this.auto !== ficha || cosa || hallazgo) break;
+      const aviso = explora && this.j.nivel.piso === piso ? avisoReservas(antes, this.j) : '';
+      if ((cosa || aviso) && !hallazgo) this.app.avisa(`${cosa ? `Recoges ${cosa}. ` : ''}${aviso || 'Te detienes.'}`, '', aviso ? 4000 : 2200);
+      if (this.auto !== ficha || cosa || aviso || hallazgo) break;
       if (!s.length || s.some((x) => x.t === 'invalida' || x.t === 'golpe' || x.t === 'baja' || (x.t === 'marea' && x.inicio)) || this.j.jug.vida < vida || this.j.eleccion) break;
       const ahora = new Set(enemigosALaVista(this.j));
       if ([...ahora].some((id) => !vistos.has(id))) {
@@ -690,6 +807,12 @@ export class PantallaPartida {
         break;
       }
       vistos = ahora;
+      const contra = new Set(enCombate(this.j));
+      if ([...contra].some((id) => !pelea.has(id))) {
+        this.app.anuncia('Te han descubierto. Te detienes.');
+        break;
+      }
+      pelea = contra;
       await espera(ms);
     }
     if (this.auto === ficha) this.auto++;
@@ -698,10 +821,12 @@ export class PantallaPartida {
   private paseaA(meta: number): Promise<void> {
     const c = caminoHasta(this.j, meta, true);
     if (!c?.length) {
-      this.app.avisa(this.j.nivel.explorado[meta] ? 'No hay camino hasta ahí.' : 'Aún no conoces ese lugar.', '', 1600);
+      const n = this.j.nivel;
+      const alcanzable = !esSolido(n.terreno[meta]!) || this.j.rasgoEn(meta) >= 0;
+      this.app.avisa(!n.explorado[meta] ? 'Aún no conoces ese lugar.' : alcanzable && quedaPorDescubrir(this.j) ? `Aún no conoces el camino. Explora un poco más (${this.app.tecla('explorar')}).` : 'No hay camino hasta ahí.', '', 2600);
       return Promise.resolve();
     }
-    const combate = enemigosALaVista(this.j).length > 0;
+    const combate = enCombate(this.j).length > 0;
     let dados = 0;
     return this.pasea(() => {
       // Con enemigos delante, cada clic es un solo paso.
@@ -715,8 +840,11 @@ export class PantallaPartida {
   }
   private explora(): Promise<void> {
     return this.pasea(() => {
-      const e = exploraPaso(this.j);
-      return 'alto' in e ? e.alto : e.paso;
+      const e = exploraPaso(this.j, this.dejados);
+      if (!('alto' in e)) return e.paso;
+      // Al insistir se sigue explorando sin volver a pararse aquí.
+      if (e.rasgo !== undefined) this.dejados.add(e.rasgo);
+      return e.alto;
     }, true);
   }
 
@@ -728,15 +856,15 @@ export class PantallaPartida {
     const senala = this.tutorial ? PASOS[this.tutorial.i]?.senala : undefined;
     if (m.t === 'punteria') {
       const zona = j.casillas(m.p.def, m.p.cursor);
-      return { validas: m.p.validas, zona: zonaPrevista(j, m.p.def, zona), cursor: m.p.cursor, dano: previsionDano(j, m.p.def, zona, m.p.que) };
+      return { validas: m.p.validas, zona: zonaPrevista(j, m.p.def, zona), cursor: m.p.cursor, dano: cifras(preve(j, m.p.def, zona, m.p.que)) };
     }
     if (m.t === 'examinar') {
-      const g = previsionGolpe(j, m.cursor);
-      return { validas: [], zona: g ? [m.cursor] : [], cursor: m.cursor, ...(g ? { dano: new Map([[m.cursor, g]]) } : {}) };
+      const g = preveGolpe(j, m.cursor);
+      return { validas: [], zona: g ? [m.cursor] : [], cursor: m.cursor, ...(g ? { dano: cifras(new Map([[m.cursor, g]])) } : {}) };
     }
     if (this.encima >= 0 && !j.eleccion) {
-      const g = previsionGolpe(j, this.encima);
-      if (g) return { validas: [], zona: [this.encima], cursor: this.encima, dano: new Map([[this.encima, g]]) };
+      const g = preveGolpe(j, this.encima);
+      if (g) return { validas: [], zona: [this.encima], cursor: this.encima, dano: cifras(new Map([[this.encima, g]])) };
       const c = this.auto % 2 ? null : caminoHasta(j, this.encima, true);
       return { validas: senala !== undefined ? [senala] : [], zona: [], cursor: this.encima, ...(c ? { camino: c } : {}) };
     }
@@ -783,12 +911,20 @@ export class PantallaPartida {
         h('button', { type: 'button', clase: 'farol-modo', 'data-foco': `farol${m}`, 'aria-pressed': String(g.farol === m), title: m ? `Alcance ${EQ.farolRadio[m]}. Gasta ${EQ.farolGasto[m]!.toLocaleString('es-ES')} por turno.` : 'Sin gasto. A oscuras.', onclick: () => (this.para(), this.actua({ t: 'farol', modo: m })) }, NOMBRE_FAROL[m].charAt(0).toUpperCase() + NOMBRE_FAROL[m].slice(1)),
       ),
     );
-    const golpe = amenazas(j).reduce((n, a) => n + a.dano, 0);
-    rellena(z.vida, `${golpe}|${g.vida}|${vm}|${g.escudo}|${j.armadura()}|${j.ataque()}`, () => {
+    const alumbra = queIlumina(j);
+    rellena(z.brillo, alumbra, () => [alumbra ? `Te ilumina ${alumbra}` : 'Estás a oscuras']);
+    z.brillo.title = alumbra ? 'Los enemigos te ven de más lejos y no cuenta lo que pide estar a oscuras.' : 'Te detectan más tarde, pero sus golpes duelen más y no ves qué harán.';
+    // Luz que no es tuya: el farol dice «Apagado» y aun así te ven.
+    z.brillo.classList.toggle('brillo-ajeno', !!alumbra && g.farol === 0);
+    z.brillo.classList.toggle('brillo-propio', !j.oscuro() && g.farol > 0);
+    const peligro = riesgo(j);
+    if (peligro.mata && !this.avisadoMuerte) this.app.anuncia('Peligro: si te quedas, te mata.');
+    this.avisadoMuerte = peligro.mata;
+    rellena(z.vida, `${peligro.pierde}|${peligro.mata}|${g.vida}|${vm}|${g.escudo}|${j.armadura()}|${j.ataque()}`, () => {
       const b = h('div', { clase: 'barra-vida', role: 'meter', 'aria-label': 'Vida', 'aria-valuemin': '0', 'aria-valuemax': String(vm), 'aria-valuenow': String(g.vida) }, h('i'), h('i', { clase: 'vida-peligra' }), h('span', {}, h('b', { texto: String(g.vida) }), ` / ${vm}`));
       (b.firstElementChild as HTMLElement).style.width = `${(g.vida / vm) * 100}%`;
       // Lo que perderás si te quedas quieto (el escudo va por delante).
-      const pierde = Math.max(0, Math.min(g.vida, golpe - g.escudo));
+      const pierde = peligro.pierde;
       const peligra = b.children[1] as HTMLElement;
       peligra.style.left = `${((g.vida - pierde) / vm) * 100}%`;
       peligra.style.width = `${(pierde / vm) * 100}%`;
@@ -796,6 +932,7 @@ export class PantallaPartida {
       return [
         h('span', { clase: 'rotulo', texto: 'Vida' }),
         b,
+        peligro.mata ? h('p', { clase: 'te-mata' }, h('b', { texto: 'Te mata' }), ' si te quedas') : null,
         h('p', { clase: 'cifras' }, h('span', { title: 'Daño del golpe básico' }, 'Ataque ', h('b', { texto: num(j.ataque()) })), h('span', { title: 'Se resta de cada golpe' }, 'Armadura ', h('b', { texto: num(j.armadura()) })), g.escudo > 0 ? h('span', { clase: 'escudo', title: 'Absorbe daño. Se pierde al bajar.' }, 'Escudo ', h('b', { texto: String(g.escudo) })) : null),
       ];
     });
@@ -865,7 +1002,7 @@ export class PantallaPartida {
       this.pintaFicha();
     };
     let largo = 0;
-    b.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && pon());
+    b.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && b.ariaPressed !== 'true' && pon());
     b.addEventListener('pointerleave', (e) => {
       clearTimeout(largo);
       if (e.pointerType !== 'touch') quita();
@@ -906,38 +1043,40 @@ export class PantallaPartida {
         const cuesta = j.costeHab(d);
         const b = h(
           'button',
-          { type: 'button', clase: `hab ${no ? 'hab-no' : ''} ${cuesta > g.luz ? 'hab-sinluz' : ''}`, 'data-foco': `hab${k}`, 'aria-disabled': String(!!no), 'aria-pressed': String(apunta('habilidad', i)), 'aria-label': `${d.nombre}, ${cuesta} de luz${no ? `. ${no}` : ''}`, onclick: () => (this.para(), this.usaHabilidad(i)) },
+          { type: 'button', clase: `hab ${no ? 'hab-no' : ''} ${cuesta > g.luz ? 'hab-sinluz' : ''}`, 'data-foco': `hab${k}`, 'aria-disabled': String(!!no), 'aria-pressed': String(apunta('habilidad', i)), 'aria-label': `${d.nombre}, ${cuesta} de luz, ${esGratis(d) ? 'no gasta turno' : 'gasta un turno'}${no ? `. ${no}` : ''}`, onclick: () => (this.para(), this.usaHabilidad(i)) },
           iconoHabilidad(x.id, 40),
           h('span', { clase: 'hab-nombre', texto: d.nombre }),
           h('span', { clase: 'hab-coste', title: 'Luz que gasta', texto: String(cuesta) }),
           x.recarga > 0 ? h('span', { clase: 'hab-recarga', title: 'Turnos de recarga que faltan' }, h('b', { texto: String(x.recarga) }), h('small', { texto: x.recarga === 1 ? 'turno' : 'turnos' })) : null,
+          esGratis(d) ? h('span', { clase: 'gratis', title: 'No gasta turno', texto: 'gratis' }) : null,
           h('kbd', { texto: this.app.tecla(`hab${k + 1}` as Orden) }),
         );
         b.style.setProperty('--falta', String(Math.min(1, x.recarga / Math.max(1, cifrasReales(j, d).recarga))));
         return this.conFicha(b, () => fichaHabilidad(x.id, x.nivel, this.j.impedimento(i) ?? undefined, cifrasReales(this.j, d)));
       }),
     );
-    rellena(this.z.cons, JSON.stringify([g.consumibles, m.t === 'punteria' ? m.p.i : -1, m.t === 'punteria' ? m.p.que : '']), () =>
+    rellena(this.z.cons, JSON.stringify([g.consumibles, m.t === 'punteria' ? m.p.i : -1, m.t === 'punteria' ? m.p.que : '', this.app.ajustes.teclas]), () =>
       Array.from({ length: MAX_CONSUMIBLES }, (_, i) => {
         const id = g.consumibles[i];
         if (!id) return h('span', { clase: 'con hueco-vacio', 'aria-hidden': 'true' });
-        return this.conFicha(h('button', { type: 'button', clase: `con rareza-${objeto(id).rareza}`, 'data-foco': `con${i}`, 'aria-pressed': String(apunta('consumible', i)), 'aria-label': `Usar ${objeto(id).nombre}`, onclick: () => (this.para(), this.usaConsumible(i)) }, iconoObjeto(id, 28)), () => fichaObjeto(id, danoLimpio(this.j)));
+        return this.conFicha(h('button', { type: 'button', clase: `con rareza-${objeto(id).rareza}`, 'data-foco': `con${i}`, 'aria-pressed': String(apunta('consumible', i)), 'aria-label': `Usar ${objeto(id).nombre}, ${esGratis(objeto(id)) ? 'no gasta turno' : 'gasta un turno'}. Tecla ${this.app.tecla(`con${i + 1}` as Orden)}`, onclick: () => (this.para(), this.usaConsumible(i)) }, iconoObjeto(id, 28), h('kbd', { 'aria-hidden': 'true', texto: this.app.tecla(`con${i + 1}` as Orden).replace('Mayús+', '⇧') }), esGratis(objeto(id)) ? h('span', { clase: 'gratis', title: 'No gasta turno', texto: 'gratis' }) : null), () => fichaObjeto(id, danoLimpio(this.j)));
       }),
     );
     const enSalida = g.p === j.nivel.salida && !j.jefeVivo();
     const paseo = this.auto % 2 === 1;
-    const golpe = m.t === 'examinar' ? previsionGolpe(j, m.cursor) : 0;
+    const g1 = m.t === 'examinar' ? preveGolpe(j, m.cursor) : null;
+    const golpe = g1 ? `${g1.vida}${g1.escudo ? ` y ${g1.escudo} al escudo` : ''}` : '';
     rellena(this.z.ordenes, JSON.stringify([enSalida, paseo, m.t, golpe, this.app.ajustes.teclas]), () => {
       const b = (o: Orden, t: string, clase = '') => h('button', { type: 'button', clase: `orden ${clase}`, 'data-foco': o, onclick: () => this.orden(o) }, h('span', { texto: t }), h('kbd', { texto: this.app.tecla(o) }));
       if (m.t === 'punteria')
         return [
-          h('button', { type: 'button', clase: 'orden orden-si', 'data-foco': 'esperar', onclick: () => this.confirma() }, h('span', { texto: `Usar ${m.p.nombre}` }), h('kbd', { texto: 'Intro' })),
-          h('button', { type: 'button', clase: 'orden', 'data-foco': 'explorar', onclick: () => this.sal() }, h('span', { texto: 'Cancelar' }), h('kbd', { texto: 'Esc' })),
+          h('button', { type: 'button', clase: 'orden orden-si', 'data-foco': 'confirmar', onclick: () => this.confirma() }, h('span', { texto: `Usar ${m.p.nombre}` }), h('kbd', { texto: 'Intro' })),
+          h('button', { type: 'button', clase: 'orden', 'data-foco': 'cancelar', onclick: () => this.sal() }, h('span', { texto: 'Cancelar' }), h('kbd', { texto: 'Esc' })),
         ];
       if (golpe)
         return [
-          h('button', { type: 'button', clase: 'orden orden-si', 'data-foco': 'esperar', onclick: () => this.golpea() }, h('span', { texto: `Golpear: ${golpe}` }), h('kbd', { texto: 'Intro' })),
-          h('button', { type: 'button', clase: 'orden', 'data-foco': 'explorar', onclick: () => this.sal() }, h('span', { texto: 'Cancelar' }), h('kbd', { texto: 'Esc' })),
+          h('button', { type: 'button', clase: 'orden orden-si', 'data-foco': 'confirmar', onclick: () => this.golpea() }, h('span', { texto: `Golpear: ${golpe}` }), h('kbd', { texto: 'Intro' })),
+          h('button', { type: 'button', clase: 'orden', 'data-foco': 'cancelar', onclick: () => this.sal() }, h('span', { texto: 'Cancelar' }), h('kbd', { texto: 'Esc' })),
         ];
       return [
         b('esperar', 'Esperar'),
@@ -950,6 +1089,7 @@ export class PantallaPartida {
   }
 
   private pintaFicha(): void {
+    this.marcaMas();
     const j = this.j;
     const m = this.modo;
     if (this.fichaFija) {
@@ -961,35 +1101,48 @@ export class PantallaPartida {
     if (m.t === 'punteria') {
       const { def, nombre, cursor, que, i } = m.p;
       const zona = j.casillas(def, cursor);
-      const d = previsionDano(j, def, zona, que);
-      const total = [...d.values()].reduce((a, b) => a + b, 0);
+      const d = preve(j, def, zona, que);
+      const quien = (s: Ser) => (j.ve(s) === 2 ? defSer(s.def).nombre : 'Un bulto');
+      const alcanza = this.alcanzados(m.p);
+      const lineas = alcanza.slice(0, 5).map((s) => {
+        const r = d.get(s.p);
+        return `${quien(s)}: ${r ? textoPrevision(r) : 'sin daño'}.`;
+      });
+      if (alcanza.length > 5) lineas.push(`Y ${alcanza.length - 5} más.`);
+      // Con un solo objetivo, por qué no coincide con la ficha.
+      const uno = alcanza.length === 1 && j.ve(alcanza[0]!) === 2 && d.has(alcanza[0]!.p) ? porQue(j, alcanza[0]!, def.efectos ?? [], que === 'habilidad') : [];
+      const nadie = /^(yo|nova)$/.test(def.forma ?? 'yo') ? 'No alcanza a nadie desde aquí.' : 'Elige dónde usarlo.';
       this.z.ficha.replaceChildren(
-        h('article', { clase: 'ficha-cosa' }, h('h3', { texto: nombre }), h('p', { clase: 'intencion intencion-tranquila', texto: total ? `Alcanza a ${d.size === 1 ? 'un enemigo' : `${d.size} enemigos`}: ${total} de daño${d.size > 1 ? ' en total' : ''}.` : /^(yo|nova)$/.test(def.forma ?? 'yo') ? 'No hiere a nadie desde aquí.' : 'Elige dónde usarlo.' }), h('ul', { clase: 'reglas' }, ...(que === 'habilidad' ? describeHabilidad(j.jug.habilidades[i]!.id, j.jug.habilidades[i]!.nivel, cifrasReales(j, j.hab(i))) : describeObjeto(j.jug.consumibles[i]!, danoLimpio(j))).map((x) => h('li', { texto: x })))),
+        h('article', { clase: 'ficha-cosa' }, h('h3', { texto: nombre }), h('p', { clase: 'ficha-tipo', texto: esGratis(def) ? 'No gasta turno' : 'Gasta 1 turno' }), h('div', { clase: 'intencion intencion-tranquila' }, ...(lineas.length ? lineas : [nadie]).map((x) => h('p', { texto: x }))), uno.length ? h('ul', { clase: 'reglas reglas-menores' }, ...uno.map((x) => h('li', { texto: `${mayus(x)}.` }))) : null, h('ul', { clase: 'reglas' }, ...(que === 'habilidad' ? describeHabilidad(j.jug.habilidades[i]!.id, j.jug.habilidades[i]!.nivel, cifrasReales(j, j.hab(i))) : describeObjeto(j.jug.consumibles[i]!, danoLimpio(j))).map((x) => h('li', { texto: x })))),
       );
       return;
     }
-    const de = p < 0 ? null : fichaCasilla(j, p);
+    const de = p < 0 ? null : this.ficha(p);
     // Sin nada señalado, o solo suelo: manda quien te va a golpear. Buscar adónde esquivar no debe taparlo.
     if (!de || (de.banal && m.t !== 'examinar' && enemigosALaVista(j).length)) {
       const s = protagonista(j);
       if (!s && de) return this.z.ficha.replaceChildren(fichaDeCasilla(j, de));
       if (!s) {
-        this.z.ficha.replaceChildren(h('p', { clase: 'ficha-vacia', texto: j.oscuro() ? 'A oscuras. Los enemigos no enseñan lo que harán.' : 'Señala algo del tablero para examinarlo.' }));
+        this.z.ficha.replaceChildren(h('p', { clase: 'ficha-vacia', texto: j.oscuro() ? 'A oscuras. Los enemigos no enseñan lo que harán.' : `Señala algo del tablero para examinarlo. Con el teclado: ${this.app.tecla('examinar')} examina, ${this.app.tecla('golpear')} busca a quién golpear y ${this.app.tecla('leer')} lee lo que hay alrededor.` }));
         return;
       }
       const l = amenazas(j);
       const total = l.reduce((n, a) => n + a.dano, 0);
-      const suma = l.length > 1 ? h('p', { clase: 'ficha-total' }, 'Si te quedas, ', h('b', { texto: `${total} de daño` }), ` entre ${l.length} enemigos`) : null;
+      const mata = riesgo(j).mata;
+      const suma = mata || l.length > 1 ? h('p', { clase: 'ficha-total' }, 'Si te quedas, ', mata ? h('b', { texto: 'te mata' }) : null, mata ? ': ' : null, h('b', { texto: `${total} de daño` }), l.length > 1 ? ` entre ${l.length} enemigos` : null) : null;
       this.z.ficha.replaceChildren(...(suma ? [suma] : []), fichaDeCasilla(j, fichaCasilla(j, s.p)));
       return;
     }
-    this.z.ficha.replaceChildren(fichaDeCasilla(j, de));
+    const s = de.ser?.bando === 'enemigo' && de.legible ? de.ser : undefined;
+    const g = s && preveGolpe(j, s.p);
+    const golpe = g ? `Tu golpe: ${textoPrevision(g)}.` : s && this.enDiagonal(s) ? 'Tu golpe solo llega en línea recta: desde aquí no lo alcanza.' : '';
+    this.z.ficha.replaceChildren(...(golpe ? [h('p', { clase: 'ficha-golpe', texto: golpe })] : []), fichaDeCasilla(j, de));
   }
   private abreFicha(p: number): void {
     if (p < 0) return;
     this.abierta = false;
     this.fichaFija = null;
-    this.z.ficha.replaceChildren(fichaDeCasilla(this.j, fichaCasilla(this.j, p)));
+    this.z.ficha.replaceChildren(fichaDeCasilla(this.j, this.ficha(p)));
     this.abierta = true;
     this.z.ficha.classList.add('abierta');
     if (navigator.vibrate) navigator.vibrate(12);
@@ -1022,7 +1175,7 @@ export class PantallaPartida {
     const nuevas = l.length;
     const ult = this.bitacora.slice(-9);
     this.z.bitacora.replaceChildren(
-      h('button', { type: 'button', clase: 'bitacora-titulo', onclick: () => this.abreBitacora() }, 'Bitácora'),
+      h('button', { type: 'button', clase: 'bitacora-titulo', onclick: () => this.abreBitacora() }, 'Bitácora', h('kbd', { texto: this.app.tecla('registro') })),
       h('ol', {}, ...ult.map((x, i) => h('li', { clase: `linea linea-${x.tono} ${i >= ult.length - nuevas ? 'linea-nueva' : ''}`, texto: x.texto }))),
     );
     this.app.anuncia(l.map((x) => x.texto).join(' '));
@@ -1121,6 +1274,8 @@ export class PantallaPartida {
   }
 }
 
+/** Lo que se escribe sobre cada casilla: la vida que quita, sin lo que para el escudo. */
+const cifras = (m: ReadonlyMap<number, Prevision>): Map<number, number | string> => new Map([...m].filter(([, r]) => r.vida + r.escudo > 0 || r.cae).map(([p, r]) => [p, r.cae ? '✕' : r.vida]));
 const tactil = (): boolean => matchMedia('(pointer: coarse)').matches;
 const hoy = (): string => fechaLocal();
 const reglasDe = (guardia: number): string[] => GUARDIAS.slice(0, guardia).map((x) => x.texto);

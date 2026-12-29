@@ -2,13 +2,16 @@
 type Hijo = Node | string | null | undefined | false;
 type Props = Record<string, unknown>;
 
+/** El signo no se separa de su cifra al partir la línea. */
+const junta = (t: string): string => t.replace(/(\d) %/g, '$1\u00a0%');
+
 /** Crea un elemento. `on…` son eventos; `clase`, `texto` y `datos` tienen atajo. */
 export function h<K extends keyof HTMLElementTagNameMap>(etiqueta: K, props: Props = {}, ...hijos: Hijo[]): HTMLElementTagNameMap[K] {
   const el = document.createElement(etiqueta);
   for (const [k, v] of Object.entries(props)) {
     if (v === undefined || v === null || v === false) continue;
     if (k === 'clase') el.className = String(v);
-    else if (k === 'texto') el.textContent = String(v);
+    else if (k === 'texto') el.textContent = junta(String(v));
     else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v as EventListener);
     else if (k === 'value' && 'value' in el) (el as unknown as { value: string }).value = String(v);
     else if (k === 'checked') (el as unknown as HTMLInputElement).checked = Boolean(v);
@@ -18,7 +21,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(etiqueta: K, props: Pro
   return el;
 }
 export function mete(el: Element, ...hijos: Hijo[]): void {
-  for (const x of hijos) if (x !== null && x !== undefined && x !== false) el.append(x);
+  for (const x of hijos) if (x !== null && x !== undefined && x !== false) el.append(typeof x === 'string' ? junta(x) : x);
 }
 
 /**
