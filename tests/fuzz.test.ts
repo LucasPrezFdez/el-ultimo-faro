@@ -3,28 +3,8 @@ import { CLASES, defSer } from '../src/datos/catalogo.ts';
 import { Azar } from '../src/nucleo/azar.ts';
 import { Juego, MAX_CONSUMIBLES, MAX_RELIQUIAS } from '../src/nucleo/motor.ts';
 import { esSolido } from '../src/nucleo/rejilla.ts';
-import { T, type Accion } from '../src/nucleo/tipos.ts';
-
-/** Una acción cualquiera, casi siempre con sentido pero a veces absurda. */
-export function accionAlAzar(j: Juego, a: Azar): Accion {
-  if (j.eleccion) return { t: 'elegir', i: a.entero(0, j.eleccion.opciones.length - 1) };
-  const g = j.golpeables();
-  const r = a.real();
-  if (r < 0.03) return { t: 'mover', a: a.entero(0, 440) };
-  if (g.length && r < 0.4) return { t: 'golpear', a: a.elige(g).p };
-  if (r < 0.55) {
-    const i = a.entero(0, j.jug.habilidades.length - 1);
-    const h = j.hab(i);
-    const l = h.tipo === 'activa' ? j.apuntables(h) : [];
-    if (l.length) return { t: 'habilidad', i, a: a.elige(l) };
-  }
-  if (r < 0.6 && j.jug.consumibles.length) return { t: 'consumir', i: a.entero(0, j.jug.consumibles.length - 1), a: j.jug.p };
-  if (r < 0.63) return { t: 'farol', modo: a.elige([0, 1, 2] as const) };
-  if (r < 0.68) return { t: 'cauterizar' };
-  if (r < 0.7) return { t: 'esperar' };
-  if (j.jug.p === j.nivel.salida) return { t: 'bajar' };
-  return { t: 'mover', a: j.jug.p + a.elige([-21, 1, 21, -1]) };
-}
+import { T } from '../src/nucleo/tipos.ts';
+import { accionAlAzar } from './ayudas.ts';
 
 export function invariantes(j: Juego): void {
   const { jugador: p, nivel: n, seres } = j.g;

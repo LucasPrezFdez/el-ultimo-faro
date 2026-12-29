@@ -6,6 +6,7 @@ import { esPisoJefe } from '../nucleo/mapa.ts';
 import { MAX_CONSUMIBLES, MAX_RELIQUIAS, type Juego } from '../nucleo/motor.ts';
 import { dirDominante, distancia, paso, VECINOS, xDe, yDe } from '../nucleo/rejilla.ts';
 import { PLANTAS, T, type Accion, type Forma, type Habilidad, type Objeto, type Suceso } from '../nucleo/tipos.ts';
+import { alternaSilencio, type Ajustes } from './ajustes.ts';
 import type { App } from './app.ts';
 import { abreAyuda, abreOpciones, copiaTexto } from './menus.ts';
 import { consejoPara } from './consejos.ts';
@@ -16,7 +17,7 @@ import { botonOpcion, estadosEl, fichaDeCasilla, fichaHabilidad, fichaObjeto, fi
 import { borraPartida, exporta, guardaPartida } from './guardado.ts';
 import { Lienzo, type CapaPunteria } from './lienzo.ts';
 import { fichaCasilla, leeEntorno, narra, NOMBRE_BIOMA, NOMBRE_FAROL, type Linea } from './narrador.ts';
-import { previsionDano, previsionGolpe, type Apuntable } from './prevision.ts';
+import { cifrasReales, previsionDano, previsionGolpe, type Apuntable } from './prevision.ts';
 import { abandona, anota, nuevosLogros } from './progreso.ts';
 import { ordenDe, teclaDe, type Orden } from './teclas.ts';
 import { num, plural } from './texto.ts';
@@ -107,9 +108,12 @@ export class PantallaPartida {
       marco = requestAnimationFrame(() => {
         this.lienzo.redimensiona();
         this.pinta();
+        this.mideHueco();
       });
     });
     ro.observe(this.z.marco);
+    ro.observe(this.z.marco.parentElement!);
+    this.mideHueco();
     this.limpieza.push(() => {
       ro.disconnect();
       cancelAnimationFrame(marco);
@@ -120,6 +124,12 @@ export class PantallaPartida {
     this.musica();
     if (this.j.eleccion) this.abreEleccion();
     if (this.tutorial) this.app.anuncia(this.textoGuia());
+  }
+  /** En vertical suele sobrar sitio bajo el círculo: ahí caben los avisos sin tapar el tablero. */
+  private mideHueco(): void {
+    const hueco = this.z.marco.parentElement!.getBoundingClientRect();
+    this.el.dataset.hueco = hueco.bottom - this.z.marco.getBoundingClientRect().bottom >= 90 ? 'si' : 'no';
+    document.documentElement.style.setProperty('--sobre-mando', `${Math.round(innerHeight - hueco.bottom)}px`);
   }
   cierra(): void {
     this.cerrada = true;
@@ -158,11 +168,17 @@ export class PantallaPartida {
     this.cierraFicha();
     const s = j.actua(a);
     const mal = s.find((x) => x.t === 'invalida');
+    // Quedaba algo por elegir y su diálogo no está a la vista: se enseña ya.
+    if (mal && j.eleccion && a.t !== 'elegir') {
+      this.abreEleccion();
+      return s;
+    }
     if (mal && mal.t === 'invalida') {
       this.app.sonido.interfaz('error');
       // Chocar con un muro ya suena: no hace falta además un cartel.
       if (mal.motivo !== 'No se puede pasar') this.app.avisa(mal.motivo, '', 1800);
       this.refresca();
+      this.abreEleccion();
       return s;
     }
     for (const x of j.g.seres) if (!this.nombres.has(x.id) || j.ve(x) === 2) this.nombres.set(x.id, defSer(x.def).nombre);
@@ -182,14 +198,14 @@ export class PantallaPartida {
     this.musica();
     // Cast: `actua` ha podido cambiar el estado que TypeScript daba por fijo.
     if ((j.g.estado as string) !== 'jugando') {
-      this.auto++;
+      this.para();
       void animado.then(() => espera(700)).then(() => {
         if (this.cerrada) return;
         if (this.tutorial) this.repiteTutorial();
         else this.salidas.fin(j);
       });
     } else if (j.eleccion) {
-      this.auto++;
+      this.para();
       void Promise.race([animado, espera(900)]).then(() => !this.cerrada && this.abreEleccion());
     } else this.aconseja();
     return s;
@@ -217,7 +233,7 @@ export class PantallaPartida {
     if (!c) return;
     this.app.progreso.consejos.push(c.id);
     this.app.guardaProgreso();
-    this.auto++;
+    this.para();
     this.app.avisa(c.texto, 'aviso-consejo', 7000);
   }
 
@@ -235,7 +251,7 @@ export class PantallaPartida {
 
   private abreEleccion(): void {
     const e = this.j.eleccion;
-    if (!e || this.dialogo) return;
+    if (!e || this.dialogo || this.cerrada) return;
     const elige = (i: number) => {
       const antes = this.dialogo;
       this.dialogo = null;
@@ -250,10 +266,16 @@ export class PantallaPartida {
       intro: e.texto,
       clase: `papel dialogo-eleccion eleccion-${e.tipo}`,
       cerrable: false,
-      contenido: [h('div', { clase: 'opciones' }, ...e.opciones.map((o, i) => botonOpcion(o, i, () => elige(i)))), eq],
+      contenido: [h('div', { clase: 'opciones' }, ...e.opciones.map((o, i) => botonOpcion(o, i, () => elige(i), (x) => cifrasReales(this.j, x)))), eq],
       pie: [h('p', { clase: 'pista', texto: `Vida ${this.j.jug.vida}/${this.j.vidaMax()} · Luz ${num(this.j.jug.luz)}/${this.j.luzMax()} · ${plural(this.j.jug.perlas, 'perla')}` })],
     });
   }
+  /** Al cerrar un panel vuelve la elección que hubiera quedado pendiente detrás. */
+  private alCerrarPanel = (): void => {
+    this.dialogo = null;
+    // Se espera a que acabe el clic: puede que además se salga al menú.
+    queueMicrotask(() => this.abreEleccion());
+  };
   /** Lo que llevas ahora en los huecos que cambiarían. */
   private comparacion(ids: string[]): HTMLElement | null {
     const j = this.j.jug;
@@ -382,7 +404,7 @@ export class PantallaPartida {
       case 'leer': {
         const t = leeEntorno(j);
         this.app.anuncia(t);
-        this.dialogo = abreDialogo({ titulo: 'A tu alrededor', contenido: [h('p', { clase: 'lectura', texto: t })], clase: 'dialogo-corto', alCerrar: () => (this.dialogo = null) });
+        this.dialogo = abreDialogo({ titulo: 'A tu alrededor', contenido: [h('p', { clase: 'lectura', texto: t })], clase: 'dialogo-corto', alCerrar: this.alCerrarPanel });
         break;
       }
       case 'equipo':
@@ -395,10 +417,7 @@ export class PantallaPartida {
         abreAyuda(this.app);
         break;
       case 'silencio': {
-        const a = this.app.ajustes;
-        const mudo = a.volumenEfectos + a.volumenMusica > 0;
-        a.volumenEfectos = mudo ? 0 : 0.7;
-        a.volumenMusica = mudo ? 0 : 0.45;
+        const mudo = alternaSilencio(this.app.ajustes);
         this.app.guardaAjustes();
         this.app.avisa(mudo ? 'Sonido apagado' : 'Sonido encendido', '', 1200);
         break;
@@ -556,7 +575,8 @@ export class PantallaPartida {
     const j = this.j;
     const paseando = this.auto % 2 === 1;
     this.para();
-    if (paseando || j.eleccion) return;
+    if (j.eleccion) return this.abreEleccion();
+    if (paseando) return;
     if (this.modo.t === 'punteria') {
       const q = this.objetivoDe(p);
       if (q < 0) return this.sal();
@@ -812,7 +832,7 @@ export class PantallaPartida {
           x.recarga > 0 ? h('span', { clase: 'hab-recarga', texto: String(x.recarga) }) : null,
           h('kbd', { texto: this.app.tecla(`hab${k + 1}` as Orden) }),
         );
-        return this.conFicha(b, () => fichaHabilidad(x.id, x.nivel, this.j.impedimento(i) ?? undefined));
+        return this.conFicha(b, () => fichaHabilidad(x.id, x.nivel, this.j.impedimento(i) ?? undefined, cifrasReales(this.j, d)));
       }),
     );
     rellena(this.z.cons, JSON.stringify([g.consumibles, m.t === 'punteria' ? m.p.i : -1, m.t === 'punteria' ? m.p.que : '']), () =>
@@ -856,7 +876,7 @@ export class PantallaPartida {
       const d = previsionDano(j, def, zona, que);
       const total = [...d.values()].reduce((a, b) => a + b, 0);
       this.z.ficha.replaceChildren(
-        h('article', { clase: 'ficha-cosa' }, h('h3', { texto: nombre }), h('p', { clase: 'intencion intencion-tranquila', texto: total ? `Alcanza a ${d.size === 1 ? 'un enemigo' : `${d.size} enemigos`}: ${total} de daño${d.size > 1 ? ' en total' : ''}.` : 'Elige dónde usarlo.' }), h('ul', { clase: 'reglas' }, ...(que === 'habilidad' ? describeHabilidad(j.jug.habilidades[i]!.id, j.jug.habilidades[i]!.nivel) : describeObjeto(j.jug.consumibles[i]!)).map((x) => h('li', { texto: x })))),
+        h('article', { clase: 'ficha-cosa' }, h('h3', { texto: nombre }), h('p', { clase: 'intencion intencion-tranquila', texto: total ? `Alcanza a ${d.size === 1 ? 'un enemigo' : `${d.size} enemigos`}: ${total} de daño${d.size > 1 ? ' en total' : ''}.` : 'Elige dónde usarlo.' }), h('ul', { clase: 'reglas' }, ...(que === 'habilidad' ? describeHabilidad(j.jug.habilidades[i]!.id, j.jug.habilidades[i]!.nivel, cifrasReales(j, j.hab(i))) : describeObjeto(j.jug.consumibles[i]!)).map((x) => h('li', { texto: x })))),
       );
       return;
     }
@@ -918,7 +938,7 @@ export class PantallaPartida {
   // ───────────── Diálogos ─────────────
 
   private abreBitacora(): void {
-    this.dialogo = abreDialogo({ titulo: 'Bitácora', clase: 'papel', contenido: [h('ol', { clase: 'bitacora-larga', tabindex: '0', 'data-inicial': true }, ...[...this.bitacora].reverse().map((x) => h('li', { clase: `linea-${x.tono}`, texto: x.texto })))], alCerrar: () => (this.dialogo = null) });
+    this.dialogo = abreDialogo({ titulo: 'Bitácora', clase: 'papel', contenido: [h('ol', { clase: 'bitacora-larga', tabindex: '0', 'data-inicial': true }, ...[...this.bitacora].reverse().map((x) => h('li', { clase: `linea-${x.tono}`, texto: x.texto })))], alCerrar: this.alCerrarPanel });
   }
   private abreEquipo(): void {
     const g = this.j.jug;
@@ -928,7 +948,7 @@ export class PantallaPartida {
       titulo: 'Equipo y talentos',
       clase: 'papel dialogo-ancho',
       contenido: [
-        seccion('Talentos', g.habilidades.map((x) => fichaHabilidad(x.id, x.nivel))),
+        seccion('Talentos', g.habilidades.map((x, i) => fichaHabilidad(x.id, x.nivel, undefined, cifrasReales(this.j, this.j.hab(i))))),
         seccion('Equipo', eq.map(fichaObjeto)),
         seccion('Pactos', g.pactos.map(fichaPacto)),
         seccion(
@@ -942,11 +962,12 @@ export class PantallaPartida {
           }),
         ),
       ],
-      alCerrar: () => (this.dialogo = null),
+      alCerrar: this.alCerrarPanel,
     });
   }
 
   pausa(): void {
+    const j = this.j;
     const cierra = () => this.dialogo?.cierra();
     const b = (t: string, f: () => void, clase = '') => h('button', { type: 'button', clase: `boton boton-lista ${clase}`, onclick: f }, t);
     this.dialogo = abreDialogo({
@@ -958,7 +979,7 @@ export class PantallaPartida {
           'div',
           { clase: 'lista-botones' },
           b('Seguir bajando', cierra, 'boton-principal'),
-          b('Opciones', () => abreOpciones(this.app, () => this.trasOpciones())),
+          b('Opciones', () => abreOpciones(this.app, { alCambiar: () => this.trasOpciones(), ...(this.tutorial ? {} : { ayuda: j.g.ayuda, alAyuda: (v: Ajustes['ayuda']) => this.cambiaAyuda(v) }) })),
           b('Ayuda', () => abreAyuda(this.app)),
           !this.tutorial && b('Copiar partida como texto', () => void exporta(this.j.g).then((t) => copiaTexto(this.app, t))),
           b(this.tutorial ? 'Dejar el aprendizaje' : 'Guardar y salir al menú', () => (cierra(), this.salidas.menu())),
@@ -978,12 +999,23 @@ export class PantallaPartida {
             ),
         ),
       ],
-      alCerrar: () => (this.dialogo = null),
+      alCerrar: this.alCerrarPanel,
     });
+  }
+  /** El modo sereno solo se activa a propósito: no tiene vuelta atrás en la partida. */
+  private async cambiaAyuda(v: Ajustes['ayuda']): Promise<boolean> {
+    const g = this.j.g;
+    if (v >= g.ayuda) {
+      if (v > g.ayuda) this.app.avisa('Valdrá para la próxima partida: en esta solo puede bajarse.');
+      return true;
+    }
+    if (!(await confirma('Pasar a modo sereno', `Desde ahora recibirás ${v === 0.5 ? 'la mitad' : 'tres cuartos'} del daño. En esta partida ya no podrás volver atrás, y constará en el resumen final.`, 'Activar', 'Dejarlo como está'))) return false;
+    g.ayuda = v;
+    if (!this.cerrada) guardaPartida(this.app.almacen, g);
+    return true;
   }
   private trasOpciones(): void {
     this.lienzo.ajustes = this.app.ajustes;
-    this.j.g.ayuda = this.tutorial ? 0.5 : Math.min(this.j.g.ayuda, this.app.ajustes.ayuda);
     this.lienzo.redimensiona();
     this.refresca();
   }

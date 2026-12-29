@@ -283,9 +283,9 @@ function pasivos(x: { mods?: Mods; modsSi?: ModsSi[]; gatillos?: Gatillo[] }): s
 
 // ───────────────────────── Fichas ─────────────────────────
 
-/** Frases cortas con las reglas exactas, sin el texto de ambiente. */
-export function describeHabilidad(id: string, nivel = 1): string[] {
-  const h = habilidadNivel(id, nivel);
+/** Frases cortas con las reglas exactas, sin el texto de ambiente. `real`: coste y recarga ya con el equipo. */
+export function describeHabilidad(id: string, nivel = 1, real?: { luz: number; recarga: number }): string[] {
+  const h = { ...habilidadNivel(id, nivel), ...real };
   if (h.tipo === 'pasiva') return ['Pasiva.', ...pasivos(h)];
   const coste = h.luz ? `Cuesta ${h.luz} de luz` : 'No cuesta luz';
   const l = [`${coste}${h.recarga ? ` y tarda ${turnos(h.recarga)} en recargarse` : ''}.`];

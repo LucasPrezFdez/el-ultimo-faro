@@ -3,13 +3,13 @@ import { Sonido } from '../audio/audio.ts';
 import type { Ajustes } from './ajustes.ts';
 import { h } from './dom.ts';
 import { almacenDelNavegador, cargaAjustes, guardaAjustes, type Almacen } from './guardado.ts';
-import { cargaProgreso, guardaProgreso, type Logro, type Progreso } from './progreso.ts';
+import { LibroProgreso, type Logro, type Progreso } from './progreso.ts';
 import { rotulo, teclaPara, type Orden } from './teclas.ts';
 
 export class App {
   almacen: Almacen = almacenDelNavegador();
   ajustes: Ajustes;
-  progreso: Progreso;
+  private libro: LibroProgreso;
   sonido = new Sonido();
   raiz: HTMLElement;
   private viva = h('div', { clase: 'solo-lector', role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions' });
@@ -21,7 +21,7 @@ export class App {
     this.raiz = raiz;
     const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.ajustes = cargaAjustes(this.almacen, quieto);
-    this.progreso = cargaProgreso(this.almacen);
+    this.libro = new LibroProgreso(this.almacen);
     raiz.after(this.viva, this.urgente, this.avisos);
     this.aplicaAjustes();
     const abre = () => this.sonido.desbloquea();
@@ -56,8 +56,12 @@ export class App {
     guardaAjustes(this.almacen, this.ajustes);
     this.aplicaAjustes();
   }
+  /** Siempre al día, aunque haya otra pestaña abierta. No conviene guardarse la referencia. */
+  get progreso(): Progreso {
+    return this.libro.lee();
+  }
   guardaProgreso(): void {
-    guardaProgreso(this.almacen, this.progreso);
+    this.libro.guarda();
   }
 
   /** Mensaje para el lector de pantalla. */
@@ -74,7 +78,7 @@ export class App {
   /** Nota visible unos segundos; también se anuncia. */
   avisa(texto: string, clase = '', ms = 2600): void {
     for (const x of [...this.avisos.children]) if (x.textContent === texto) x.remove();
-    const n = h('div', { clase: `aviso ${clase}`, texto });
+    const n = h('div', { clase: `aviso ${clase}`, texto, onclick: () => n.remove() });
     this.avisos.append(n);
     while (this.avisos.childElementCount > 3) this.avisos.firstElementChild!.remove();
     setTimeout(() => n.remove(), ms);

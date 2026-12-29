@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CLASES } from '../src/datos/catalogo.ts';
+import { CLASES, ENEMIGOS } from '../src/datos/catalogo.ts';
 import { Juego } from '../src/nucleo/motor.ts';
 import { distancia, VECINOS } from '../src/nucleo/rejilla.ts';
 import { S, T } from '../src/nucleo/tipos.ts';
 import { caminoHasta, exploraPaso, peligrosa } from '../src/ui/exploracion.ts';
+import { describeHabilidad } from '../src/datos/textos.ts';
+import { C, pon, sala } from './ayudas.ts';
 import { fichaCasilla, leeEntorno, narra, rumbo } from '../src/ui/narrador.ts';
-import { previsionDano, previsionGolpe } from '../src/ui/prevision.ts';
+import { cifrasReales, previsionDano, previsionGolpe } from '../src/ui/prevision.ts';
 import { asigna, ordenDe, ORDENES, sanea, teclaDe, teclaPara, type Mapa } from '../src/ui/teclas.ts';
 
 describe('teclas', () => {
@@ -149,5 +151,62 @@ describe('narrador', () => {
     j.nivel.superficie[p] = S.fuego;
     j.nivel.supTurnos[p] = 3;
     expect(fichaCasilla(j, p).lineas.join(' ')).toMatch(/Fuego \(3 turnos\)/);
+  });
+});
+
+describe('previsión y cifras reales', () => {
+  const aOscuras = (ids: string[]) => {
+    const j = sala('contrabandista');
+    j.jug.habilidades = ids.map((id) => ({ id, nivel: 1, recarga: 0 }));
+    j.jug.farol = 0;
+    j.refresca();
+    expect(j.oscuro()).toBe(true);
+    return j;
+  };
+  const heridas = (f: () => ReturnType<Juego['actua']>) => {
+    const m = new Map<number, number>();
+    for (const s of f()) if (s.t === 'dano' && s.id >= 0 && s.tipo !== 'veneno' && !s.critico) m.set(s.id, (m.get(s.id) ?? 0) + s.n);
+    return m;
+  };
+  it('Puñalada a un desprevenido: la sorpresa solo dobla el primer daño', () => {
+    const j = aOscuras(['con_punalada']);
+    const s = pon(j, ENEMIGOS[0]!.id, C + 1, { vida: 500, alerta: 0 });
+    j.refresca();
+    const h = j.hab(0);
+    const pre = previsionDano(j, h, [s.p], 'habilidad').get(s.p);
+    const real = heridas(() => j.actua({ t: 'habilidad', i: 0, a: s.p })).get(s.id);
+    expect(pre).toBeGreaterThan(0);
+    expect(pre).toBe(real);
+  });
+  it('en zona, el primer herido alerta a los que tiene al lado', () => {
+    const j = aOscuras(['con_cuchillos']);
+    const l = [C + 1, C + 2, C - 1].map((p) => pon(j, ENEMIGOS[0]!.id, p, { vida: 500, alerta: 0 }));
+    j.refresca();
+    const zona = j.casillas(j.hab(0), C);
+    const pre = previsionDano(j, j.hab(0), zona, 'habilidad');
+    const casa = new Map(l.map((s) => [s.p, s.id]));
+    const real = heridas(() => j.actua({ t: 'habilidad', i: 0, a: C }));
+    expect(pre.size).toBeGreaterThan(1);
+    for (const [p, n] of pre) expect(real.get(casa.get(p)!)).toBe(n);
+  });
+  it('la ficha enseña el coste y la recarga con lo que llevas', () => {
+    const j = sala('farero');
+    j.jug.habilidades = [{ id: 'far_destello', nivel: 1, recarga: 0 }];
+    const base = describeHabilidad('far_destello', 1)[0];
+    expect(describeHabilidad('far_destello', 1, cifrasReales(j, j.hab(0)))[0]).toBe(base);
+    j.jug.abrigo = 'peto_remachado';
+    j.jug.pactos = ['pacto_prisa'];
+    j.refresca();
+    const c = cifrasReales(j, j.hab(0));
+    expect(describeHabilidad('far_destello', 1, c)[0]).toBe('Cuesta 8 de luz y tarda 3 turnos en recargarse.');
+    j.actua({ t: 'habilidad', i: 0, a: C + 1 });
+    expect(j.jug.luz).toBeLessThanOrEqual(j.luzMax() - c.luz);
+    expect(j.jug.habilidades[0]!.recarga).toBe(c.recarga);
+  });
+  it('la ficha del agua profunda avisa del gasto de luz y del Buzo', () => {
+    const j = sala('buzo');
+    j.nivel.terreno[C + 1] = T.profunda;
+    j.nivel.explorado[C + 1] = 1;
+    expect(fichaCasilla(j, C + 1).lineas.join(' ')).toMatch(/gasta 1 de luz.*Buzo.*mientras le quede luz/);
   });
 });

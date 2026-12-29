@@ -42,7 +42,7 @@ const TERRENOS: Record<number, [string, string]> = {
   [T.suelo]: ['Suelo', ''],
   [T.puerta]: ['Puerta', 'Se puede cruzar, pero tapa la vista.'],
   [T.agua]: ['Agua somera', 'Moja: el rayo hace más daño y el fuego, menos.'],
-  [T.profunda]: ['Agua de la marea', 'Hace daño cada turno a quien no sepa estar en ella.'],
+  [T.profunda]: ['Agua de la marea', 'Hiere cada turno y gasta 1 de luz. El Buzo la aguanta sin herirse mientras le quede luz, pero a él le gasta 2.'],
   [T.escalera]: ['Escalera', 'Lleva a la planta siguiente.'],
   [T.columna]: ['Columna', 'Corta el paso y la vista.'],
   [T.cristal]: ['Cristal', 'Corta el paso, pero deja pasar la luz y la vista.'],
