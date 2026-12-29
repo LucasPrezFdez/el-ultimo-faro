@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 118 · Pendientes: 97 · Total: 215
+Hechas: 124 · Pendientes: 91 · Total: 215
 
 ## Cimientos
 
@@ -238,16 +238,16 @@ Hechas: 118 · Pendientes: 97 · Total: 215
 - [ ] **T185** (P0) La luz es la decisión central. *Criterio:* en el simulador, «siempre pleno» gana al menos 10 puntos menos que gestionar el farol.
 - [x] **T186** (P0) Cofres a oscuras con riesgo. *Criterio:* exige varios turnos seguidos a oscuras, con test.
 - [ ] **T187** (P0) Avisos fuera del tablero, de uno en uno y que se cierren al actuar. *Criterio:* captura móvil sin tapar casillas ni diálogos.
-- [ ] **T188** (P0) Jefes sin recortar en tablero y ficha. *Criterio:* captura de los diez jefes enteros.
+- [x] **T188** (P0) Jefes sin recortar en tablero y ficha. *Criterio:* captura de los diez jefes enteros.
 - [ ] **T189** (P0) Menos tedio al explorar. *Criterio:* al menos el 40 % de los turnos con enemigos a la vista y 60-110 turnos por planta normal.
 - [ ] **T190** (P0) Dificultad creciente entre jefes. *Criterio:* parejas de bioma parecidas y los dos finales entre los que más matan.
 - [ ] **T191** (P1) Los jefes no repiten siempre el mismo ataque. *Criterio:* ninguna habilidad pasa del 45 % de sus intenciones.
 - [ ] **T192** (P1) La oscuridad ofrece juego propio. *Criterio:* a oscuras se sabe si alguien va a golpear, aunque no quién ni cuánto.
 - [ ] **T193** (P1) La ficha lateral prioriza a quien más daño te va a hacer y muestra el total del turno. *Criterio:* test de la prioridad.
 - [ ] **T194** (P1) Pasar por suelo vacío no borra la ficha de la amenaza. *Criterio:* comprobado en navegador.
-- [ ] **T195** (P1) El personaje se distingue siempre. *Criterio:* contorno claro y cifra de daño fuera del cuerpo.
-- [ ] **T196** (P1) Una sola cifra por zona y reloj para los turnos. *Criterio:* captura con una zona de 9 casillas.
-- [ ] **T197** (P1) Se ve la casilla real del jefe. *Criterio:* marca en su casilla y transparencia si tapa a alguien.
+- [x] **T195** (P1) El personaje se distingue siempre. *Criterio:* contorno claro y cifra de daño fuera del cuerpo.
+- [x] **T196** (P1) Una sola cifra por zona y reloj para los turnos. *Criterio:* captura con una zona de 9 casillas.
+- [x] **T197** (P1) Se ve la casilla real del jefe. *Criterio:* marca en su casilla y transparencia si tapa a alguien.
 - [ ] **T198** (P2) Ficha de jefe con la pista arriba. *Criterio:* visible sin desplazar.
 - [ ] **T199** (P1) Barra de jefe con nombre, título y muescas de fase. *Criterio:* captura.
 - [ ] **T200** (P1) La lección de zonas usa una zona de cuatro o más casillas. *Criterio:* prueba del tutorial.
@@ -257,12 +257,12 @@ Hechas: 118 · Pendientes: 97 · Total: 215
 - [ ] **T204** (P1) Las elecciones muestran la ganancia real de luz. *Criterio:* con el depósito lleno se ofrece otra cosa.
 - [ ] **T205** (P1) Las mejoras dicen «antes → después». *Criterio:* forja y talentos.
 - [ ] **T206** (P2) Daño en cifras y fórmula en segundo plano. *Criterio:* fichas en partida.
-- [ ] **T207** (P2) Iconos de objeto distinguibles. *Criterio:* ningún par del mismo hueco comparte dibujo y color.
+- [x] **T207** (P2) Iconos de objeto distinguibles. *Criterio:* ningún par del mismo hueco comparte dibujo y color.
 - [ ] **T208** (P1) Textos de intención y consejos claros. *Criterio:* plantilla con el nombre entre comillas.
 - [ ] **T209** (P1) La bitácora dice la causa del daño. *Criterio:* «La marea te quita 4».
 - [ ] **T210** (P2) Dificultad y estilo de cada clase en la selección. *Criterio:* etiqueta visible.
 - [ ] **T211** (P1) Tienda usable al 150 % y en móvil. *Criterio:* capturas con «Despedirse» siempre visible.
-- [ ] **T212** (P1) Las cifras del tablero crecen con el tamaño de texto. *Criterio:* captura al 150 %.
+- [x] **T212** (P1) Las cifras del tablero crecen con el tamaño de texto. *Criterio:* captura al 150 %.
 - [ ] **T213** (P2) Barra de talentos con coste y recarga rotulados. *Criterio:* captura.
 - [ ] **T214** (P2) Botones táctiles de 44 px. *Criterio:* medido en navegador.
 - [ ] **T215** (P2) Códice con siluetas y revelado por etapas. *Criterio:* captura al empezar.
