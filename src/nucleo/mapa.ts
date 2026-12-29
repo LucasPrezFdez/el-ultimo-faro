@@ -338,6 +338,8 @@ function intenta(a: Azar, piso: number, bioma: Bioma, jefe: boolean, laxo: boole
     for (let i = 0; i < a.entero(1, 3); i++) pon('fanal', (p) => rasgos.every((o) => distancia(o.p, p) > 5));
     // Una sala especial garantizada por planta y, a veces, otra.
     const especiales = a.baraja(['mercader', 'altar', 'forja', 'santuario'] as TipoRasgo[]);
+    // El buhonero espera siempre en la segunda planta de cada bioma: las perlas tienen dónde gastarse.
+    if (piso % 3 === 1) especiales.sort((x, y) => Number(y === 'mercader') - Number(x === 'mercader'));
     pon(especiales[0]!);
     if (a.prob(0.35)) pon(especiales[1]!);
   }

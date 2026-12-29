@@ -64,6 +64,8 @@ export interface Contexto {
   /** Golpe fijado enemigo: también alcanza a otros enemigos, a mitad de daño. */
   fijado?: boolean;
   nombre?: string;
+  /** El golpe del jugador alcanza a más de un enemigo. */
+  varios?: boolean;
   /** Rival concreto que hizo saltar un gatillo. */
   rival?: number;
 }
@@ -346,6 +348,10 @@ export class Juego {
   oscuro(): boolean {
     return !this.vision().luz[this.jug.p];
   }
+  /** A oscuras desde el turno anterior: apagar el farol no da ventajas al instante. */
+  asentado(): boolean {
+    return this.oscuro() && (this.jug.cont.vista ?? 0) >= 1;
+  }
   /** Lleva a oscuras lo bastante como para encontrar lo que la luz esconde. */
   vistaHecha(): boolean {
     return this.oscuro() && (this.jug.cont.vista ?? 0) >= EQ.turnosVista;
@@ -400,7 +406,7 @@ export class Juego {
     const s = o && 'def' in o ? o : undefined;
     switch (c) {
       case 'oscuro':
-        return this.oscuro();
+        return this.asentado();
       case 'iluminado':
         return !this.oscuro();
       case 'plena':
@@ -513,8 +519,8 @@ export class Juego {
 
   // ───────────── Daño, vida y luz ─────────────
 
-  /** Daño que haría el jugador a `s`, sin azar. Sirve para vista previa y bots. */
-  danoPrevisto(s: Ser, bruto: number, tipo: TipoDano, fuente: Fuente, perfora = false): number {
+  /** Daño que haría el jugador a `s`, sin azar. Sirve para vista previa y bots. `varios`: el golpe alcanza a más de uno y no hay sorpresa. */
+  danoPrevisto(s: Ser, bruto: number, tipo: TipoDano, fuente: Fuente, perfora = false, varios = false): number {
     let d = bruto * AJUSTE[this.jug.clase].dano;
     if (fuente === 'habilidad' || fuente === 'consumible') d *= 1 + this.stat('potencia') / 100;
     if (fuente === 'golpe') {
@@ -522,7 +528,7 @@ export class Juego {
       if (this.jug.luz < this.costeGolpe()) d *= 0.5;
     }
     if (this.tiene(this.jug, 'debil')) d *= 0.7;
-    if (s.alerta < 2 && (fuente === 'golpe' || fuente === 'habilidad') && (this.oscuro() || this.tiene(this.jug, 'oculto'))) d *= EQ.golpeDesprevenido;
+    if (!varios && s.alerta < 2 && (fuente === 'golpe' || fuente === 'habilidad') && (this.asentado() || this.tiene(this.jug, 'oculto'))) d *= EQ.golpeDesprevenido;
     return this.reduce(s, d, tipo, perfora);
   }
   private reduce(s: Ser, d: number, tipo: TipoDano, perfora: boolean): number {
@@ -861,7 +867,9 @@ export class Juego {
       switch (e.t) {
         case 'dano': {
           const bruto = (e.base ?? 0) + (e.esc ?? 0) * ataque;
-          for (const c of destinos(e.a)) {
+          const blancos = destinos(e.a);
+          if (ctx.autor === -1) ctx.varios = blancos.filter((c) => 'def' in c && c.bando === 'enemigo').length > 1;
+          for (const c of blancos) {
             if (e.si && !this.cumple(e.si, c)) continue;
             if (this.golpea(c, bruto, e.tipo ?? 'fisico', ctx, e.robo ?? 0, e.perfora ?? false)) {
               // Esquivar o reflejar evita el golpe entero, no solo la herida.
@@ -919,7 +927,10 @@ export class Juego {
           if (!autor) break;
           const a = ctx.casillas[0]!;
           const q = this.libre(a) ? a : rombo(a, 2).filter((p) => this.libre(p)).sort((x, y) => distancia(x, a) - distancia(y, a) || x - y)[0];
-          if (q !== undefined) this.mueveA(autor, q, 'salto');
+          if (q !== undefined) {
+            if ('def' in autor) autor.movido = true;
+            this.mueveA(autor, q, 'salto');
+          }
           break;
         }
         case 'embiste': {
@@ -933,7 +944,10 @@ export class Juego {
             if (s < 0 || !this.libre(s)) break;
             q = s;
           }
-          if (q !== autor.p) this.mueveA(autor, q, 'salto');
+          if (q !== autor.p) {
+            if ('def' in autor) autor.movido = true;
+            this.mueveA(autor, q, 'salto');
+          }
           break;
         }
         case 'retrocede': {
@@ -1029,7 +1043,7 @@ export class Juego {
     let n: number;
     let critico = false;
     if (delJugador) {
-      n = this.danoPrevisto(c, bruto, tipo, ctx.fuente, perfora);
+      n = this.danoPrevisto(c, bruto, tipo, ctx.fuente, perfora, ctx.varios);
       if (ctx.fuente !== 'gatillo') {
         critico = this.azar.prob(this.stat('critico') / 100);
         if (critico) n = Math.round(n * (1.5 + this.stat('danoCritico') / 100));
@@ -1302,6 +1316,7 @@ export class Juego {
         if (a.modo > j.farol) {
           if (j.luz <= 1) return 'No queda luz para avivarlo: cuesta 1';
           this.gasta(1);
+          j.cont.vista = 0;
         }
         this.ponFarol(a.modo);
         if (a.modo === 2) this.dispara('encender');
@@ -1496,7 +1511,7 @@ export class Juego {
         return false;
       }
       case 'santuario': {
-        const base = Math.round(this.vidaMax() * 0.4);
+        const base = Math.round(this.vidaMax() * EQ.santuarioVida);
         const vida = Math.min(this.vidaMax() - j.vida, Math.round(base * Math.max(0, 1 + this.stat('cura') / 100)));
         this.g.pendientes.push({
           tipo: 'santuario',
@@ -1505,7 +1520,7 @@ export class Juego {
           rasgo: i,
           opciones: [
             { texto: 'Cuenco de agua dulce', detalle: `Recupera ${vida} de vida.`, accion: { t: 'cura', n: base }, disponible: j.vida < this.vidaMax() },
-            { texto: 'Cuenco de aceite', detalle: 'Recupera 45 de luz.', accion: { t: 'luz', n: 45 }, disponible: true },
+            { texto: 'Cuenco de aceite', detalle: this.detalleLuz(EQ.santuarioLuz), accion: { t: 'luz', n: EQ.santuarioLuz }, disponible: true },
           ],
         });
         return false;
@@ -1552,7 +1567,8 @@ export class Juego {
       else if (x.tipo === 'pagina') this.emite({ t: 'pagina', n: x.n });
       else if (x.tipo === 'objeto' && objeto(x.id).hueco === 'consumible') {
         if (j.consumibles.length < MAX_CONSUMIBLES) this.obten(x.id);
-        else quedan.push(x);
+        else if (x.visto) quedan.push(x);
+        else this.g.pendientes.push(this.eleccionBotin([x.id], true));
       } else if (x.tipo === 'objeto') this.g.pendientes.push(this.eleccionBotin([x.id]));
     }
     n.suelo = quedan;
@@ -1569,17 +1585,17 @@ export class Juego {
     for (let i = 0; i < cuantos; i++) ids.push(this.eligeObjeto(null, oscuro, buena, ids));
     this.g.pendientes.push(this.eleccionBotin(ids));
   }
-  private eleccionBotin(ids: string[]): Eleccion {
+  private eleccionBotin(ids: string[], suelo = false): Eleccion {
     const j = this.jug;
     const ops: Opcion[] = [];
     for (const id of ids) {
       const o = objeto(id);
       const ref = { tipo: 'objeto' as const, id };
       if (o.hueco === 'consumible') {
-        const lleno = j.consumibles.length >= MAX_CONSUMIBLES;
-        ops.push({ texto: `Guardar ${o.nombre}`, detalle: lleno ? 'No te cabe nada más.' : '', ref, accion: { t: 'equipar', id }, disponible: !lleno });
-      } else if (o.hueco === 'reliquia' && j.reliquias.length >= MAX_RELIQUIAS) {
-        j.reliquias.forEach((r, i) => ops.push({ texto: `${o.nombre} por ${objeto(r).nombre}`, detalle: `Sustituye a ${objeto(r).nombre}.`, ref, accion: { t: 'equipar', id, sustituye: i }, disponible: true }));
+        if (this.sinHueco(id)) ops.push({ texto: `Cambiar por ${o.nombre}`, detalle: 'La bolsa está llena: eliges qué dejas.', ref, accion: { t: 'cambiar', id, ids }, disponible: true });
+        else ops.push({ texto: `Guardar ${o.nombre}`, detalle: '', ref, accion: { t: 'equipar', id }, disponible: true });
+      } else if (this.sinHueco(id)) {
+        ops.push({ texto: `Ponerte ${o.nombre}`, detalle: 'Llevas cuatro reliquias: eliges cuál te quitas.', ref, accion: { t: 'cambiar', id, ids }, disponible: true });
       } else {
         const viejo = o.hueco === 'arma' ? j.arma : o.hueco === 'abrigo' ? j.abrigo : o.hueco === 'farol' ? j.farolObj : null;
         ops.push({ texto: `Equipar ${o.nombre}`, detalle: viejo ? `Sustituye a ${objeto(viejo).nombre}.` : '', ref, accion: { t: 'equipar', id }, disponible: true });
@@ -1589,7 +1605,34 @@ export class Juego {
     const consumible = ids.length === 1 && objeto(mejor).hueco === 'consumible';
     const luz = consumible ? 6 : EQ.fundir[objeto(mejor).rareza];
     ops.push(this.opcionLuz(ids.length > 1 ? 'Fundirlo todo' : `Fundir ${objeto(mejor).nombre}`, luz));
+    if (suelo) ops.push({ texto: 'Dejarlo en el suelo', detalle: 'Puedes volver a por él.', accion: { t: 'dejar', id: ids[0]! }, disponible: true });
     return { tipo: 'botin', titulo: ids.length > 1 ? 'Elige uno' : objeto(ids[0]!).nombre, texto: ids.length > 1 ? 'Solo puedes quedarte con uno.' : 'Póntelo o fúndelo para alimentar el farol.', opciones: ops };
+  }
+  /** ¿Está lleno el sitio donde iría este objeto? */
+  private sinHueco(id: string): boolean {
+    const h = objeto(id).hueco;
+    return h === 'consumible' ? this.jug.consumibles.length >= MAX_CONSUMIBLES : h === 'reliquia' && this.jug.reliquias.length >= MAX_RELIQUIAS;
+  }
+  /** Segundo paso: qué se deja para que quepa lo nuevo. */
+  private eleccionCambio(id: string, ids: string[], de: Eleccion, venta?: number): Eleccion {
+    const o = objeto(id);
+    const lleva = o.hueco === 'reliquia' ? this.jug.reliquias : this.jug.consumibles;
+    return {
+      tipo: de.tipo,
+      titulo: `${o.nombre}: ¿qué dejas?`,
+      texto: 'Lo que dejes se pierde.',
+      ...(de.rasgo !== undefined ? { rasgo: de.rasgo } : {}),
+      opciones: [
+        ...lleva.map((x, i): Opcion => ({
+          texto: `Dejar ${objeto(x).nombre}`,
+          detalle: '',
+          ref: { tipo: 'objeto', id: x },
+          accion: venta === undefined ? { t: 'equipar', id, sustituye: i } : { t: 'comprar', i: venta, sustituye: i },
+          disponible: true,
+        })),
+        { texto: 'Volver', detalle: 'Aún no has decidido nada.', accion: { t: 'volver', ids }, disponible: true },
+      ],
+    };
   }
   private creaVenta(): { objeto: string; precio: number }[] {
     const ids: string[] = [];
@@ -1611,14 +1654,14 @@ export class Juego {
       opciones: [
         ...venta.map((v, k): Opcion => {
           const o = objeto(v.objeto);
-          const lleno = o.hueco === 'consumible' ? j.consumibles.length >= MAX_CONSUMIBLES : o.hueco === 'reliquia' && j.reliquias.length >= MAX_RELIQUIAS;
+          const lleno = this.sinHueco(v.objeto);
           const viejo = o.hueco === 'arma' ? j.arma : o.hueco === 'abrigo' ? j.abrigo : o.hueco === 'farol' ? j.farolObj : null;
           return {
             texto: `${o.nombre}: ${v.precio} perlas`,
-            detalle: lleno ? 'No te cabe.' : viejo ? `Sustituye a ${objeto(viejo).nombre}.` : '',
+            detalle: lleno ? 'No te cabe: eliges qué dejas.' : viejo ? `Sustituye a ${objeto(viejo).nombre}.` : '',
             ref: { tipo: 'objeto', id: v.objeto },
-            accion: { t: 'comprar', i: k },
-            disponible: !lleno && j.perlas >= v.precio,
+            accion: lleno ? { t: 'cambiar', id: v.objeto, ids: [], venta: k } : { t: 'comprar', i: k },
+            disponible: j.perlas >= v.precio,
           };
         }),
         { texto: 'Despedirse', detalle: 'Puedes volver mientras sigas en la planta.', accion: { t: 'nada' }, disponible: true },
@@ -1665,6 +1708,15 @@ export class Juego {
     if (!o) return 'Esa opción no existe';
     if (!o.disponible) return 'Esa opción no está disponible';
     this.g.pendientes.shift();
+    const a = o.accion;
+    if (a.t === 'cambiar') {
+      this.g.pendientes.unshift(this.eleccionCambio(a.id, a.ids, e, a.venta));
+      return false;
+    }
+    if (a.t === 'volver') {
+      this.g.pendientes.unshift(e.tipo === 'mercader' ? this.eleccionMercader(e.rasgo!) : this.eleccionBotin(a.ids, e.rasgo === undefined && a.ids.length === 1 && objeto(a.ids[0]!).hueco === 'consumible'));
+      return false;
+    }
     const rasgo = e.rasgo !== undefined ? this.nivel.rasgos[e.rasgo] : undefined;
     this.resuelve(o.accion, rasgo?.venta);
     if (rasgo) {
@@ -1678,8 +1730,12 @@ export class Juego {
     this.refresca();
     this.jug.vida = Math.min(this.jug.vida, this.vidaMax());
     this.jug.luz = Math.min(this.jug.luz, this.luzMax());
-    for (const p of this.g.pendientes) for (const x of p.opciones) if (x.accion.t === 'luz') x.detalle = this.detalleLuz(x.accion.n);
+    this.ponDetalles();
     return false;
+  }
+  /** Las opciones de luz dicen lo que darán de verdad, con el gasto del turno ya cobrado. */
+  private ponDetalles(): void {
+    for (const p of this.g.pendientes) for (const x of p.opciones) if (x.accion.t === 'luz') x.detalle = this.detalleLuz(x.accion.n);
   }
   private resuelve(a: AccionOpcion, venta?: { objeto: string; precio: number }[]): void {
     const j = this.jug;
@@ -1702,7 +1758,7 @@ export class Juego {
         if (!v) break;
         j.perlas -= v.precio;
         venta!.splice(a.i, 1);
-        this.equipa(v.objeto);
+        this.equipa(v.objeto, a.sustituye);
         break;
       }
       case 'pacto':
@@ -1722,6 +1778,11 @@ export class Juego {
       case 'fundir':
         this.daLuz(EQ.fundir[objeto(a.id).rareza]);
         break;
+      case 'dejar':
+        this.nivel.suelo.push({ p: j.p, tipo: 'objeto', id: a.id, visto: true });
+        break;
+      case 'cambiar':
+      case 'volver':
       case 'nada':
         break;
     }
@@ -1743,7 +1804,7 @@ export class Juego {
     else if (o.hueco === 'reliquia') {
       if (sustituye !== undefined) j.reliquias[sustituye] = id;
       else j.reliquias.push(id);
-    }
+    } else if (sustituye !== undefined) j.consumibles.splice(sustituye, 1);
     this.obten(id);
     this.resumen = null;
     this.vis = null;
@@ -1887,6 +1948,7 @@ export class Juego {
     for (const h of j.habilidades) if (h.recarga > 0) h.recarga--;
     this.dispara('turno');
     this.sombras();
+    this.ponDetalles();
   }
 
   /** Quedarse a oscuras atrae cosas. */
@@ -1939,7 +2001,7 @@ export class Juego {
       }
     }
     // Ronda: si no hay pelea, la patrulla más cercana viene a ver qué pasa. Los dormidos siguen dormidos.
-    if (g.estado === 'jugando' && n.turnosAqui % EQ.ronda === 0 && !this.jefeVivo()) {
+    if (g.estado === 'jugando' && n.turnosAqui % (this.oscuro() ? EQ.rondaOscura : EQ.ronda) === 0 && !this.jefeVivo()) {
       const l = this.enemigos().filter((s) => s.alerta === 1 && !['estatico', 'emboscada'].includes(defSer(s.def).conducta));
       if (l.length && !this.enemigos().some((s) => s.alerta === 2)) {
         const s = l.reduce((a, b) => (distancia(b.p, this.jug.p) < distancia(a.p, this.jug.p) ? b : a));

@@ -27,6 +27,11 @@ export const EQ = {
   /** Turnos seguidos a oscuras para que la vista se acostumbre y el botín mejore. */
   turnosVista: 6,
   golpeDesprevenido: 2,
+  /** A oscuras las rondas llegan antes. */
+  rondaOscura: 14,
+  /** Santuario: parte de la vida máxima, o luz. */
+  santuarioVida: 0.5,
+  santuarioLuz: 32,
   /** Presupuesto de enemigos: base + porPiso × planta. */
   presupuesto: 6.5,
   presupuestoPorPiso: 1.1,

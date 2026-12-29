@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMIGOS, HABILIDADES, habilidad, JEFES, OBJETOS, RASGOS_ELITE } from '../src/datos/catalogo.ts';
 import { AJUSTE, EQ } from '../src/nucleo/equilibrio.ts';
-import { habilidadNivel, Juego } from '../src/nucleo/motor.ts';
+import { habilidadNivel, Juego, MAX_CONSUMIBLES } from '../src/nucleo/motor.ts';
 import { planifica } from '../src/nucleo/ia.ts';
-import { distancia, enP, rombo } from '../src/nucleo/rejilla.ts';
+import { Azar } from '../src/nucleo/azar.ts';
+import { generaPlanta } from '../src/nucleo/mapa.ts';
+import { distancia, enP, rombo, VECINOS } from '../src/nucleo/rejilla.ts';
 import { LADO, S, T, type Condicion, type Efecto, type Estado, type Momento } from '../src/nucleo/tipos.ts';
 import { C, pon, sala } from './ayudas.ts';
 
@@ -147,7 +149,12 @@ describe('luz', () => {
     expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(Math.round(10 * AJUSTE.buzo.dano));
     j.jug.farol = 0;
     j.cambiaVision();
+    // Recién apagado aún no sorprende: hace falta un turno a oscuras.
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(Math.round(10 * AJUSTE.buzo.dano));
+    j.jug.cont.vista = 1;
     expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(Math.round(10 * EQ.golpeDesprevenido * AJUSTE.buzo.dano));
+    // Y solo a uno: contra varios a la vez no hay sorpresa.
+    expect(j.danoPrevisto(s, 10, 'fisico', 'habilidad', false, true)).toBe(Math.round(10 * AJUSTE.buzo.dano));
     s.alerta = 2;
     expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(Math.round(10 * AJUSTE.buzo.dano));
   });
@@ -434,7 +441,7 @@ describe('superficies y terreno', () => {
 
 describe('condiciones', () => {
   const arma: Partial<Record<Condicion, (j: Juego) => void>> = {
-    oscuro: (j) => { j.jug.farol = 0; j.cambiaVision(); },
+    oscuro: (j) => { j.jug.farol = 0; j.cambiaVision(); j.actua({ t: 'esperar' }); },
     iluminado: () => {},
     plena: () => {},
     vidaBaja: (j) => { j.jug.vida = 5; },
@@ -940,7 +947,7 @@ describe('elecciones', () => {
     j = con('santuario');
     j.jug.luz = 10;
     j.actua({ t: 'elegir', i: 1 });
-    expect(j.jug.luz).toBe(55);
+    expect(j.jug.luz).toBe(10 + EQ.santuarioLuz);
     expect(invalida(j.actua({ t: 'mover', a: este }))).toBe(true);
   });
   it('un cofre abierto a oscuras deja elegir entre dos', () => {
@@ -966,9 +973,103 @@ describe('elecciones', () => {
     for (const id of r.slice(0, 4)) j.equipa(id);
     j.sueltaObjeto(este, r[4]!);
     j.actua({ t: 'mover', a: este });
+    // Primero qué coges; después, qué dejas. Nunca más de cinco opciones.
+    const primero = JSON.stringify(j.eleccion);
+    expect(j.eleccion!.opciones).toHaveLength(2);
+    j.actua({ t: 'elegir', i: 0 });
     expect(j.eleccion!.opciones).toHaveLength(5);
+    j.actua({ t: 'elegir', i: 4 });
+    expect(JSON.stringify(j.eleccion)).toBe(primero);
+    j.actua({ t: 'elegir', i: 0 });
     j.actua({ t: 'elegir', i: 2 });
     expect(j.jug.reliquias[2]).toBe(r[4]);
     expect(j.jug.reliquias).toHaveLength(4);
+  });
+  it('con la bolsa llena se ofrece cambiar, fundir o dejar', () => {
+    const j = sala();
+    const c = OBJETOS.filter((o) => o.hueco === 'consumible').map((o) => o.id);
+    j.jug.consumibles = c.slice(0, MAX_CONSUMIBLES);
+    j.sueltaObjeto(este, c[MAX_CONSUMIBLES]!);
+    j.actua({ t: 'mover', a: este });
+    expect(j.eleccion!.opciones.map((o) => o.accion.t)).toEqual(['cambiar', 'luz', 'dejar']);
+    j.actua({ t: 'elegir', i: 2 });
+    expect(j.nivel.suelo.some((x) => x.p === este && x.tipo === 'objeto')).toBe(true);
+    // No vuelve a preguntar por lo mismo, pero lo recoge si ya cabe.
+    j.actua({ t: 'mover', a: C });
+    j.actua({ t: 'mover', a: este });
+    expect(j.eleccion).toBeNull();
+    j.jug.consumibles.pop();
+    j.actua({ t: 'mover', a: C });
+    j.actua({ t: 'mover', a: este });
+    expect(j.jug.consumibles).toContain(c[MAX_CONSUMIBLES]);
+  });
+  it('el buhonero vende reliquias con los huecos llenos y solo cobra al confirmar', () => {
+    const j = sala();
+    const r = OBJETOS.filter((o) => o.hueco === 'reliquia').map((o) => o.id);
+    for (const id of r.slice(0, 4)) j.equipa(id);
+    j.jug.perlas = 500;
+    j.nivel.rasgos.push({ tipo: 'mercader', p: este, usado: false, venta: [{ objeto: r[5]!, precio: 30 }, { objeto: r[6]!, precio: 40 }] });
+    j.actua({ t: 'mover', a: este });
+    j.actua({ t: 'elegir', i: 0 });
+    expect(j.jug.perlas).toBe(500);
+    j.actua({ t: 'elegir', i: 4 });
+    expect(j.eleccion!.opciones.at(-1)!.accion.t).toBe('nada');
+    j.actua({ t: 'elegir', i: 0 });
+    j.actua({ t: 'elegir', i: 1 });
+    expect(j.jug.perlas).toBe(470);
+    expect(j.jug.reliquias[1]).toBe(r[5]);
+    expect(j.nivel.rasgos[0]!.venta).toHaveLength(1);
+  });
+});
+
+describe('segunda revisión', () => {
+  it('encender y apagar en el mismo turno quita la sorpresa', () => {
+    const j = sala('buzo');
+    j.jug.farol = 0;
+    j.cambiaVision();
+    const s = pon(j, SIMPLE, este, { vida: 90, alerta: 0, quieto: true });
+    j.actua({ t: 'esperar' });
+    s.alerta = 0;
+    const doble = j.danoPrevisto(s, 10, 'fisico', 'golpe');
+    j.actua({ t: 'farol', modo: 2 });
+    j.actua({ t: 'farol', modo: 0 });
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBeLessThan(doble);
+  });
+  it('de toda zona que cae al turno siguiente se sale con un paso', () => {
+    let vistas = 0;
+    for (const d of [...ENEMIGOS, ...JEFES]) {
+      const todas = [d.habilidades, ...(JEFES.find((x) => x.id === d.id)?.fases ?? []).map((x) => x.habilidades)];
+      todas.forEach((habs, fase) => habs.forEach((h, i) => {
+        if (h.modo !== 'fijado' || h.forma !== 'area' || (h.carga ?? 1) > 1 || h.uso) return;
+        const j = sala();
+        const s = pon(j, d.id, C + 2, { vida: 999 });
+        s.fase = fase;
+        s.recargas = habs.map((_, k) => (k === i ? 0 : 9));
+        planifica(j, s);
+        expect(s.intencion, `${d.id}/${h.id}`).toMatchObject({ tipo: 'habilidad', hab: i });
+        expect(s.intencion.casillas).toContain(j.jug.p);
+        expect(VECINOS[j.jug.p]!.some((q) => j.libre(q) && !s.intencion.casillas.includes(q)), `${d.id}/${h.id}`).toBe(true);
+        vistas++;
+      }));
+    }
+    expect(vistas).toBeGreaterThan(8);
+  });
+  it('la segunda planta de cada bioma tiene buhonero', () => {
+    for (let s = 1; s <= 12; s++) for (const piso of [1, 4, 7, 10, 13]) expect(generaPlanta(new Azar(s * 77 + piso), piso).nivel.rasgos.some((r) => r.tipo === 'mercader')).toBe(true);
+  });
+  it('la Pirotécnica pega de verdad a quien no arde', () => {
+    const inmune = ENEMIGOS.find((e) => (e.resiste?.fuego ?? 0) >= 80 && !e.armadura)!;
+    const j = sala('pirotecnica');
+    const s = pon(j, inmune.id, este, { vida: 200, quieto: true });
+    j.actua({ t: 'golpear', a: este });
+    expect(200 - s.vida).toBeGreaterThan(j.ataque() * 0.7);
+  });
+  it('quien salta deja de estar cubierto por su coraza', () => {
+    const j = sala();
+    const rey = JEFES.find((x) => x.rasgos?.includes('acorazado'))!;
+    const s = pon(j, rey.id, C + 5, { vida: 500 });
+    s.movido = false;
+    j.aplica([{ t: 'teleporta' }], { autor: s.id, origen: s.p, casillas: [C + 2], fuente: 'enemigo' });
+    expect(s.movido).toBe(true);
   });
 });

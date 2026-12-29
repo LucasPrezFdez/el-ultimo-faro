@@ -21,9 +21,9 @@ export const CLASES: DefClase[] = [
   },
   {
     id: 'pirotecnica', nombre: 'Pirotécnica', sabor: 'Hacía bengalas para barcos perdidos.',
-    rasgo: 'El fuego no le hace daño y su golpe básico prende.',
+    rasgo: 'El suelo en llamas y las quemaduras no le hacen daño. Su mechero prende a quien golpea.',
     vida: 48, luz: 125, ataque: 6, mods: {},
-    tipoGolpe: 'fuego', habilidades: ['pir_bengala', 'pir_reguero'], arma: 'mechero_bronce', inmune: ['fuego'],
+    tipoGolpe: 'fisico', habilidades: ['pir_bengala', 'pir_reguero'], arma: 'mechero_bronce', inmune: ['fuego'],
   },
   {
     id: 'contrabandista', nombre: 'Contrabandista', sabor: 'Conoce cada escalón que cruje.',

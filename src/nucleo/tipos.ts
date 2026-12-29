@@ -53,7 +53,8 @@ export interface Rasgo {
 }
 
 export type EnSuelo =
-  | { p: number; tipo: 'objeto'; id: string }
+  /** visto: ya se ofreció con la bolsa llena y se dejó. */
+  | { p: number; tipo: 'objeto'; id: string; visto?: boolean }
   | { p: number; tipo: 'perlas' | 'aceite'; n: number }
   /** Página del cuaderno: n es su posición en PAGINAS. */
   | { p: number; tipo: 'pagina'; n: number };
@@ -458,7 +459,13 @@ export type AccionOpcion =
   | { t: 'mejorar'; id: string }
   | { t: 'equipar'; id: string; sustituye?: number }
   | { t: 'fundir'; id: string }
-  | { t: 'comprar'; i: number }
+  | { t: 'comprar'; i: number; sustituye?: number }
+  /** Abre el segundo paso: qué se quita para que quepa. `ids` es el botín al que volver. */
+  | { t: 'cambiar'; id: string; ids: string[]; venta?: number }
+  /** Vuelve al primer paso. */
+  | { t: 'volver'; ids: string[] }
+  /** Deja el objeto en el suelo. */
+  | { t: 'dejar'; id: string }
   | { t: 'pacto'; id: string }
   | { t: 'cura'; n: number }
   | { t: 'luz'; n: number }

@@ -4,8 +4,8 @@ import { defSer, esJefe, tieneRasgo } from '../datos/catalogo.ts';
 import { EQ } from './equilibrio.ts';
 import { casillasForma } from './formas.ts';
 import type { Cuerpo, Juego } from './motor.ts';
-import { distancia, distancias, esSolido, hayLinea, VECINOS } from './rejilla.ts';
-import { S, T, type DefEnemigo, type HabEnemigo, type Ser } from './tipos.ts';
+import { distancia, distancias, esSolido, hayLinea, paso, VECINOS } from './rejilla.ts';
+import { LADO, S, T, type DefEnemigo, type HabEnemigo, type Ser } from './tipos.ts';
 
 export function faseDe(s: Ser): HabEnemigo[] {
   const d = defSer(s.def);
@@ -163,6 +163,33 @@ function mueve(J: Juego, s: Ser, def: DefEnemigo): void {
   }
 }
 
+/**
+ * Una zona que cae al turno siguiente se centra a un lado de la víctima: así un
+ * paso en sentido contrario basta para salir. Si no hay hueco, cae encima.
+ */
+function descentra(J: Juego, s: Ser, radio: number, p: number): number {
+  let mejor = p;
+  let md = Infinity;
+  for (const d of [1, -1, LADO, -LADO]) {
+    const q = paso(p, -d);
+    if (q < 0 || !J.libre(q)) continue;
+    let c = p;
+    for (let k = 0; k < radio; k++) {
+      const x = paso(c, d);
+      if (x < 0 || esSolido(J.nivel.terreno[x]!)) break;
+      c = x;
+    }
+    if (distancia(c, p) < radio) continue;
+    // Prefiere centrarla hacia sí mismo: se sale alejándose.
+    const v = distancia(c, s.p);
+    if (v < md) {
+      md = v;
+      mejor = c;
+    }
+  }
+  return mejor;
+}
+
 /** Decide la próxima acción y la deja anunciada. */
 export function planifica(J: Juego, s: Ser): void {
   s.intencion = nada();
@@ -193,7 +220,8 @@ export function planifica(J: Juego, s: Ser): void {
       return;
     }
     if (!obj || !alcanza(J, s, h, obj)) continue;
-    const casillas = h.modo === 'fijado' ? casillasForma(J.nivel, h.forma, h.alcance, h.radio ?? 1, s.p, obj.p) : [obj.p];
+    const centro = h.forma === 'area' && (h.carga ?? 1) < 2 ? descentra(J, s, h.radio ?? 1, obj.p) : obj.p;
+    const casillas = h.modo === 'fijado' ? casillasForma(J.nivel, h.forma, h.alcance, h.radio ?? 1, s.p, centro) : [obj.p];
     s.intencion = { tipo: 'habilidad', hab: i, casillas, en: h.carga ?? 1, objetivo: 'def' in obj ? obj.id : -1 };
     return;
   }

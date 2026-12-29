@@ -87,7 +87,7 @@ export function valorOpcion(j: Juego, o: Opcion, venta?: { objeto: string; preci
   const a = o.accion;
   const deObjeto = (id: string, sustituye?: number) => {
     const x = objeto(id);
-    const viejo = x.hueco === 'arma' ? jug.arma : x.hueco === 'abrigo' ? jug.abrigo : x.hueco === 'farol' ? jug.farolObj : sustituye !== undefined ? jug.reliquias[sustituye] : null;
+    const viejo = x.hueco === 'arma' ? jug.arma : x.hueco === 'abrigo' ? jug.abrigo : x.hueco === 'farol' ? jug.farolObj : sustituye !== undefined ? (x.hueco === 'consumible' ? jug.consumibles : jug.reliquias)[sustituye] : null;
     return valorObjeto(j, id) - (viejo ? valorObjeto(j, viejo) : 0);
   };
   switch (a.t) {
@@ -104,8 +104,17 @@ export function valorOpcion(j: Juego, o: Opcion, venta?: { objeto: string; preci
       return deObjeto(a.id, a.sustituye);
     case 'comprar': {
       const v = venta![a.i]!;
-      return deObjeto(v.objeto) - v.precio * 0.12;
+      return deObjeto(v.objeto, a.sustituye) - v.precio * 0.12;
     }
+    case 'cambiar': {
+      const x = objeto(a.id);
+      const lleva = x.hueco === 'reliquia' ? jug.reliquias : jug.consumibles;
+      return valorObjeto(j, a.id) - Math.min(...lleva.map((y) => valorObjeto(j, y))) - (a.venta !== undefined ? venta![a.venta]!.precio * 0.12 : 0);
+    }
+    case 'volver':
+      return -Infinity;
+    case 'dejar':
+      return 0.1;
     case 'pacto': {
       const p = pacto(a.id);
       return valorPasivo(p, j) - 1;
