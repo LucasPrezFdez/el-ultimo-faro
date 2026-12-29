@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 218 · Pendientes: 9 · Total: 227
+Hechas: 219 · Pendientes: 8 · Total: 227
 
 ## Cimientos
 
@@ -268,7 +268,7 @@ Hechas: 218 · Pendientes: 9 · Total: 227
 - [x] **T215** (P2) Códice con siluetas y revelado por etapas. *Criterio:* captura al empezar.
 - [x] **T216** (P1) El tablero aprovecha el espacio en plantas compactas. *Criterio:* casillas al menos un 15 % mayores y puntería exacta con ratón y dedo.
 - [x] **T217** (P2) «Restaurar todo» actualiza el diálogo de opciones. *Criterio:* los controles muestran los valores nuevos.
-- [ ] **T218** (P1) La prueba de navegador es estable. *Criterio:* diez ejecuciones seguidas en verde.
+- [x] **T218** (P1) La prueba de navegador es estable. *Criterio:* diez ejecuciones seguidas en verde.
 - [x] **T219** (P2) La prueba de rendimiento falla si se pasa de 8 ms. *Criterio:* código de salida distinto de cero.
 
 ## Tanda 2: rejugar y profundizar

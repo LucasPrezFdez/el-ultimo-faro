@@ -40,6 +40,7 @@ Cada acción gasta un turno; después actúan los enemigos, que ya habían ense�
 | Cauterizar (luz por vida) | `C` |
 | Esperar | `Espacio` |
 | Explorar solo, ir a la escalera | `O`, `E` |
+| Golpear a distancia (señala y confirma) | `G` |
 | Examinar el tablero, leer el entorno | `X`, `L` |
 | Equipo, bitácora, ayuda, silencio | `I`, `R`, `?`, `M` |
 
