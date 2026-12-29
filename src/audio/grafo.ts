@@ -65,7 +65,7 @@ export function creaGrafo(ctx: BaseAudioContext): Grafo {
   const reverb = ctx.createGain();
   const vuelta = ctx.createGain();
   vuelta.gain.value = 0.55;
-  // La vuelta pasa por el bus de efectos para que el volumen a cero lo calle todo.
+  // La vuelta no pasa por los buses: cada envío se toma ya con su volumen aplicado.
   reverb.connect(conv).connect(vuelta).connect(filtro);
   return { ctx, efectos, musica, reverb, filtro, ruido };
 }
