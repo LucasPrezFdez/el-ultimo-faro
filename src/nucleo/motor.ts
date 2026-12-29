@@ -1828,6 +1828,8 @@ export class Juego {
     }
     // Marea
     const t = n.turnosAqui - n.marea;
+    // El agua se oye correr hacia la escalera: deja de ser un secreto.
+    if (t === -EQ.avisoMarea) n.explorado[n.salida] = 1;
     if (t >= 0 && g.estado === 'jugando') {
       const cas: number[] = [];
       for (let k = 0; k < EQ.mareaRitmo && n.inundadas < n.ordenMarea.length; k++) {

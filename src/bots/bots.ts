@@ -1,6 +1,6 @@
 // Tres jugadores automáticos. Usan las mismas acciones que una persona y solo
 // deciden con lo que se ve; el experto prueba jugadas en clones del estado.
-import { defSer, objeto as objetoDe } from '../datos/catalogo.ts';
+import { defSer, esJefe, objeto as objetoDe } from '../datos/catalogo.ts';
 import { Azar } from '../nucleo/azar.ts';
 import { EQ } from '../nucleo/equilibrio.ts';
 import { Juego } from '../nucleo/motor.ts';
@@ -28,9 +28,10 @@ function peligro(j: Juego, p: number): boolean {
   return false;
 }
 /** Distancias por lo explorado, evitando peligros si se puede. */
-function mapaPasos(j: Juego, seguro: boolean): Int16Array {
+function mapaPasos(j: Juego, seguro: boolean, aCiegas = false): Int16Array {
   const n = j.nivel;
-  return distancias(j.jug.p, (p) => !esSolido(n.terreno[p]!) && n.terreno[p] !== T.sima && !!n.explorado[p] && j.rasgoEn(p) < 0 && !(seguro && peligro(j, p)));
+  // A ciegas supone que lo desconocido se puede pisar, como haría una persona con prisa.
+  return distancias(j.jug.p, (p) => (aCiegas && !n.explorado[p] ? n.terreno[p] !== T.vacio && p % 21 > 0 && p % 21 < 20 : !esSolido(n.terreno[p]!) && n.terreno[p] !== T.sima && !!n.explorado[p]) && j.rasgoEn(p) < 0 && !(seguro && peligro(j, p)));
 }
 /** Primer paso del camino hacia `meta` según un mapa desde el jugador. */
 function primerPaso(d: Int16Array, meta: number): number {
@@ -43,9 +44,9 @@ function primerPaso(d: Int16Array, meta: number): number {
   return d[p] === 1 ? p : -1;
 }
 /** Paso hacia la casilla más cercana que cumpla; los rasgos se tocan desde al lado. */
-function hacia(j: Juego, metas: number[], tope = 999): number {
+function hacia(j: Juego, metas: number[], tope = 999, aCiegas = false): number {
   for (const seguro of [true, false]) {
-    const d = mapaPasos(j, seguro);
+    const d = mapaPasos(j, seguro, aCiegas);
     let mejor = -1;
     let md = tope + 1;
     for (const m of metas) {
@@ -94,6 +95,19 @@ function paseo(j: Juego, azar: Azar, a: Afan, rumbo: Rumbo): Accion {
   const vida = g.vida / j.vidaMax();
   const mareaCerca = n.turnosAqui > n.marea - 25;
   if (vida < a.curarse && g.luz > EQ.cauterizaLuz + a.luzMinima) return { t: 'cauterizar' };
+  const explora = (): Accion | null => {
+    const f = fronteras(j);
+    if (!f.length) return null;
+    // Mantiene el rumbo mientras siga habiendo algo que ver allí.
+    if (!f.includes(rumbo.p) || rumbo.piso !== n.piso) {
+      const d = mapaPasos(j, true);
+      rumbo.p = f.filter((q) => d[q]! > 0).sort((x, y) => d[x]! - d[y]!)[0] ?? f[0]!;
+      rumbo.piso = n.piso;
+    }
+    let p = hacia(j, [rumbo.p]);
+    if (p < 0) p = hacia(j, f);
+    return p >= 0 ? { t: 'mover', a: p } : null;
+  };
   const prisa = n.turnosAqui > a.prisa || mareaCerca;
   if (!prisa) {
     const metas: number[] = [];
@@ -111,27 +125,18 @@ function paseo(j: Juego, azar: Azar, a: Afan, rumbo: Rumbo): Accion {
       const p = hacia(j, metas);
       if (p >= 0) return { t: 'mover', a: p };
     }
-    const f = fronteras(j);
-    if (f.length) {
-      // Mantiene el rumbo mientras siga habiendo algo que ver allí.
-      if (!f.includes(rumbo.p) || rumbo.piso !== n.piso) {
-        const d = mapaPasos(j, true);
-        const l = f.filter((q) => d[q]! > 0).sort((x, y) => d[x]! - d[y]!);
-        rumbo.p = l[0] ?? f[0]!;
-        rumbo.piso = n.piso;
-      }
-      let p = hacia(j, [rumbo.p]);
-      if (p < 0) p = hacia(j, f);
-      if (p >= 0) return { t: 'mover', a: p };
-    }
+    const e = explora();
+    if (e) return e;
   }
   if (n.explorado[n.salida]) {
     if (g.p === n.salida) return j.jefeVivo() ? { t: 'esperar' } : { t: 'bajar' };
-    const p = hacia(j, [n.salida]);
-    if (p >= 0) return { t: 'mover', a: p };
+    for (const ciego of [false, true]) {
+      const p = hacia(j, [n.salida], 999, ciego);
+      if (p >= 0 && !esSolido(n.terreno[p]!)) return { t: 'mover', a: p };
+    }
   }
-  const f = hacia(j, fronteras(j));
-  if (f >= 0) return { t: 'mover', a: f };
+  const e = explora();
+  if (e) return e;
   // Atascado (por ejemplo, un enemigo dormido en un pasillo): golpear o dar un paso cualquiera.
   const g0 = j.golpeables();
   if (g0.length) return { t: 'golpear', a: g0[0]!.p };
@@ -369,7 +374,7 @@ class Pensador implements Bot {
         dmin = Math.min(dmin, d);
         const peligroso = s.ataque * (def.peso === 3 ? 1.4 : 1);
         // Rematar vale más que repartir; los estados restan amenaza.
-        let amenaza = peligroso * 1.6 + (s.vida + s.escudo) * 0.55;
+        let amenaza = peligroso * 1.6 + (s.vida + s.escudo) * (esJefe(def) ? 1.3 : 0.75);
         for (const e of s.estados) {
           if (e.e === 'veneno' || e.e === 'quemado') amenaza -= Math.min(s.vida, e.pot * e.turnos) * 0.4;
           else if (e.e === 'aturdido') amenaza -= peligroso * 1.2;

@@ -4,9 +4,24 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { creaBot, juega, type NivelBot } from '../src/bots/bots.ts';
-import { CLASES, defSer, HABILIDADES, OBJETOS } from '../src/datos/catalogo.ts';
+import { CLASES, HABILIDADES, OBJETOS } from '../src/datos/catalogo.ts';
+import { AJUSTE, EQ } from '../src/nucleo/equilibrio.ts';
 import { Juego } from '../src/nucleo/motor.ts';
 import type { Clase } from '../src/nucleo/tipos.ts';
+
+/** Ajustes de prueba: --eq vidaJefe=0.6,marea=180 --aj farero.vida=1.1 */
+function ajusta(eq: string, aj: string): void {
+  for (const x of eq.split(',').filter(Boolean)) {
+    const [k, v] = x.split('=');
+    if (!(k! in EQ)) throw new Error('No existe EQ.' + k);
+    (EQ as unknown as Record<string, number>)[k!] = Number(v);
+  }
+  for (const x of aj.split(',').filter(Boolean)) {
+    const [k, v] = x.split('=');
+    const [c, q] = k!.split('.') as [Clase, 'vida' | 'dano'];
+    AJUSTE[c][q] = Number(v);
+  }
+}
 
 interface Encargo {
   nivel: NivelBot;
@@ -29,7 +44,8 @@ interface Ficha extends Encargo {
 }
 
 if (!isMainThread) {
-  const lista = workerData as Encargo[];
+  const { lista, eq, aj } = workerData as { lista: Encargo[]; eq: string; aj: string };
+  ajusta(eq, aj);
   for (const e of lista) {
     const j = Juego.nueva(e.semilla, e.clase);
     const r = juega(j, creaBot(e.nivel, e.semilla));
@@ -57,7 +73,7 @@ if (!isMainThread) {
   const fichas: Ficha[] = [];
   await Promise.all(
     Array.from({ length: hilos }, (_, h) => {
-      const w = new Worker(new URL(import.meta.url), { workerData: encargos.filter((_, i) => i % hilos === h) });
+      const w = new Worker(new URL(import.meta.url), { workerData: { lista: encargos.filter((_, i) => i % hilos === h), eq: arg('eq', ''), aj: arg('aj', '') } });
       w.on('message', (f: Ficha) => fichas.push(f));
       return new Promise<void>((ok, mal) => {
         w.on('error', mal);
@@ -83,6 +99,8 @@ if (!isMainThread) {
     const mu = l.filter((f) => !f.gana);
     const porPiso = Array.from({ length: 15 }, (_, p) => mu.filter((f) => f.piso === p).length);
     console.log(`  muertes por planta: ${porPiso.map((x, p) => `${p + 1}:${((100 * x) / Math.max(1, mu.length)).toFixed(0)}%`).join(' ')}`);
+    const marea = mu.filter((f) => f.causa === 'la marea');
+    if (marea.length) console.log(`  ahogados por planta: ${marea.map((f) => f.piso + 1).sort((a, b) => a - b).join(' ')}`);
     const causas = new Map<string, number>();
     for (const f of mu) causas.set(f.causa, (causas.get(f.causa) ?? 0) + 1);
     console.log(`  causas: ${[...causas].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([c, x]) => `${c} ${x}`).join(', ')}`);
@@ -114,7 +132,6 @@ if (!isMainThread) {
     const sinUso = HABILIDADES.filter((h) => h.tipo === 'activa' && ex.some((f) => f.habilidades.includes(h.id)) && !ex.some((f) => f.usos[h.id]));
     console.log(`  activas aprendidas y nunca usadas: ${sinUso.map((h) => h.id).join(', ') || 'ninguna'}`);
   }
-  void defSer;
   const ruta = arg('json', '');
   if (ruta) {
     mkdirSync('informes-sim', { recursive: true });
