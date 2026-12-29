@@ -361,6 +361,29 @@ try {
     await cj.close();
   }
 
+  // ── Ampliación ── Cada clic cae en la casilla que se ve, también en los bordes.
+  for (const [n, viewport] of [['escritorio', { width: 1366, height: 768 }], ['móvil', { width: 390, height: 844 }]] as const) {
+    const cz = await nav.newContext({ viewport, locale: 'es-ES' });
+    const z = await cz.newPage();
+    vigila(z, `ampliación ${n}`);
+    await z.goto(url, { waitUntil: 'load' });
+    await z.getByRole('button', { name: /Nueva guardia/ }).click();
+    await z.fill('#semilla', 'prueba');
+    await z.getByRole('button', { name: 'Empezar a bajar' }).click();
+    await z.waitForSelector('.partida');
+    const r = await z.evaluate(() => {
+      const F = window.__faro!;
+      const j = F.juego()!;
+      const l = j.nivel.terreno.flatMap((t, k) => (t === 2 ? [k] : []));
+      const [a, b] = [F.centro(l[0]!)!, F.centro(l.at(-1)!)!];
+      const filas = Math.floor(l.at(-1)! / 21) - Math.floor(l[0]! / 21);
+      return { perdidas: l.filter((k) => !F.centro(k)).length, lado: (b.y - a.y) / filas, marco: document.querySelector('.ojo')!.getBoundingClientRect().width / 21.7 };
+    });
+    comprueba(r.perdidas === 0, `${n}: todo el suelo se puede señalar`);
+    comprueba(r.lado >= r.marco * 1.14, `${n}: casillas ampliadas (${r.marco.toFixed(1)} → ${r.lado.toFixed(1)} px)`);
+    await cz.close();
+  }
+
   // ── Móvil ──
   const cm = await nav.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-ES' });
   const m = await cm.newPage();

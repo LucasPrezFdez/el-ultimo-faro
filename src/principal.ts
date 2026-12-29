@@ -51,6 +51,9 @@ const nav: Navega = {
 nav.menu();
 if (app.almacen.temporal) app.avisa('Este navegador no deja guardar: la partida y el progreso se perderán al cerrar la pestaña.', 'aviso-malo', 9000);
 
+// Segunda visita sin red: ver tools/sw.js. Si falla, el juego funciona igual.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+
 // Solo para las pruebas automáticas: se activa con ?prueba en la dirección.
 if (new URLSearchParams(location.search).has('prueba')) {
   Object.assign(window, { __faro: { juego: () => actual?.j ?? null, actua: (a: Accion) => actual?.actua(a), centro: (p: number) => actual?.centroDe(p) } });

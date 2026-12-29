@@ -36,7 +36,7 @@ export interface Encuadre {
 }
 export function encuadra(tam: number, k: number): Encuadre {
   const marco = Math.max(8, Math.floor(tam / 21.7));
-  const c = Math.floor(marco * k);
+  const c = Math.round(marco * k);
   const m = (l: number) => Math.floor((tam - l * LADO) / 2);
   return { marco, c, margenMarco: m(marco), margen: m(c) };
 }

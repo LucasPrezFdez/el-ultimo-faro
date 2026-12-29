@@ -13,6 +13,8 @@
     "tipos": "tsc --noEmit",
     "simular": "node tools/simular.ts",
     "navegador": "node tools/navegador.ts",
+    "sinconexion": "node tools/sinconexion.ts",
+    "estampas": "node tools/estampas.ts",
     "privacidad": "node tools/privacidad.ts"
   },
   "devDependencies": {
