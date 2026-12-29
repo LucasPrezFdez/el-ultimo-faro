@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 202 · Pendientes: 17 · Total: 219
+Hechas: 203 · Pendientes: 16 · Total: 219
 
 ## Cimientos
 
@@ -112,7 +112,7 @@ Hechas: 202 · Pendientes: 17 · Total: 219
 - [x] **T086** (P0) Bot experto con anticipación. *Criterio:* gana más que el medio.
 - [x] **T087** (P0) Simulador en hilos. *Criterio:* 2.000 partidas en menos de 15 minutos con informe por clase.
 - [x] **T088** (P0) Sin bloqueos. *Criterio:* ninguna partida supera el límite de turnos.
-- [ ] **T089** (P0) Equilibrio inicial de clases. *Criterio:* experto entre 40 % y 60 % en todas.
+- [x] **T089** (P0) Equilibrio inicial de clases. *Criterio:* experto entre 40 % y 60 % en todas.
 - [x] **T090** (P1) Informe de uso de habilidades y objetos. *Criterio:* lista las que nadie elige y las que siempre ganan.
 - [x] **T091** (P1) Informe de muertes por enemigo y planta. *Criterio:* detecta picos de dificultad.
 - [x] **T092** (P1) Ajuste de curva por planta. *Criterio:* ninguna planta concentra más del 20 % de las muertes.
