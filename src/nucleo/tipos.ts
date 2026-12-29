@@ -317,7 +317,7 @@ export type RasgoEnemigo =
   | 'explota' // al morir daña alrededor
   | 'divide' // al morir deja dos crías
   | 'regenera'
-  | 'acorazado' // el primer golpe de cada turno hace la mitad
+  | 'acorazado' // −40 % de daño mientras no se haya movido en su último turno
   | 'velado'; // invisible si no está iluminado
 
 export interface HabEnemigo {
