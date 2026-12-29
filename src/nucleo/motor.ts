@@ -1193,7 +1193,7 @@ export class Juego {
     const fallo = this.eleccion ? (a.t === 'elegir' ? this.elige(a.i) : 'Hay una elección pendiente') : this.accion(a);
     if (typeof fallo === 'string') return this.invalida(fallo);
     if (fallo) this.finTurno();
-    if (!this.vis) this.explora();
+    this.explora();
     this.g.azar = this.azar.estado;
     return this.sucesos;
   }
