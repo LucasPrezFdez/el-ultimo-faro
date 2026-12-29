@@ -80,9 +80,10 @@ export function escalaEfecto(e: Efecto, nivel: number): Efecto {
       return r;
     }
     case 'cura':
-    case 'escudo':
     case 'perlas':
       return { ...e, n: m(e.n) };
+    case 'escudo':
+      return e.tope === undefined ? { ...e, n: m(e.n) } : { ...e, n: m(e.n), tope: m(e.tope) };
     case 'luz':
       return e.n > 0 ? { ...e, n: m(e.n) } : e;
     case 'estado': {
@@ -149,6 +150,12 @@ export class Juego {
   private resumen: Resumen | null = null;
   private vis: Vision | null = null;
   private profundidad = 0;
+  /** Fase del faro en curso: los estados que nacen en ella duran enteros. */
+  private enFase = false;
+  /** Quién ha pisado ya su casilla este turno (−1 = jugador). */
+  private pisados = new Set<number>();
+  /** Mejora que se está gastando en el golpe actual. */
+  private mejoraActual: number | null = null;
   private extra = false;
   /** Quién estaba ileso o desprevenido al empezar la acción: el primer golpe no estropea la condición del segundo. */
   private foto: Map<number, { ileso: boolean; desprevenido: boolean }> | null = null;
@@ -464,6 +471,7 @@ export class Juego {
     if (!h) return 'No hay habilidad en ese hueco';
     const d = this.hab(i);
     if (d.tipo === 'pasiva') return 'Es una habilidad pasiva';
+    if (d.porPlanta !== undefined && (this.jug.cont[`${h.id}@`] ?? 0) >= d.porPlanta) return 'Agotada hasta la próxima planta';
     if (h.recarga > 0) return `Recargando: ${h.recarga} ${h.recarga === 1 ? 'turno' : 'turnos'}`;
     if (this.costeHab(d) > this.jug.luz) return `Falta luz: cuesta ${this.costeHab(d)}`;
     return null;
@@ -503,7 +511,7 @@ export class Juego {
     let d = bruto * AJUSTE[this.jug.clase].dano;
     if (fuente === 'habilidad' || fuente === 'consumible') d *= 1 + this.stat('potencia') / 100;
     if (fuente === 'golpe') {
-      d *= 1 + this.jug.mejoraGolpe / 100;
+      d *= 1 + (this.mejoraActual ?? this.jug.mejoraGolpe) / 100;
       if (this.jug.luz < this.costeGolpe()) d *= 0.5;
     }
     if (this.tiene(this.jug, 'debil')) d *= 0.7;
@@ -605,21 +613,21 @@ export class Juego {
     if (autor === -1) this.dispara('matar', { rival: s, p: s.p });
   }
 
-  hiereJugador(bruto: number, tipo: TipoDano, causa: string, autor: number, opciones: { perfora?: boolean; golpe?: boolean } = {}): void {
+  hiereJugador(bruto: number, tipo: TipoDano, causa: string, autor: number, opciones: { perfora?: boolean; golpe?: boolean } = {}): boolean {
     const j = this.jug;
-    if (this.g.estado !== 'jugando') return;
+    if (this.g.estado !== 'jugando') return false;
     const atacante = autor >= 0 ? this.ser(autor) : undefined;
     if (opciones.golpe) {
       if (this.tiene(j, 'espejo')) {
         this.quita(j, 'espejo');
         this.emite({ t: 'esquiva', id: -1, p: j.p });
         if (atacante) this.hiere(atacante, Math.max(1, Math.round(bruto)), tipo, -1);
-        return;
+        return true;
       }
       if (this.azar.prob(Math.min(60, this.stat('esquiva')) / 100)) {
         this.emite({ t: 'esquiva', id: -1, p: j.p });
         this.dispara('esquivar', { rival: atacante });
-        return;
+        return true;
       }
     }
     const n = this.danoAlJugador(bruto, tipo, opciones);
@@ -636,7 +644,7 @@ export class Juego {
         this.g.estado = 'derrota';
         this.g.causa = causa;
         this.emite({ t: 'fin', resultado: 'derrota' });
-        return;
+        return false;
       }
     }
     if (opciones.golpe) {
@@ -646,6 +654,7 @@ export class Juego {
       }
       if (real > 0) this.dispara('recibir', { rival: atacante && atacante.vida > 0 ? atacante : undefined });
     }
+    return false;
   }
   /** Daño final que recibiría el jugador (sin escudo ni esquiva). */
   danoAlJugador(bruto: number, tipo: TipoDano, opciones: { perfora?: boolean; golpe?: boolean } = {}): number {
@@ -697,9 +706,9 @@ export class Juego {
       if (s.vida <= 0) return;
       const d = defSer(s.def);
       const duro = d.rasgos?.includes('pesado') || esJefe(d);
+      if (e === 'veneno' && (d.resiste?.veneno ?? 0) >= 100) return;
       if (duro && (e === 'aturdido' || e === 'miedo' || e === 'raices')) {
-        // Los pesados y jefes encadenan como mucho un turno y luego resisten.
-        if (s.recargas.length && this.tiene(s, 'coraza') && e === 'aturdido') turnos = 1;
+        // Los pesados y jefes lo sufren un turno y luego resisten cinco.
         turnos = 1;
         if ((this.jug.cont[`aguante:${s.id}`] ?? 0) > this.g.turno) return;
         this.jug.cont[`aguante:${s.id}`] = this.g.turno + 5;
@@ -716,11 +725,16 @@ export class Juego {
     }
     const ya = c.estados.find((x) => x.e === e);
     if (ya) {
+      if (this.enFase && e !== 'aturdido') ya.nuevo = true;
       ya.turnos = Math.max(ya.turnos, turnos);
       ya.pot = e === 'veneno' || e === 'sangrado' ? Math.min(ya.pot + pot, Math.max(12, pot)) : Math.max(ya.pot, pot);
-    } else c.estados.push({ e, turnos, pot });
+    } else c.estados.push(this.enFase && e !== 'aturdido' ? { e, turnos, pot, nuevo: true } : { e, turnos, pot });
     if (e === 'quemado' || e === 'cegado') this.vis = null;
     if (s && (e === 'aturdido' || e === 'miedo') && s.intencion.tipo === 'habilidad') s.intencion = INTENCION_NULA();
+    if (s && e === 'cegado' && s.intencion.tipo === 'habilidad') {
+      const h = this.habsDe(s)[s.intencion.hab];
+      if (h?.modo === 'fijado' && h.uso !== 'propia' && !s.intencion.casillas.some((p) => distancia(p, s.p) <= 1)) s.intencion = INTENCION_NULA();
+    }
     this.emite({ t: 'estado', id: s ? s.id : -1, p: c.p, e });
   }
   quita(c: Cuerpo, e: Estado): void {
@@ -730,12 +744,12 @@ export class Juego {
     if (e === 'quemado' || e === 'cegado') this.vis = null;
   }
 
-  /** Pasa un turno de estados; devuelve si pierde la acción. */
-  pasaEstados(c: Cuerpo): boolean {
+  /** Sufre los estados de un turno; devuelve si pierde la acción. No los descuenta: ver `gastaEstados`. */
+  sufreEstados(c: Cuerpo): boolean {
     const s = 'def' in c ? c : undefined;
     let pierde = false;
     const herir = (n: number, tipo: TipoDano, causa: string) => {
-      if (s) this.hiere(s, tipo === 'veneno' ? n : this.reduce(s, n, tipo, true), tipo, s.bando === 'enemigo' ? -1 : -2);
+      if (s) this.hiere(s, tipo === 'veneno' ? Math.max(1, Math.round(n * (1 - (defSer(s.def).resiste?.veneno ?? 0) / 100))) : this.reduce(s, n, tipo, true), tipo, s.bando === 'enemigo' ? -1 : -2);
       else this.hiereJugador(n, tipo, causa, -2, { perfora: true });
     };
     for (const e of [...c.estados]) {
@@ -746,13 +760,19 @@ export class Juego {
         if (s) this.curaSer(s, e.pot);
         else this.curaJugador(e.pot);
       } else if (e.e === 'aturdido') pierde = true;
-      e.turnos--;
+    }
+    return pierde;
+  }
+  /** Descuenta un turno a cada estado, salvo a los recién puestos. */
+  gastaEstados(c: Cuerpo): void {
+    for (const e of c.estados) {
+      if (e.nuevo) delete e.nuevo;
+      else e.turnos--;
     }
     const antes = c.estados.length;
     const viejos: EstadoActivo[] = c.estados;
     c.estados = viejos.filter((e) => e.turnos > 0);
     if (c.estados.length !== antes) this.vis = null;
-    return pierde;
   }
   curaSer(s: Ser, n: number): void {
     const r = Math.min(s.vidaMax - s.vida, Math.round(n));
@@ -810,7 +830,8 @@ export class Juego {
     const autor: Cuerpo | undefined = delJugador ? this.jug : this.ser(ctx.autor);
     const ataque = delJugador ? this.ataque() : autor && 'def' in autor ? Math.max(1, autor.ataque + this.pot(autor, 'furia')) : 0;
     // Los objetivos se fijan antes de mover a nadie: un empujón no salva del resto.
-    const iniciales = this.rivales(ctx);
+    let iniciales = this.rivales(ctx);
+    let evitado = false;
     const destinos = (a: Destino | undefined): Cuerpo[] => (a === undefined || a === 'objetivo') && ctx.fuente !== 'gatillo' ? iniciales.filter((c) => c.vida > 0) : this.destinos(a, ctx);
     for (const e of efectos) {
       if (this.g.estado !== 'jugando') return;
@@ -819,7 +840,11 @@ export class Juego {
           const bruto = (e.base ?? 0) + (e.esc ?? 0) * ataque;
           for (const c of destinos(e.a)) {
             if (e.si && !this.cumple(e.si, c)) continue;
-            this.golpea(c, bruto, e.tipo ?? 'fisico', ctx, e.robo ?? 0, e.perfora ?? false);
+            if (this.golpea(c, bruto, e.tipo ?? 'fisico', ctx, e.robo ?? 0, e.perfora ?? false)) {
+              // Esquivar o reflejar evita el golpe entero, no solo la herida.
+              evitado = true;
+              iniciales = iniciales.filter((x) => x !== c);
+            }
           }
           break;
         }
@@ -846,8 +871,9 @@ export class Juego {
               if ('def' in c) this.curaSer(c, e.n);
               else this.curaJugador(e.n);
             } else {
-              c.escudo = Math.min(c.escudo + e.n, 'def' in c ? c.vidaMax : this.vidaMax());
-              this.emite({ t: 'escudo', id: 'def' in c ? c.id : -1, p: c.p, n: e.n });
+              const antes = c.escudo;
+              c.escudo = Math.max(antes, Math.min(antes + e.n, e.tope ?? Infinity, 'def' in c ? c.vidaMax : this.vidaMax()));
+              if (c.escudo > antes) this.emite({ t: 'escudo', id: 'def' in c ? c.id : -1, p: c.p, n: c.escudo - antes });
             }
           }
           break;
@@ -857,7 +883,7 @@ export class Juego {
           break;
         case 'apagaLuz':
           // Solo si el golpe llega a la persona.
-          if (delJugador || ctx.autor === -2 || ctx.casillas.includes(this.jug.p)) this.daLuz(-e.n);
+          if (!evitado && (delJugador || ctx.autor === -2 || ctx.casillas.includes(this.jug.p))) this.daLuz(-e.n);
           break;
         case 'perlas':
           this.daPerlas(e.n);
@@ -907,11 +933,15 @@ export class Juego {
           if ('def' in c && defSer(c.def).conducta === 'estatico') break;
           const de = autor.p;
           const a = c.p;
+          // Nadie acaba de pie sobre una sima.
+          if (this.nivel.terreno[a] === T.sima || this.nivel.terreno[de] === T.sima) break;
           c.p = de;
           autor.p = a;
           this.vis = null;
           this.emite({ t: 'mueve', id: delJugador ? -1 : ctx.autor, de, a, modo: 'salto' });
           this.emite({ t: 'mueve', id: 'def' in c ? c.id : -1, de: a, a: de, modo: 'salto' });
+          this.pisa(autor);
+          if (c.vida > 0) this.pisa(c);
           break;
         }
         case 'superficie': {
@@ -962,16 +992,16 @@ export class Juego {
   }
 
   /** Resuelve un golpe concreto con crítico, robo y disparadores. */
-  private golpea(c: Cuerpo, bruto: number, tipo: TipoDano, ctx: Contexto, robo: number, perfora: boolean): void {
+  private golpea(c: Cuerpo, bruto: number, tipo: TipoDano, ctx: Contexto, robo: number, perfora: boolean): boolean {
     const delJugador = ctx.autor === -1;
     const autor = delJugador ? this.jug : this.ser(ctx.autor);
     if (!('def' in c)) {
       let b = bruto;
       if (autor && this.tiene(autor, 'debil')) b *= 0.7;
       const antes = c.vida;
-      this.hiereJugador(b, tipo, ctx.nombre ?? 'el faro', ctx.autor, { perfora, golpe: ctx.fuente === 'enemigo' });
+      const evitado = this.hiereJugador(b, tipo, ctx.nombre ?? 'el faro', ctx.autor, { perfora, golpe: ctx.fuente === 'enemigo' });
       if (robo && autor && 'def' in autor) this.curaSer(autor, ((antes - c.vida) * robo) / 100);
-      return;
+      return evitado;
     }
     let n: number;
     let critico = false;
@@ -995,6 +1025,7 @@ export class Juego {
       else if (autor && 'def' in autor) this.curaSer(autor, r);
     }
     if (critico) this.dispara('critico', { rival: c });
+    return false;
   }
 
   /** Empuja (n > 0) o atrae (n < 0) en línea recta respecto a `desde`. */
@@ -1055,9 +1086,14 @@ export class Juego {
     if (!s) this.recoge();
   }
 
+  /** Daño recibido de superficies y terreno; nunca baja de una cuarta parte. */
+  factorTerreno(): number {
+    return Math.max(0.25, 1 + this.stat('danoSuperficies') / 100);
+  }
   /** Efecto de entrar o permanecer en una casilla. */
   private pisa(c: Cuerpo): void {
     const s = 'def' in c ? c : undefined;
+    this.pisados.add(s ? s.id : -1);
     const def = s ? defSer(s.def) : null;
     if (def?.rasgos?.includes('vuela')) return;
     const n = this.nivel;
@@ -1065,7 +1101,7 @@ export class Juego {
     const piso = n.piso;
     // Con todo inundado, ni la escalera queda a salvo.
     const t = n.terreno[p] === T.escalera && n.inundadas > 0 && n.inundadas >= n.ordenMarea.length ? T.profunda : n.terreno[p];
-    const f = s ? 1 : Math.max(0, 1 + this.stat('danoSuperficies') / 100);
+    const f = s ? 1 : this.factorTerreno();
     const herir = (d: number, tipo: TipoDano, causa: string) => {
       if (d * f < 0.5) return;
       if (s) this.hiere(s, this.reduce(s, d, tipo, true), tipo, s.bando === 'enemigo' ? -1 : -2);
@@ -1166,7 +1202,7 @@ export class Juego {
 
   dispara(m: Momento, o: { rival?: Ser | undefined; p?: number } = {}): void {
     const lista = (this.resumen ??= this.calculaResumen()).gatillos[m];
-    if (!lista || this.profundidad >= 2) return;
+    if (!lista || (this.profundidad >= 2 && m !== 'morir')) return;
     this.profundidad++;
     const j = this.jug;
     for (const { clave, id, g } of lista) {
@@ -1235,9 +1271,8 @@ export class Juego {
       case 'farol': {
         if (a.modo === j.farol) return 'El farol ya está así';
         if (a.modo > j.farol) {
-          if (j.luz < 1) return 'No queda luz';
+          if (j.luz <= 1) return 'No queda luz para avivarlo: cuesta 1';
           this.gasta(1);
-          if (j.luz <= 0) return false;
         }
         this.ponFarol(a.modo);
         if (a.modo === 2) this.dispara('encender');
@@ -1291,6 +1326,7 @@ export class Juego {
         const cas = this.casillas(h, a.a);
         this.gasta(this.costeHab(h));
         j.habilidades[a.i]!.recarga = Math.max(0, (h.recarga ?? 0) + this.stat('recarga')) + 1;
+        if (h.porPlanta !== undefined) j.cont[`${h.id}@`] = (j.cont[`${h.id}@`] ?? 0) + 1;
         this.g.marcas.usos[h.id] = (this.g.marcas.usos[h.id] ?? 0) + 1;
         this.emite({ t: 'habilidad', id: h.id, casillas: cas });
         this.extra = false;
@@ -1318,6 +1354,7 @@ export class Juego {
         this.emite({ t: 'consumible', id, casillas: cas });
         this.extra = false;
         this.aplica(o.efectos ?? [], { autor: -1, origen: j.p, casillas: cas, fuente: 'consumible', nombre: o.nombre });
+        if (o.efectos?.some((e) => e.t === 'dano')) this.quita(j, 'oculto');
         if (j.vida > 0) this.dispara('consumir');
         const gratis = this.extra;
         this.extra = false;
@@ -1355,13 +1392,15 @@ export class Juego {
     let cas = [p];
     if (arma?.barrido === 'cruz') cas = [p, ...VECINOS[p]!.filter((q) => q !== j.p)];
     else if (arma?.barrido === 'linea') cas = casillasForma(this.nivel, 'linea', Math.max(2, this.alcanceGolpe()), 0, j.p, p);
+    this.mejoraActual = j.mejoraGolpe;
+    j.mejoraGolpe = 0;
     this.emite({ t: 'golpe', de: -1, a: p, casillas: cas });
     const espinoso = defSer(s.def).rasgos?.includes('espinoso') && distancia(p, j.p) === 1;
     const efectos: Efecto[] = [{ t: 'dano', esc: 1, tipo }, ...(arma?.alGolpe ?? [])];
     // El coste se cobra después: con luz exacta el golpe sale entero.
     this.aplica(efectos, { autor: -1, origen: j.p, casillas: cas, fuente: 'golpe', nombre: arma?.nombre ?? 'golpe' });
+    this.mejoraActual = null;
     this.gasta(Math.min(j.luz, this.costeGolpe()));
-    j.mejoraGolpe = 0;
     this.quita(j, 'oculto');
     j.movido = false;
     this.dispara('golpear', { rival: s.vida > 0 ? s : undefined, p });
@@ -1389,8 +1428,11 @@ export class Juego {
         r.usado = true;
         this.vis = null;
         this.emite({ t: 'fanal', p: r.p });
-        this.daLuz(EQ.luzFanal);
-        this.dispara('fanal');
+        if (!r.agotado) {
+          r.agotado = true;
+          this.daLuz(EQ.luzFanal);
+          this.dispara('fanal');
+        }
         return true;
       case 'mercader':
         r.venta ??= this.creaVenta();
@@ -1425,14 +1467,15 @@ export class Juego {
         return false;
       }
       case 'santuario': {
-        const vida = Math.round(this.vidaMax() * 0.4);
+        const base = Math.round(this.vidaMax() * 0.4);
+        const vida = Math.min(this.vidaMax() - j.vida, Math.round(base * Math.max(0, 1 + this.stat('cura') / 100)));
         this.g.pendientes.push({
           tipo: 'santuario',
           titulo: 'Santuario de los ahogados',
           texto: 'Dos cuencos y una sola sed.',
           rasgo: i,
           opciones: [
-            { texto: 'Cuenco de agua dulce', detalle: `Recupera ${vida} de vida.`, accion: { t: 'cura', n: vida }, disponible: j.vida < this.vidaMax() },
+            { texto: 'Cuenco de agua dulce', detalle: `Recupera ${vida} de vida.`, accion: { t: 'cura', n: base }, disponible: j.vida < this.vidaMax() },
             { texto: 'Cuenco de aceite', detalle: 'Recupera 45 de luz.', accion: { t: 'luz', n: 45 }, disponible: true },
           ],
         });
@@ -1741,6 +1784,14 @@ export class Juego {
   // ───────────── Fin de turno ─────────────
 
   private finTurno(): void {
+    try {
+      this.fases();
+    } finally {
+      this.enFase = false;
+      this.pisados.clear();
+    }
+  }
+  private fases(): void {
     for (let vuelta = 0; vuelta < 3; vuelta++) {
       if (this.g.estado !== 'jugando') return;
       this.pasaFase();
@@ -1754,6 +1805,7 @@ export class Juego {
     const j = this.jug;
     g.turno++;
     this.nivel.turnosAqui++;
+    this.enFase = true;
     if (this.oscuro()) g.marcas.turnosOscuro++;
     for (const bando of ['aliado', 'enemigo'] as const) {
       for (const s of [...g.seres]) {
@@ -1764,10 +1816,16 @@ export class Juego {
     }
     this.entorno();
     if (g.estado !== 'jugando') return;
-    this.pisa(j);
-    if (j.vida <= 0) return;
-    this.pierdeTurno = this.pasaEstados(j);
+    // Quedarse quieto en mal sitio también cuenta; quien acaba de entrar ya lo ha pagado.
+    for (const c of [...g.seres, j]) {
+      if (c.vida > 0 && !this.pisados.has('def' in c ? c.id : -1)) this.pisa(c);
+      if (g.estado !== 'jugando') return;
+    }
+    this.pisados.clear();
+    this.pierdeTurno = this.sufreEstados(j);
     if (g.estado !== 'jugando') return;
+    this.gastaEstados(j);
+    this.enFase = false;
     // Farol
     if (j.farol > 0) {
       const f = (this.nivel.bioma === 'fosa' ? EQ.gastoFosa : 1) * Math.max(0.1, 1 + this.stat('consumo') / 100);
@@ -1821,7 +1879,7 @@ export class Juego {
         this.emite({ t: 'vapor', casillas: salta });
         const d = 6 + n.piso / 2;
         for (const p of salta) {
-          if (p === this.jug.p) this.hiereJugador(d * Math.max(0, 1 + this.stat('danoSuperficies') / 100), 'fuego', 'el vapor', -2, { perfora: true });
+          if (p === this.jug.p) this.hiereJugador(d * this.factorTerreno(), 'fuego', 'el vapor', -2, { perfora: true });
           const s = this.serEn(p);
           if (s && !defSer(s.def).rasgos?.includes('vuela')) this.hiere(s, this.reduce(s, d, 'fuego', true), 'fuego', s.bando === 'enemigo' ? -1 : -2);
         }

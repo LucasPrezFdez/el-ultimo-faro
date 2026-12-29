@@ -213,7 +213,7 @@ export function textoEfecto(e: Efecto, voz: Voz = 'habilidad'): string {
       return e.a === 'yo' ? (enemigo ? `se libra de ${que}` : `te libras de ${que}`) : `quita ${que}${aQuien(e.a, voz)}`;
     }
     case 'cura': return (enemigo ? `cura ${num(e.n)} de vida` : e.a && e.a !== 'yo' ? `cura ${num(e.n)} de vida ${amigos(e.a)}` : `recuperas ${num(e.n)} de vida`) + si;
-    case 'escudo': return (enemigo ? `da ${num(e.n)} de escudo` : e.a && e.a !== 'yo' ? `da ${num(e.n)} de escudo ${amigos(e.a)}` : `ganas ${num(e.n)} de escudo`) + si;
+    case 'escudo': return (enemigo ? `da ${num(e.n)} de escudo` : e.a && e.a !== 'yo' ? `da ${num(e.n)} de escudo ${amigos(e.a)}` : `ganas ${num(e.n)} de escudo${e.tope ? `, hasta un máximo de ${num(e.tope)}` : ''}`) + si;
     case 'luz': return (e.n < 0 ? `pierdes ${num(-e.n)} de luz` : `recuperas ${num(e.n)} de luz`) + si;
     case 'apagaLuz': return `te quita ${num(e.n)} de luz`;
     case 'perlas': return e.n < 0 ? `pierdes ${pl(-e.n, 'perla', 'perlas')}` : `ganas ${pl(e.n, 'perla', 'perlas')}`;
@@ -289,6 +289,7 @@ export function describeHabilidad(id: string, nivel = 1): string[] {
   if (h.tipo === 'pasiva') return ['Pasiva.', ...pasivos(h)];
   const coste = h.luz ? `Cuesta ${h.luz} de luz` : 'No cuesta luz';
   const l = [`${coste}${h.recarga ? ` y tarda ${turnos(h.recarga)} en recargarse` : ''}.`];
+  if (h.porPlanta) l.push(h.porPlanta === 1 ? 'Una vez por planta.' : `Hasta ${num(h.porPlanta)} veces por planta.`);
   if (h.forma && h.forma !== 'yo') l.push(textoForma(h.forma, h.alcance ?? 1, h.radio ?? 1));
   l.push(...(h.efectos ?? []).map((e) => frase(e, 'habilidad')), ...pasivos(h));
   return l;

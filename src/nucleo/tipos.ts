@@ -43,6 +43,8 @@ export interface Rasgo {
   tipo: TipoRasgo;
   p: number;
   usado: boolean;
+  /** Fanal que ya dio su luz: al reencenderlo solo ilumina. */
+  agotado?: boolean;
   /** Mercancía del mercader. */
   venta?: { objeto: string; precio: number }[];
 }
@@ -125,6 +127,8 @@ export interface EstadoActivo {
   e: Estado;
   turnos: number;
   pot: number;
+  /** Puesto durante la fase del faro: no se descuenta hasta el turno siguiente. */
+  nuevo?: boolean;
 }
 
 // ───────────────────────── Lenguaje de efectos ─────────────────────────
@@ -138,7 +142,7 @@ export type Efecto =
   | { t: 'estado'; e: Estado; turnos: number; pot?: number; a?: Destino; si?: Condicion; prob?: number }
   | { t: 'quita'; e: Estado | 'malos'; a?: Destino }
   | { t: 'cura'; n: number; a?: Destino; si?: Condicion } // vida
-  | { t: 'escudo'; n: number; a?: Destino; si?: Condicion } // absorbe daño; se pierde al bajar
+  | { t: 'escudo'; n: number; a?: Destino; si?: Condicion; tope?: number } // absorbe daño; se pierde al bajar
   | { t: 'luz'; n: number; si?: Condicion } // al jugador; puede ser negativa
   | { t: 'perlas'; n: number }
   | { t: 'empuja'; n: number; a?: Destino } // se aleja del autor; chocar hace 4 + planta/2
@@ -238,6 +242,8 @@ export interface Habilidad {
   tipo: 'activa' | 'pasiva';
   luz?: number;
   recarga?: number;
+  /** Usos por planta. */
+  porPlanta?: number;
   forma?: Forma;
   alcance?: number;
   radio?: number;

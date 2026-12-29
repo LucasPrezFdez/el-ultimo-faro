@@ -240,8 +240,17 @@ export function turnoSer(J: Juego, s: Ser): void {
     return;
   }
   for (let i = 0; i < s.recargas.length; i++) if (s.recargas[i]! > 0) s.recargas[i]!--;
-  const pierde = J.pasaEstados(s);
+  const pierde = J.sufreEstados(s);
   if (s.vida <= 0) return;
+  actuaSer(J, s, def, pierde);
+  // Se descuentan al final: lo anunciado con un estado se ejecuta con él.
+  if (s.vida > 0) {
+    J.gastaEstados(s);
+    if (s.alerta === 2 && s.intencion.tipo === 'nada') planifica(J, s);
+  }
+}
+
+function actuaSer(J: Juego, s: Ser, def: DefEnemigo, pierde: boolean): void {
   s.movido = false;
   if (def.rasgos?.includes('regenera') && !J.tiene(s, 'quemado')) J.curaSer(s, s.vidaMax * 0.04);
   if (pierde) {

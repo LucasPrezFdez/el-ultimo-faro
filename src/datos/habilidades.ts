@@ -12,7 +12,7 @@ export const HABILIDADES: Habilidad[] = [
   { id: 'far_oficio', nombre: 'Oficio de torrero', clase: 'farero', sabor: 'Sabe cuánto dura una gota.', icono: 'aceitera', tipo: 'pasiva', mods: { consumo: -30, luzMax: 15 } },
   { id: 'far_justa', nombre: 'Luz justa', clase: 'farero', sabor: 'Lo que se ve bien se golpea bien.', icono: 'diana', tipo: 'pasiva', modsSi: [{ si: 'plena', mods: { critico: 14, ataque: 1 } }] },
   { id: 'far_brasas', nombre: 'Manos de brasa', clase: 'farero', sabor: 'Ya no nota el calor.', icono: 'mano', tipo: 'pasiva', gatillos: [{ cuando: 'cauterizar', efectos: [{ t: 'dano', base: 7, esc: 0.5, tipo: 'fuego', a: 'adyacentes' }, { t: 'escudo', n: 4 }] }] },
-  { id: 'far_vigilia', nombre: 'Vigilia', clase: 'farero', sabor: 'Quieto, pero no dormido.', icono: 'ojo', tipo: 'pasiva', gatillos: [{ cuando: 'turno', si: 'quieto', cada: 3, efectos: [{ t: 'escudo', n: 3 }] }] },
+  { id: 'far_vigilia', nombre: 'Vigilia', clase: 'farero', sabor: 'Quieto, pero no dormido.', icono: 'ojo', tipo: 'pasiva', gatillos: [{ cuando: 'turno', si: 'quieto', cada: 3, efectos: [{ t: 'escudo', n: 3, tope: 10 }] }] },
 
   // ───────── Arponera: distancia, arrastre, posición ─────────
   { id: 'arp_garfio', nombre: 'Garfio', clase: 'arponera', sabor: 'Ven aquí.', icono: 'garfio', tipo: 'activa', luz: 4, recarga: 4, forma: 'ser', alcance: 5, efectos: [{ t: 'dano', base: 2, esc: 0.8 }, { t: 'atrae', n: 4 }, { t: 'estado', e: 'sangrado', turnos: 3, pot: 2 }] },
@@ -82,7 +82,7 @@ export const HABILIDADES: Habilidad[] = [
   { id: 'com_vendar', nombre: 'Vendar', clase: 'comun', sabor: 'Con lo que haya.', icono: 'venda', tipo: 'activa', luz: 6, recarga: 9, forma: 'yo', efectos: [{ t: 'cura', n: 9 }, { t: 'estado', e: 'regenera', turnos: 3, pot: 2, a: 'yo' }] },
   { id: 'com_grito', nombre: 'Voz de mando', clase: 'comun', sabor: '¡Atrás!', icono: 'grito', tipo: 'activa', luz: 4, recarga: 8, forma: 'nova', radio: 2, efectos: [{ t: 'empuja', n: 1 }, { t: 'estado', e: 'debil', turnos: 3 }] },
   { id: 'com_sal', nombre: 'Puñado de sal', clase: 'comun', sabor: 'Superstición con resultados.', icono: 'sal', tipo: 'activa', luz: 4, recarga: 7, forma: 'cono', alcance: 2, efectos: [{ t: 'dano', base: 4, esc: 0.4, tipo: 'luz' }, { t: 'superficie', s: 'sal', turnos: 8 }] },
-  { id: 'com_soplar', nombre: 'Soplar las ascuas', clase: 'comun', sabor: 'Despacio, que prende.', icono: 'fuelle', tipo: 'activa', luz: 0, recarga: 12, forma: 'yo', efectos: [{ t: 'luz', n: 13 }] },
+  { id: 'com_soplar', nombre: 'Soplar las ascuas', clase: 'comun', sabor: 'Despacio, que prende.', icono: 'fuelle', tipo: 'activa', luz: 0, recarga: 12, porPlanta: 2, forma: 'yo', efectos: [{ t: 'luz', n: 14 }] },
   { id: 'com_furia', nombre: 'Rabia vieja', clase: 'comun', sabor: 'La guardaba para hoy.', icono: 'furia', tipo: 'activa', luz: 5, recarga: 9, forma: 'yo', efectos: [{ t: 'estado', e: 'furia', turnos: 5, pot: 4, a: 'yo' }, { t: 'turnoExtra' }] },
   { id: 'com_lanzar', nombre: 'Lanzar chatarra', clase: 'comun', sabor: 'El faro se cae a trozos: úsalos.', icono: 'tuerca', tipo: 'activa', luz: 2, recarga: 3, forma: 'ser', alcance: 4, efectos: [{ t: 'dano', base: 3, esc: 0.7 }] },
   { id: 'com_corazon', nombre: 'Corazón terco', clase: 'comun', sabor: 'Late por llevar la contraria.', icono: 'corazon', tipo: 'pasiva', mods: { vidaMax: 12 } },

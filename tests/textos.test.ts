@@ -32,7 +32,8 @@ describe('textos generados', () => {
   });
   it('una frase concreta dice los números de los datos', () => {
     expect(describeObjeto('frasco_aceite')).toEqual(['Recuperas 25 de luz.', 'Un solo uso.']);
-    expect(describeHabilidad('com_soplar')).toEqual(['No cuesta luz y tarda 12 turnos en recargarse.', 'Recuperas 13 de luz.']);
+    expect(describeHabilidad('com_soplar')).toEqual(['No cuesta luz y tarda 12 turnos en recargarse.', 'Hasta 2 veces por planta.', 'Recuperas 14 de luz.']);
+    expect(describeHabilidad('far_vigilia').join(' ')).toContain('hasta un máximo de 10');
     expect(describeHabilidad('com_lanzar', 3).join(' ')).not.toBe(describeHabilidad('com_lanzar', 1).join(' '));
   });
   it('las intenciones se leen en partida y dan el daño real', () => {

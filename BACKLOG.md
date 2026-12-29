@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 90 · Pendientes: 94 · Total: 184
+Hechas: 108 · Pendientes: 76 · Total: 184
 
 ## Cimientos
 
@@ -207,28 +207,28 @@ Hechas: 90 · Pendientes: 94 · Total: 184
 - [ ] **T157** (P0) Las elecciones pendientes reaparecen al cerrar un panel. *Criterio:* abrir Equipo tras un cofre no bloquea la partida.
 - [ ] **T158** (P0) Almacenamiento lleno o bloqueado. *Criterio:* se sigue leyendo la partida y se avisa si no se guarda.
 - [ ] **T159** (P0) Estado de paseo tras una elección. *Criterio:* el primer clic y el primer Escape funcionan.
-- [ ] **T160** (P0) Superficies y marea hieren a quien se queda quieto. *Criterio:* test con fuego, sal y marea.
-- [ ] **T161** (P0) Tope a la reducción de daño del terreno. *Criterio:* nadie sobrevive para siempre a la marea.
-- [ ] **T162** (P1) Farol alquímico sin bucle de luz. *Criterio:* el ciclo con espinas pierde recursos.
-- [ ] **T163** (P1) Soplar las ascuas con límite por planta. *Criterio:* esperar no rellena el depósito.
-- [ ] **T164** (P1) Vigilia con tope de escudo. *Criterio:* el escudo se detiene en el tope.
-- [ ] **T165** (P1) Fanales reencendidos sin premio. *Criterio:* iluminan, pero no dan luz ni disparan objetos.
-- [ ] **T166** (P0) Evitar la muerte salta siempre. *Criterio:* test con cadena de explosiones.
-- [ ] **T167** (P1) La mejora de golpe ganada al matar se conserva. *Criterio:* test con golpe básico.
-- [ ] **T168** (P0) La intención coincide con el daño real. *Criterio:* 400 encuentros sin desajustes.
-- [ ] **T169** (P1) Raíces en pesados y en el jugador duran lo anunciado. *Criterio:* tests en ambos casos.
-- [ ] **T170** (P1) Esquivar y Espejo evitan también los efectos. *Criterio:* test con cepo y robo de luz.
-- [ ] **T171** (P1) Cambiazo sobre simas. *Criterio:* se rechaza y las superficies afectan a ambos.
+- [x] **T160** (P0) Superficies y marea hieren a quien se queda quieto. *Criterio:* test con fuego, sal y marea.
+- [x] **T161** (P0) Tope a la reducción de daño del terreno. *Criterio:* nadie sobrevive para siempre a la marea.
+- [x] **T162** (P1) Farol alquímico sin bucle de luz. *Criterio:* el ciclo con espinas pierde recursos.
+- [x] **T163** (P1) Soplar las ascuas con límite por planta. *Criterio:* esperar no rellena el depósito.
+- [x] **T164** (P1) Vigilia con tope de escudo. *Criterio:* el escudo se detiene en el tope.
+- [x] **T165** (P1) Fanales reencendidos sin premio. *Criterio:* iluminan, pero no dan luz ni disparan objetos.
+- [x] **T166** (P0) Evitar la muerte salta siempre. *Criterio:* test con cadena de explosiones.
+- [x] **T167** (P1) La mejora de golpe ganada al matar se conserva. *Criterio:* test con golpe básico.
+- [x] **T168** (P0) La intención coincide con el daño real. *Criterio:* 400 encuentros sin desajustes.
+- [x] **T169** (P1) Raíces en pesados y en el jugador duran lo anunciado. *Criterio:* tests en ambos casos.
+- [x] **T170** (P1) Esquivar y Espejo evitan también los efectos. *Criterio:* test con cepo y robo de luz.
+- [x] **T171** (P1) Cambiazo sobre simas. *Criterio:* se rechaza y las superficies afectan a ambos.
 - [ ] **T172** (P0) El modo sereno solo cambia desde su selector. *Criterio:* tocar el volumen no lo altera.
-- [ ] **T173** (P1) Entrar en terreno dañino hiere una vez por turno. *Criterio:* test con coral y marea.
-- [ ] **T174** (P1) Resistencia al veneno efectiva. *Criterio:* los inmunes no pierden vida.
-- [ ] **T175** (P1) Oculto se rompe con consumibles ofensivos. *Criterio:* test.
-- [ ] **T176** (P1) Cegar cancela golpes fijados a distancia. *Criterio:* la marca desaparece.
-- [ ] **T177** (P2) El santuario anuncia la curación real. *Criterio:* coincide con la aplicada.
+- [x] **T173** (P1) Entrar en terreno dañino hiere una vez por turno. *Criterio:* test con coral y marea.
+- [x] **T174** (P1) Resistencia al veneno efectiva. *Criterio:* los inmunes no pierden vida.
+- [x] **T175** (P1) Oculto se rompe con consumibles ofensivos. *Criterio:* test.
+- [x] **T176** (P1) Cegar cancela golpes fijados a distancia. *Criterio:* la marca desaparece.
+- [x] **T177** (P2) El santuario anuncia la curación real. *Criterio:* coincide con la aplicada.
 - [ ] **T178** (P1) Progreso con dos pestañas. *Criterio:* se fusiona, no se pisa.
 - [ ] **T179** (P1) Validación estricta de partidas importadas. *Criterio:* rechaza datos imposibles con un aviso.
 - [ ] **T180** (P2) Copia de seguridad al importar. *Criterio:* se renueva y se rechazan las terminadas.
 - [ ] **T181** (P2) Silenciar conserva los volúmenes. *Criterio:* dos pulsaciones dejan todo igual.
-- [ ] **T182** (P2) Encender con 1 de luz se rechaza con motivo. *Criterio:* no gasta.
+- [x] **T182** (P2) Encender con 1 de luz se rechaza con motivo. *Criterio:* no gasta.
 - [ ] **T183** (P1) Previsión de daño, coste y recarga exactos en las fichas. *Criterio:* coinciden con lo que ocurre.
 - [x] **T184** (P1) Halos y sombreros sin recortar en retratos. *Criterio:* captura de la selección de clase.

@@ -586,6 +586,202 @@ describe('acciones con varios golpes', () => {
   });
 });
 
+describe('hallazgos de la revisión 1', () => {
+  const conHab = (j: Juego, id: string, nivel = 1) => {
+    j.jug.habilidades.push({ id, nivel, recarga: 0 });
+    j.refresca();
+    return j.jug.habilidades.length - 1;
+  };
+  const ataca = (j: Juego, s: { id: number; p: number }, efectos: Efecto[]) => j.aplica(efectos, { autor: s.id, origen: s.p, casillas: [j.jug.p], fuente: 'enemigo' });
+
+  it('fuego, sal y marea hieren también a quien no se mueve', () => {
+    for (const prep of [(j: Juego) => j.superficie('fuego', [C + 4], 9), (j: Juego) => j.superficie('sal', [C + 4], 9), (j: Juego) => { j.nivel.terreno[C + 4] = T.profunda; }]) {
+      const j = sala();
+      const s = pon(j, SIMPLE, C + 4, { vida: 90, quieto: true });
+      prep(j);
+      for (let k = 0; k < 3; k++) j.actua({ t: 'esperar' });
+      expect(s.vida).toBeLessThanOrEqual(90 - 9);
+    }
+  });
+  it('la protección contra el terreno tiene tope', () => {
+    const j = sala();
+    const h = habilidad('com_corazon');
+    const previo = h.mods!;
+    h.mods = { danoSuperficies: -200 };
+    try {
+      conHab(j, 'com_corazon');
+      expect(j.factorTerreno()).toBe(0.25);
+    } finally {
+      h.mods = previo;
+    }
+  });
+  it('entrar en coral hiere una vez y quedarse, otra por turno', () => {
+    const j = sala();
+    j.nivel.terreno[este] = T.coral;
+    const v = j.jug.vida;
+    j.actua({ t: 'mover', a: este });
+    expect(v - j.jug.vida).toBe(3);
+    j.actua({ t: 'esperar' });
+    expect(v - j.jug.vida).toBe(6);
+  });
+  it('soplar las ascuas se agota en cada planta y vuelve en la siguiente', () => {
+    const j = sala();
+    const i = conHab(j, 'com_soplar');
+    for (let k = 0; k < 2; k++) {
+      j.jug.habilidades[i]!.recarga = 0;
+      expect(invalida(j.actua({ t: 'habilidad', i, a: C }))).toBe(false);
+    }
+    j.jug.habilidades[i]!.recarga = 0;
+    expect(j.impedimento(i)).toMatch(/Agotada/);
+    j.jug.p = j.nivel.salida;
+    j.actua({ t: 'bajar' });
+    expect(j.impedimento(i)).toBeNull();
+  });
+  it('vigilia se detiene en su tope', () => {
+    const j = sala();
+    conHab(j, 'far_vigilia');
+    for (let k = 0; k < 60; k++) j.actua({ t: 'esperar' });
+    expect(j.jug.escudo).toBe(10);
+  });
+  it('un fanal reencendido ilumina pero no da luz', () => {
+    const j = sala();
+    j.nivel.rasgos.push({ tipo: 'fanal', p: este, usado: false });
+    j.jug.farol = 0;
+    j.jug.luz = 10;
+    j.actua({ t: 'mover', a: este });
+    j.nivel.rasgos[0]!.usado = false;
+    j.cambiaVision();
+    const l = j.jug.luz;
+    j.actua({ t: 'mover', a: este });
+    expect(j.jug.luz).toBe(l);
+    expect(j.nivel.rasgos[0]!.usado).toBe(true);
+    expect(j.oscuro()).toBe(false);
+  });
+  it('la mejora de golpe ganada al matar llega al siguiente golpe', () => {
+    const h = habilidad('com_corazon');
+    h.gatillos = [{ cuando: 'matar', efectos: [{ t: 'mejoraGolpe', pct: 80 }] }];
+    try {
+      const j = sala();
+      conHab(j, 'com_corazon');
+      pon(j, SIMPLE, este, { vida: 1, quieto: true });
+      j.actua({ t: 'golpear', a: este });
+      expect(j.jug.mejoraGolpe).toBe(80);
+    } finally {
+      delete h.gatillos;
+    }
+  });
+  it('un enemigo débil un turno más pega lo que anuncia', () => {
+    const j = sala();
+    const s = pon(j, SIMPLE, este, { vida: 90, ataque: 20 });
+    j.stat = () => 0;
+    j.actua({ t: 'esperar' });
+    for (let k = 0; k < 8; k++) {
+      if (k === 2) j.pon(s, 'debil', 1);
+      if (k === 5) j.pon(s, 'furia', 1, 9);
+      const anuncia = j.danoIntencion(s);
+      const v = (j.jug.vida = j.vidaMax());
+      j.actua({ t: 'esperar' });
+      expect(v - j.jug.vida).toBe(anuncia);
+    }
+  });
+  it('las raíces de un turno sujetan un turno, a la persona y a un pesado', () => {
+    const j = sala();
+    const ata = ENEMIGOS.find((e) => e.habilidades.some((h) => h.efectos.some((x) => x.t === 'estado' && x.e === 'raices')))!;
+    expect(ata).toBeDefined();
+    // Se simula que un enemigo las pone durante la fase del faro.
+    const turno = Juego.prototype['entorno' as keyof Juego] as unknown as () => void;
+    let puesto = false;
+    (j as unknown as { entorno: () => void }).entorno = function (this: Juego) {
+      if (!puesto) this.pon(this.jug, 'raices', 1);
+      puesto = true;
+      turno.call(this);
+    };
+    j.actua({ t: 'esperar' });
+    expect(invalida(j.actua({ t: 'mover', a: este }))).toBe(true);
+    j.actua({ t: 'esperar' });
+    expect(invalida(j.actua({ t: 'mover', a: este }))).toBe(false);
+    const k = sala();
+    const pesado = ENEMIGOS.find((e) => e.rasgos?.includes('pesado') && e.conducta === 'cuerpo' && !e.rasgos.includes('rapido'))!;
+    const s = pon(k, pesado.id, C + 5, { vida: 90 });
+    k.actua({ t: 'esperar' });
+    const p = s.p;
+    k.pon(s, 'raices', 3);
+    k.actua({ t: 'esperar' });
+    expect(s.p).toBe(p);
+    k.actua({ t: 'esperar' });
+    expect(s.p).not.toBe(p);
+  });
+  it('esquivar o reflejar evita también lo que acompaña al golpe', () => {
+    const j = sala();
+    const s = pon(j, SIMPLE, este, { vida: 90 });
+    const l = j.jug.luz;
+    j.pon(j.jug, 'espejo', 3);
+    ataca(j, s, [{ t: 'dano', base: 5 }, { t: 'estado', e: 'raices', turnos: 3 }, { t: 'apagaLuz', n: 5 }]);
+    expect(j.tiene(j.jug, 'raices')).toBe(false);
+    expect(j.jug.luz).toBe(l);
+    ataca(j, s, [{ t: 'dano', base: 5 }, { t: 'estado', e: 'raices', turnos: 3 }, { t: 'apagaLuz', n: 5 }]);
+    expect(j.tiene(j.jug, 'raices')).toBe(true);
+    expect(j.jug.luz).toBe(l - 5);
+  });
+  it('nadie se intercambia con quien flota sobre una sima', () => {
+    const j = sala();
+    j.nivel.terreno[C + 2] = T.sima;
+    const volador = ENEMIGOS.find((e) => e.rasgos?.includes('vuela'))!;
+    const s = pon(j, volador.id, C + 3, { vida: 90 });
+    s.p = C + 2;
+    j.aplica([{ t: 'intercambia' }], ctx([C + 2]));
+    expect(j.jug.p).toBe(C);
+  });
+  it('el veneno no daña a los inmunes', () => {
+    const d = ENEMIGOS.find((e) => (e.resiste?.veneno ?? 0) >= 80)!;
+    const j = sala();
+    const s = pon(j, d.id, C + 4, { vida: 50, quieto: true });
+    j.pon(s, 'veneno', 4, 5);
+    for (let k = 0; k < 4; k++) j.actua({ t: 'esperar' });
+    expect(s.vida).toBeGreaterThanOrEqual(46);
+  });
+  it('atacar con un consumible rompe la ocultación; curarse, no', () => {
+    const j = sala();
+    pon(j, SIMPLE, C + 2, { vida: 90, quieto: true });
+    const arroja = OBJETOS.find((o) => o.hueco === 'consumible' && o.forma === 'ser' && o.efectos?.some((e) => e.t === 'dano'))!;
+    j.jug.consumibles = ['frasco_aceite', arroja.id];
+    j.jug.luz = 20;
+    j.pon(j.jug, 'oculto', 9);
+    j.actua({ t: 'consumir', i: 0, a: C });
+    expect(j.tiene(j.jug, 'oculto')).toBe(true);
+    j.actua({ t: 'consumir', i: 0, a: C + 2 });
+    expect(j.tiene(j.jug, 'oculto')).toBe(false);
+  });
+  it('cegar borra el golpe fijado a distancia ya anunciado', () => {
+    const j = sala();
+    const d = ENEMIGOS.find((e) => e.conducta === 'distancia' && e.habilidades[0]!.modo === 'fijado')!;
+    const s = pon(j, d.id, C + 4, { vida: 90 });
+    for (let k = 0; k < 6 && s.intencion.tipo !== 'habilidad'; k++) j.actua({ t: 'esperar' });
+    expect(s.intencion.tipo).toBe('habilidad');
+    s.p = C + 4;
+    s.intencion.casillas = [C];
+    s.intencion.hab = 0;
+    j.pon(s, 'cegado', 2);
+    expect(s.intencion.tipo).toBe('nada');
+  });
+  it('con 1 de luz no se puede avivar el farol', () => {
+    const j = sala();
+    j.jug.farol = 0;
+    j.jug.luz = 1;
+    expect(invalida(j.actua({ t: 'farol', modo: 1 }))).toBe(true);
+    expect(j.jug.luz).toBe(1);
+  });
+  it('salvarse de la muerte salta aunque venga de una cadena de reacciones', () => {
+    const j = sala('medium');
+    j.g.seres = [];
+    conHab(j, 'med_umbral');
+    const interno = j as unknown as { profundidad: number };
+    interno.profundidad = 2;
+    j.hiereJugador(999, 'fuego', 'x', -2);
+    expect(j.g.estado).toBe('jugando');
+  });
+});
+
 describe('elecciones', () => {
   const con = (tipo: 'mercader' | 'altar' | 'forja' | 'santuario' | 'cofre') => {
     const j = sala();
