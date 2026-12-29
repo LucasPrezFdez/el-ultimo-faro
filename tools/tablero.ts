@@ -20,6 +20,10 @@ const escenas: [string, Escena, ('ser' | 'area' | 'camino')?][] = [
   ['punteria', { piso: 1, poblada: true, turnos: 1 }, 'area'],
   ['camino', { piso: 9, turnos: 1 }, 'camino'],
   ['marea', { piso: 4, marea: true, explora: true, turnos: 0 }],
+  ['zonatexto', { piso: 5, jefe: 'regulador', explora: true, turnos: 0, en: 2, ajustes: { escalaTexto: 1.5 } }],
+  ['cubierto', { piso: 8, jefe: 'regulador', explora: true, turnos: 0, junto: [0, -1], clase: 'buzo' }],
+  ['flanco', { piso: 14, jefe: 'luz_falsa', explora: true, turnos: 0, junto: [1, 0], clase: 'contrabandista' }],
+  ['texto150', { piso: 3, poblada: true, explora: true, turnos: 2, ajustes: { escalaTexto: 1.5 } }],
   ['contraste', { piso: 6, poblada: true, explora: true, turnos: 2, ajustes: contraste }],
 ];
 

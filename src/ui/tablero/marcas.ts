@@ -5,6 +5,7 @@ import type { Juego } from '../../nucleo/motor.ts';
 import { distancia, xDe, yDe } from '../../nucleo/rejilla.ts';
 import type { Estado, Ser } from '../../nucleo/tipos.ts';
 import type { CapaPunteria } from '../lienzo.ts';
+import { etiquetasZona, lugarCifra, type Golpe } from './cifras.ts';
 import type { Avisos } from './paleta.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -72,10 +73,26 @@ export function pintaFijadas(ctx: Ctx, j: Juego, c: number, av: Avisos, pulso: n
   }
 }
 
-/** Números de las casillas fijadas; van por encima de los seres. */
-export function pintaFijadasNumeros(ctx: Ctx, j: Juego, c: number, av: Avisos): void {
-  const suma = new Map<number, { n: number; en: number }>();
+/** Esfera de reloj: acompaña a los turnos que faltan para que no se lean como daño. */
+function reloj(ctx: Ctx, x: number, y: number, r: number, color: string): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.2, r * 0.28);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.moveTo(x, y - r * 0.6);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x + r * 0.45, y + r * 0.2);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+}
+
+/** Una cifra por zona, en una placa por encima de los seres: daño y, si tarda, reloj con los turnos. */
+export function pintaFijadasNumeros(ctx: Ctx, j: Juego, c: number, av: Avisos, escala = 1): void {
+  const suma = new Map<number, Golpe>();
+  const ocupadas = new Set<number>([j.jug.p]);
   for (const s of j.g.seres) {
+    if (j.ve(s)) ocupadas.add(s.p);
     if (s.bando !== 'enemigo' || s.intencion.tipo !== 'habilidad' || j.ve(s) !== 2) continue;
     const h = j.habsDe(s)[s.intencion.hab];
     if (!h || h.modo !== 'fijado' || (h.uso ?? 'atacar') !== 'atacar') continue;
@@ -85,28 +102,36 @@ export function pintaFijadasNumeros(ctx: Ctx, j: Juego, c: number, av: Avisos): 
       suma.set(p, { n: (y?.n ?? 0) + n, en: Math.min(y?.en ?? 9, s.intencion.en) });
     }
   }
-  for (const [p, { n, en }] of suma) {
-    const x = xDe(p) * c;
-    const y = yDe(p) * c;
-    if (p === j.jug.p) {
-      // Donde estás tú el número es grande: es lo que hay que decidir.
-      texto(ctx, n > 0 ? `−${n}` : '!', x + c * 0.5, y + c * 1.02, c * 0.42, '#fff', av.peligroOsc);
-    } else if (n > 0) texto(ctx, String(n), x + c * 0.78, y + c * 0.22, c * 0.27, '#fff', av.peligroOsc);
-    if (en > 1) {
-      ctx.fillStyle = av.peligroOsc;
-      ctx.strokeStyle = av.peligro;
-      ctx.lineWidth = Math.max(1, c * 0.04);
-      ctx.beginPath();
-      ctx.arc(x + c * 0.2, y + c * 0.2, c * 0.17, 0, TAU);
-      ctx.fill();
-      ctx.stroke();
-      texto(ctx, String(en), x + c * 0.2, y + c * 0.21, c * 0.25, '#fff', av.peligroOsc);
+  for (const e of etiquetasZona(suma, j.jug.p, ocupadas)) {
+    const [dx, dy] = e.mia ? lugarCifra(j.jug.p, ocupadas, escala) : [0, 0];
+    const t = c * (e.mia ? 0.42 : 0.36) * escala;
+    const s = e.n > 0 ? `${e.mia ? '−' : ''}${e.n}` : '!';
+    ctx.font = `800 ${Math.round(t)}px ${FUENTE}`;
+    const wn = ctx.measureText(s).width;
+    const wt = e.en > 1 ? t * 1.45 : 0;
+    const w = wn + wt + t * 0.5;
+    const al = t * 1.12;
+    // Dentro del tablero aunque la casilla esté en el borde.
+    const x = Math.max(w / 2, Math.min(21 * c - w / 2, (xDe(e.p) + 0.5 + dx) * c));
+    const y = Math.max(al / 2, (yDe(e.p) + 0.5 + dy) * c);
+    ctx.fillStyle = av.peligroOsc;
+    ctx.strokeStyle = e.mia ? '#ffffff' : av.peligro;
+    ctx.lineWidth = Math.max(1.5, c * 0.045);
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - al / 2, w, al, al * 0.28);
+    ctx.fill();
+    ctx.stroke();
+    const x0 = x - w / 2 + t * 0.25;
+    texto(ctx, s, x0 + wn / 2, y + t * 0.04, t, '#fff', av.peligroOsc);
+    if (e.en > 1) {
+      reloj(ctx, x0 + wn + t * 0.5, y, t * 0.3, '#ffe9a8');
+      texto(ctx, String(e.en), x0 + wn + t * 1.15, y + t * 0.04, t * 0.8, '#ffe9a8', av.peligroOsc);
     }
   }
 }
 
 /** Globo con lo que hará un enemigo, sobre su cabeza. `x`,`y`: esquina de su casilla. */
-export function pintaIntencion(ctx: Ctx, j: Juego, s: Ser, x: number, y: number, c: number, av: Avisos): void {
+export function pintaIntencion(ctx: Ctx, j: Juego, s: Ser, x: number, y: number, c: number, av: Avisos, escala = 1): void {
   const it = s.intencion;
   if (it.tipo === 'nada') return;
   if (it.tipo === 'mover') {
@@ -140,6 +165,10 @@ export function pintaIntencion(ctx: Ctx, j: Juego, s: Ser, x: number, y: number,
   const n = uso === 'atacar' ? j.danoIntencion(s) : 0;
   const esDano = uso === 'atacar';
   const color = esDano ? av.peligro : av.bueno;
+  // El globo crece desde su pico, sobre la cabeza.
+  x += (c - c * escala) / 2;
+  y += c * 0.06 * (1 - escala);
+  c *= escala;
   const et = esDano ? (n > 0 ? String(n) : '') : '';
   const w = c * (et ? 0.42 + et.length * 0.17 : 0.42);
   const hx = x + c / 2 - w / 2;
@@ -204,7 +233,15 @@ export function pintaIntencion(ctx: Ctx, j: Juego, s: Ser, x: number, y: number,
     ctx.stroke();
   }
   if (et) texto(ctx, et, hx + c * 0.36, iy + c * 0.01, c * 0.28, '#fff', av.tinta, 'left');
-  if (it.en > 1) texto(ctx, `${it.en}`, hx + w + c * 0.03, hy, c * 0.25, color, av.tinta);
+  if (it.en > 1) {
+    const r2 = c * 0.15;
+    ctx.fillStyle = av.tinta;
+    ctx.beginPath();
+    ctx.roundRect(hx + w - c * 0.04, hy - c * 0.02, c * 0.52, al * 0.95, al * 0.3);
+    ctx.fill();
+    reloj(ctx, hx + w + c * 0.14, hy + al * 0.46, r2 * 0.72, '#ffe9a8');
+    texto(ctx, `${it.en}`, hx + w + c * 0.36, hy + al * 0.48, c * 0.25, '#ffe9a8', av.tinta);
+  }
 }
 
 export function pintaVida(ctx: Ctx, x: number, y: number, c: number, vida: number, max: number, escudo: number, aliado: boolean, av: Avisos, ancho = 0.76): void {
@@ -396,7 +433,7 @@ export function pintaAnimo(ctx: Ctx, s: Ser, x: number, y: number, c: number, t:
   } else if (s.alerta === 1) texto(ctx, '?', cx, cy, c * 0.4, '#ffe9a8', av.tinta);
 }
 
-export function pintaPunteria(ctx: Ctx, capa: CapaPunteria, c: number, av: Avisos, t: number): void {
+export function pintaPunteria(ctx: Ctx, capa: CapaPunteria, c: number, av: Avisos, t: number, escala = 1): void {
   const xy = (p: number) => [xDe(p) * c, yDe(p) * c] as const;
   // Válidas: esquinas, para no tapar el suelo.
   ctx.strokeStyle = av.apunta;
@@ -467,6 +504,6 @@ export function pintaPunteria(ctx: Ctx, capa: CapaPunteria, c: number, av: Aviso
   if (capa.dano)
     for (const [p, n] of capa.dano) {
       const [x, y] = xy(p);
-      texto(ctx, String(n), x + c * 0.5, y + c * 0.52, c * 0.5, '#fff3c4', av.tinta);
+      texto(ctx, String(n), x + c * 0.5, y + c * 0.52, c * 0.5 * escala, '#fff3c4', av.tinta);
     }
 }

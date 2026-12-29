@@ -91,6 +91,8 @@ export class Efectos {
   private estelas: Estela[] = [];
   private zonas: Destello[] = [];
   reducido = false;
+  /** Aumento de las cifras según el tamaño de texto elegido. */
+  escala = 1;
 
   get activos(): boolean {
     return this.particulas.length + this.numeros.length + this.estelas.length + this.zonas.length > 0;
@@ -195,8 +197,8 @@ export class Efectos {
       const k = 1 - n.vida / n.max;
       ctx.globalAlpha = Math.min(1, (n.vida / n.max) * 3);
       const pop = this.reducido ? 1 : k < 0.15 ? 0.7 + k * 3 : 1.15 - Math.min(0.15, (k - 0.15) * 0.5);
-      const tam = n.tam * c * pop;
-      const x = (n.x + n.dx) * c;
+      const tam = n.tam * c * pop * this.escala;
+      const x = (n.x + n.dx * this.escala) * c;
       const y = (n.y - (this.reducido ? 0.2 : suave(k) * 0.7)) * c;
       ctx.font = `900 ${Math.round(tam)}px ${FUENTE}`;
       ctx.lineWidth = Math.max(3, tam * 0.26);

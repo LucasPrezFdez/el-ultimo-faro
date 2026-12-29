@@ -16,6 +16,8 @@ export interface OpcionesSprite {
   elite?: boolean;
   /** Mira a la izquierda. */
   volteado?: boolean;
+  /** Color de un contorno que separa la figura del fondo. */
+  contorno?: string;
   /** Pinta solo la silueta en este color (bultos a oscuras). */
   silueta?: string;
 }
@@ -56,6 +58,20 @@ function tinta(clave: string, base: OffscreenCanvas, color: string): OffscreenCa
   cache.set(k, l);
   return l;
 }
+/** Añade detrás de `base` el borde de la figura que dibuja `figura` (sin sombra ni halos). */
+function perfilado(clave: string, base: OffscreenCanvas, px: number, color: string, figura: (c: Ctx, k: Kit) => void): OffscreenCanvas {
+  const k = `${clave}|p${color}`;
+  const ya = cache.get(k);
+  if (ya) return ya;
+  const forma = tinta(`${clave}|f`, lienzo(`${clave}|f`, px, MARGEN, figura), color);
+  const l = new OffscreenCanvas(base.width, base.height);
+  const c = l.getContext('2d')!;
+  const r = Math.max(1.5, px * 0.045);
+  for (let i = 0; i < 12; i++) c.drawImage(forma, Math.cos((i * Math.PI) / 6) * r, Math.sin((i * Math.PI) / 6) * r);
+  c.drawImage(base, 0, 0);
+  cache.set(k, l);
+  return l;
+}
 /** Resolución real a la que se verá, contando la escala del contexto. */
 function pixeles(ctx: CanvasRenderingContext2D, tam: number): number {
   const m = ctx.getTransform();
@@ -86,7 +102,7 @@ function estampa(ctx: CanvasRenderingContext2D, l: OffscreenCanvas, tam: number,
 export function pintaSer(ctx: CanvasRenderingContext2D, a: Aspecto, tam: number, o: OpcionesSprite = {}): void {
   const px = pixeles(ctx, tam);
   const cuerpo = CUERPOS[a.cuerpo];
-  const clave = `${a.cuerpo}|${a.tono}|${a.tono2}|${a.detalle?.join() ?? ''}|${a.escala ?? 1}|${px}|${o.jefe ? 'j' : ''}${o.elite && !o.silueta ? 'e' : ''}${o.silueta ? 'm' : ''}`;
+  const clave = `${a.cuerpo}|${a.tono}|${a.tono2}|${a.detalle?.join() ?? ''}|${o.jefe ? 1 : (a.escala ?? 1)}|${px}|${o.jefe ? 'j' : ''}${o.elite && !o.silueta ? 'e' : ''}${o.silueta ? 'm' : ''}`;
   let l = lienzo(clave, px, MARGEN, (c, k) => {
     const flota = cuerpo.a.flota ?? false;
     if (!o.silueta) {
@@ -104,7 +120,8 @@ export function pintaSer(ctx: CanvasRenderingContext2D, a: Aspecto, tam: number,
         k.t(el(50, 90, 40, 9), '#ff8a2a', 3).t(el(50, 90, 40, 9), '#ffe08a', 1.2);
       }
     }
-    escalado(k, (a.escala ?? 1) * (o.jefe ? 1.08 : 0.94), () => {
+    // Los jefes llenan el cuadrado y nada más: quien los pinta decide cuánto ocupan.
+    escalado(k, o.jefe ? 0.9 : (a.escala ?? 1) * 0.94, () => {
       const d = a.detalle ?? [];
       for (const x of d) if (DETRAS.has(x)) DETALLES[x](k, cuerpo.a, a.tono, a.tono2);
       cuerpo.pinta(k, a.tono, a.tono2);
@@ -119,15 +136,16 @@ export function pintaSer(ctx: CanvasRenderingContext2D, a: Aspecto, tam: number,
   estampa(ctx, l, tam, o, cuerpo.a.flota ?? false, a.cuerpo.length * 1.7 + a.tono.charCodeAt(1));
 }
 
-export function pintaClase(ctx: CanvasRenderingContext2D, c: Clase, tam: number, o: OpcionesSprite & { farol?: 0 | 1 | 2 } = {}): void {
+export function pintaClase(ctx: CanvasRenderingContext2D, c0: Clase, tam: number, o: OpcionesSprite & { farol?: 0 | 1 | 2 } = {}): void {
   const px = pixeles(ctx, tam);
   const f = o.farol ?? 1;
-  const clave = `clase|${c}|${o.silueta ? 0 : f}|${px}|${o.silueta ? 'm' : ''}`;
+  const clave = `clase|${c0}|${o.silueta ? 0 : f}|${px}|${o.silueta ? 'm' : ''}`;
   let l = lienzo(clave, px, MARGEN, (_c, k) => {
     if (!o.silueta) k.f(el(50, 91, 32, 7), alfa('#050a14', 0.5));
-    escalado(k, 0.95, () => CLASES_ARTE[c](k, o.silueta ? 0 : f));
+    escalado(k, 0.95, () => CLASES_ARTE[c0](k, o.silueta ? 0 : f));
   });
   if (o.silueta) l = tinta(clave, l, o.silueta);
+  else if (o.contorno) l = perfilado(clave, l, px, o.contorno, (_c, k) => escalado(k, 0.95, () => CLASES_ARTE[c0](k, 0)));
   estampa(ctx, l, tam, o, false, 0);
 }
 

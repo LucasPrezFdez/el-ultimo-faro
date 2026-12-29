@@ -8,6 +8,7 @@ import { pintaClase, pintaSer } from './sprites/indice.ts';
 import { Efectos, Secuencia, suave, vaiven } from './tablero/efectos.ts';
 import { MapaLuz } from './tablero/mapaLuz.ts';
 import { COLOR_ESTADO, pintaAnimo, pintaEstados, pintaFijadas, pintaFijadasNumeros, pintaIntencion, pintaPunteria, pintaVida, texto } from './tablero/marcas.ts';
+import { escalaCifras, tapa } from './tablero/cifras.ts';
 import { avisos, COLOR_DANO, ruido } from './tablero/paleta.ts';
 import { pintaRasgo, pintaSuelto, pintaSuperficie } from './tablero/rasgos.ts';
 import { firmaTerreno, pintaExterior, pintaTerreno } from './tablero/terreno.ts';
@@ -28,6 +29,8 @@ export interface CapaPunteria {
 const TAU = Math.PI * 2;
 /** Duración objetivo de un turno a velocidad 1 (ms). */
 const TURNO = 340;
+/** Lado del dibujo de un jefe, en casillas. */
+const ALTO_JEFE = 2.2;
 
 /** Lo que se ve de un ser; puede ir por detrás del estado mientras se anima. */
 interface Actor {
@@ -59,6 +62,9 @@ export class Lienzo {
   private margen = 20;
   private fondo = document.createElement('canvas');
   private fuera = document.createElement('canvas');
+  /** Aumento de las cifras: ver `escalaCifras`. */
+  private ec = 1;
+  private cCss = 40;
   private firma = '';
   private firmaFuera = '';
   private luz = new MapaLuz();
@@ -95,6 +101,7 @@ export class Lienzo {
     this.canvas.style.width = this.canvas.style.height = `${lado}px`;
     if (this.canvas.width !== tam) this.canvas.width = this.canvas.height = tam;
     this.c = Math.max(8, Math.floor(tam / 21.7));
+    this.cCss = this.c / dpr;
     this.margen = Math.floor((tam - this.c * LADO) / 2);
     this.firma = this.firmaFuera = '';
     this.sucio = true;
@@ -509,6 +516,7 @@ export class Lienzo {
     const av = avisos(this.ajustes);
     const { ve } = j.vision();
     const pulso = Math.sin(t * 5) * 0.5 + 0.5;
+    this.ec = this.efectos.escala = escalaCifras(this.ajustes.escalaTexto, this.cCss);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#010308';
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -547,11 +555,11 @@ export class Lienzo {
     if (this.capa && quieto) pintaPunteria(ctx, { validas: this.capa.validas, zona: this.capa.zona, camino: this.capa.camino ?? [], cursor: -1 }, c, av, t);
 
     // Seres, de arriba abajo.
-    const orden = [...this.actores.values()].filter((a) => a.alfa > 0.02).sort((a, b) => a.y - b.y || a.id - b.id);
+    const orden = [...this.actores.values()].filter((a) => a.alfa > 0.02).sort((a, b) => Math.round(a.y) - Math.round(b.y) || +this.esJefe(b) - +this.esJefe(a) || b.id - a.id);
     for (const a of orden) this.pintaActor(j, a, t);
     for (const a of orden) this.pintaMarcas(j, a, t, quieto);
-    if (quieto) pintaFijadasNumeros(ctx, j, c, av);
-    if (this.capa && quieto) pintaPunteria(ctx, { cursor: this.capa.cursor, validas: [], zona: [], ...(this.capa.dano ? { dano: this.capa.dano } : {}) }, c, av, t);
+    if (quieto) pintaFijadasNumeros(ctx, j, c, av, this.ec);
+    if (this.capa && quieto) pintaPunteria(ctx, { cursor: this.capa.cursor, validas: [], zona: [], ...(this.capa.dano ? { dano: this.capa.dano } : {}) }, c, av, t, this.ec);
     this.efectos.pintaSobre(ctx, c);
 
     // Torre y mar por encima de cualquier desborde del círculo.
@@ -716,9 +724,18 @@ export class Lienzo {
           ctx.quadraticCurveTo(x + c * 0.7, y + c * (b + 0.14 + d), x + c * 0.9, y + c * (b + d));
         }
         ctx.stroke();
-        texto(ctx, String(k), x + c * 0.5, y + c * 0.52, c * 0.34, '#eafaff', tinta);
+        texto(ctx, String(k), x + c * 0.5, y + c * 0.52, c * 0.34 * this.ec, '#eafaff', tinta);
       }
     }
+  }
+
+  private esJefe(a: Actor): boolean {
+    return !!a.ser && esJefe(defSer(a.ser.def));
+  }
+  /** Alguien a la vista queda detrás del dibujo de este jefe. */
+  private cubre(jefe: Actor): boolean {
+    const p = Math.round(jefe.y) * LADO + Math.round(jefe.x);
+    return [...this.actores.values()].some((o) => o !== jefe && !o.muerto && o.alfa > 0.02 && tapa(p, Math.round(o.y) * LADO + Math.round(o.x), ALTO_JEFE));
   }
 
   private pintaActor(j: Juego, a: Actor, t: number): void {
@@ -727,7 +744,7 @@ export class Lienzo {
     const y = (a.y + a.dy) * c;
     ctx.save();
     ctx.globalAlpha = a.alfa;
-    const jefe = !!a.ser && esJefe(defSer(a.ser.def));
+    const jefe = this.esJefe(a);
     // Sombra de pie, en su casilla aunque salte.
     ctx.fillStyle = 'rgba(2,4,10,.5)';
     ctx.beginPath();
@@ -742,7 +759,7 @@ export class Lienzo {
       ctx.stroke();
       if (j.tiene(j.jug, 'oculto')) ctx.globalAlpha = a.alfa * 0.55;
       ctx.translate(x, y);
-      pintaClase(ctx, j.jug.clase, c, { t, volteado: a.volteado, farol: j.jug.farol, ...(a.blanco > 0.45 ? { silueta: '#ffffff' } : {}) });
+      pintaClase(ctx, j.jug.clase, c, { t, volteado: a.volteado, farol: j.jug.farol, contorno: '#fff4d6', ...(a.blanco > 0.45 ? { silueta: '#ffffff' } : {}) });
       ctx.restore();
       return;
     }
@@ -757,12 +774,13 @@ export class Lienzo {
       ctx.setLineDash([]);
     }
     const as = defSer(s.def).aspecto;
-    const k = jefe ? 1.75 : s.elite ? 1.12 : 1;
+    const k = jefe ? ALTO_JEFE : s.elite ? 1.12 : 1;
     const tam = c * k;
-    ctx.translate(x + (c - tam) / 2, y + (c - tam) * (jefe ? 0.8 : 0.9));
+    ctx.translate(x + (c - tam) / 2, y + (c - tam) * 0.9);
+    if (jefe && this.cubre(a)) ctx.globalAlpha = a.alfa * 0.32;
     const o = { t: t + s.id * 0.7, jefe, elite: s.elite, volteado: a.volteado || (a.dx === 0 && s.alerta === 2 && a.x > (this.actores.get(-1)?.x ?? 0)) };
     if (a.ve === 1) {
-      ctx.globalAlpha = a.alfa * 0.9;
+      ctx.globalAlpha *= 0.9;
       pintaSer(ctx, as, tam, { ...o, silueta: '#0a0f1f' });
     } else pintaSer(ctx, as, tam, a.blanco > 0.45 ? { ...o, silueta: '#ffffff' } : o);
     ctx.restore();
@@ -795,6 +813,20 @@ export class Lienzo {
     }
     const s = a.ser;
     const jefe = esJefe(defSer(s.def));
+    if (jefe) {
+      // Su casilla de verdad: el cuerpo sobresale, pero solo ocupa esta.
+      for (const [w, col] of [[0.13, av.tinta], [0.06, av.peligro]] as const) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = Math.max(1.5, c * w);
+        ctx.beginPath();
+        for (const [u, v, i, k] of [[0.03, 0.03, 1, 1], [0.97, 0.03, -1, 1], [0.03, 0.97, 1, -1], [0.97, 0.97, -1, -1]] as const) {
+          ctx.moveTo(x + c * (u + i * 0.24), y + c * v);
+          ctx.lineTo(x + c * u, y + c * v);
+          ctx.lineTo(x + c * u, y + c * (v + k * 0.24));
+        }
+        ctx.stroke();
+      }
+    }
     pintaVida(ctx, x, y, c, a.vida, a.vidaMax, a.escudo, s.bando === 'aliado', av, jefe ? 1.6 : 0.76);
     pintaEstados(ctx, a.estados, x - (jefe ? c * 0.35 : 0), y, c);
     if (s.elite) {
@@ -810,7 +842,7 @@ export class Lienzo {
     }
     if (s.bando === 'enemigo') {
       if (s.alerta < 2) pintaAnimo(ctx, s, x, y, c, t, av);
-      else if (quieto && a.alfa > 0.8) pintaIntencion(ctx, j, s, x, jefe ? y - c * 0.52 : y, c, av);
+      else if (quieto && a.alfa > 0.8) pintaIntencion(ctx, j, s, x, jefe ? y - c * 1.05 : y, c, av, this.ec);
     }
     ctx.globalAlpha = 1;
   }

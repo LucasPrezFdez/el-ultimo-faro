@@ -13,8 +13,13 @@ try {
   await p.goto('http://localhost:5181/galeria.html');
   await p.waitForFunction(() => document.title.startsWith('listo'), undefined, { timeout: 60_000 });
   console.log(await p.title());
+  const cortados = await p.evaluate(() => document.body.dataset.cortados);
+  if (cortados) {
+    console.error('Sprites recortados:', cortados);
+    process.exitCode = 1;
+  }
   mkdirSync('capturas-tmp', { recursive: true });
-  for (const id of ['cuerpos', 'detalles', 'clases', 'iconos', 'zoom']) await p.locator(`#${id}`).screenshot({ path: `capturas-tmp/${id}.png` });
+  for (const id of ['cuerpos', 'detalles', 'clases', 'iconos', 'zoom', 'jefes', 'objetos']) await p.locator(`#${id}`).screenshot({ path: `capturas-tmp/${id}.png` });
 } finally {
   await nav.close();
   await servidor.close();

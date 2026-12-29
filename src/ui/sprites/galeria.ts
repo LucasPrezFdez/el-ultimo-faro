@@ -1,4 +1,6 @@
 // Hoja de contactos para revisar el arte. Solo desarrollo: ninguna pantalla la importa.
+import { ENEMIGOS, JEFES, OBJETOS } from '../../datos/catalogo.ts';
+import { COLOR_RAREZA } from '../tablero/paleta.ts';
 import type { Aspecto, Clase, CuerpoSprite, DetalleSprite } from '../../nucleo/tipos.ts';
 import { CLASES_ARTE } from './clases.ts';
 import { CUERPOS } from './cuerpos.ts';
@@ -74,6 +76,38 @@ hoja('iconos', 1600, Math.ceil(iconos.length / 14) * 104, (c) => iconos.forEach(
   en(c, x + 4, y + 6, () => pintaIcono(c, n, 72, col));
   en(c, x + 80, y + 6, () => pintaIcono(c, n, 28, col));
 }));
+
+// Los diez jefes, enteros: el recuadro es el aire que dejan los retratos.
+hoja('jefes', 1600, 660, (c) => JEFES.forEach((d, i) => en(c, 60 + (i % 5) * 316, 70 + Math.floor(i / 5) * 320, () => {
+  c.strokeStyle = '#ffffff44';
+  c.strokeRect(-54, -54, 288, 288);
+  pintaSer(c, d.aspecto, 180, { jefe: true });
+  c.fillStyle = '#fff';
+  c.fillText(d.nombre, 0, 250);
+})));
+hoja('objetos', 1600, 800, (c) => OBJETOS.forEach((o, i) => en(c, (i % 15) * 106 + 6, Math.floor(i / 15) * 100 + 4, () => {
+  pintaIcono(c, o.icono, 68, COLOR_RAREZA[o.rareza]);
+  en(c, 70, 0, () => pintaIcono(c, o.icono, 28, COLOR_RAREZA[o.rareza]));
+  c.fillStyle = '#fff';
+  c.font = '10px sans-serif';
+  c.fillText(o.id, 0, 84);
+})));
+// Ningún sprite toca el borde de su lienzo (sin contar halos tenues).
+const cortados: string[] = [];
+for (const d of [...ENEMIGOS, ...JEFES]) {
+  const l = document.createElement('canvas');
+  l.width = l.height = 160;
+  const x = l.getContext('2d', { willReadFrequently: true })!;
+  x.translate(30, 30);
+  pintaSer(x, d.aspecto, 100, { jefe: JEFES.includes(d as (typeof JEFES)[number]) });
+  const px = x.getImageData(0, 0, 160, 160).data;
+  for (let i = 0; i < 160; i++)
+    if ([i, 159 * 160 + i, i * 160, i * 160 + 159].some((q) => px[q * 4 + 3]! > 150)) {
+      cortados.push(d.id);
+      break;
+    }
+}
+document.body.dataset.cortados = cortados.join(' ');
 
 // Medida: 20 seres animados por fotograma, con la caché caliente.
 const m = document.createElement('canvas').getContext('2d')!;
