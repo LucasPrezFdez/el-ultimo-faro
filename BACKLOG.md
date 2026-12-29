@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 203 · Pendientes: 16 · Total: 219
+Hechas: 205 · Pendientes: 22 · Total: 227
 
 ## Cimientos
 
@@ -273,10 +273,10 @@ Hechas: 203 · Pendientes: 16 · Total: 219
 
 ## Tanda 2: rejugar y profundizar
 
-- [ ] **T220** (P1) Guardias: ocho grados de dificultad acumulativos. *Criterio:* cada grado baja las victorias del experto o las mantiene dentro del margen, y el octavo las deja por debajo de la mitad.
+- [x] **T220** (P1) Guardias: ocho grados de dificultad acumulativos. *Criterio:* cada grado baja las victorias del experto o las mantiene dentro del margen, y el octavo las deja por debajo de la mitad.
 - [ ] **T221** (P1) Ganar en un grado desbloquea el siguiente para esa clase. *Criterio:* test del progreso y selector en la elección de clase.
 - [ ] **T222** (P1) Faro del día. *Criterio:* misma semilla y clase para cualquiera en la misma fecha, con su mejor marca guardada.
-- [ ] **T223** (P1) Cámaras: salas con un problema propio (tesoro custodiado, polvorín, cisterna, nido, relicario a oscuras). *Criterio:* al menos seis tipos, conexas en 200 semillas y presentes en un tercio de las plantas o más.
+- [x] **T223** (P1) Cámaras: salas con un problema propio (tesoro custodiado, polvorín, cisterna, nido, relicario a oscuras). *Criterio:* al menos seis tipos, conexas en 200 semillas y presentes en un tercio de las plantas o más.
 - [ ] **T224** (P2) Páginas del cuaderno de guardia. *Criterio:* 20 textos que se encuentran al jugar y se leen en el códice.
 - [ ] **T225** (P1) Medir el valor causal de talentos y objetos. *Criterio:* tabla con las 200 piezas frente a las mismas semillas.
 - [ ] **T226** (P1) Corregir lo que reste victorias. *Criterio:* ninguna pieza no maldita queda por debajo de −0,5 plantas en una segunda medida.
