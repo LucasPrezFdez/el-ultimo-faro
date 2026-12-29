@@ -1,6 +1,6 @@
 // Fragmentos visuales reutilizados: fichas de objeto, talento y enemigo.
 import { clase, defSer, esJefe, habilidad, objeto, pacto } from '../datos/catalogo.ts';
-import { comparaLineas, describeAtaques, describeCaracter, textoRasgo, describeHabilidad, describeIntencion, describeObjeto, describePacto, type CifraDano } from '../datos/textos.ts';
+import { comparaLineas, describeAtaques, describeCaracter, textoRasgo, describeHabilidad, describeIntencion, describeObjeto, describePacto, esGratis, type CifraDano } from '../datos/textos.ts';
 import { habilidadNivel, Juego } from '../nucleo/motor.ts';
 import type { Clase, Habilidad, Hueco, Opcion, Rareza, Ser } from '../nucleo/tipos.ts';
 import { dibujo, h, mete } from './dom.ts';
@@ -9,9 +9,13 @@ import type { Cifras } from './prevision.ts';
 import { pintaClase, pintaIcono, pintaSer } from './sprites/indice.ts';
 import { plural } from './texto.ts';
 
-export const NOMBRE_RAREZA: Record<Rareza, string> = { comun: 'común', raro: 'raro', epico: 'épico', abisal: 'abisal' };
+const RAREZA: Record<Rareza, [string, string]> = { comun: ['común', 'común'], raro: ['raro', 'rara'], epico: ['épico', 'épica'], abisal: ['abisal', 'abisal'] };
+/** «Reliquia, rara»: la rareza concuerda con el tipo. */
+export const tipoObjeto = (o: { hueco: Hueco; rareza: Rareza }): string => `${NOMBRE_HUECO[o.hueco]}, ${RAREZA[o.rareza][o.hueco === 'arma' || o.hueco === 'reliquia' ? 1 : 0]}`;
+const enTurnos = (x: Parameters<typeof esGratis>[0]): string => (esGratis(x) ? 'gratis' : '1 turno');
 export const NOMBRE_HUECO: Record<Hueco, string> = { arma: 'Arma', abrigo: 'Abrigo', farol: 'Farol', reliquia: 'Reliquia', consumible: 'Consumible' };
 export const COLOR_RAREZA: Record<Rareza, string> = { comun: '#cfc6b0', raro: '#7cc0d8', epico: '#f0b84a', abisal: '#c79bf0' };
+const minus = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
 const COLOR_TALENTO = '#f3d9a0';
 
 export const iconoObjeto = (id: string, tam = 32) => dibujo(tam, (c, t) => pintaIcono(c, objeto(id).icono, t, COLOR_RAREZA[objeto(id).rareza]));
@@ -21,7 +25,7 @@ export const retratoSer = (id: string, tam = 56, silueta?: string) =>
 export const retratoClase = (id: Clase, tam = 96) => dibujo(tam, (c, t) => pintaClase(c, id, t, { farol: 2 }), 'retrato');
 
 // El tipo ya figura en la cabecera de cada ficha.
-const sinTipo = (l: readonly string[]) => l.filter((x) => !/^(Pasiva|Pasivo|Un solo uso)\.$/.test(x));
+const sinTipo = (l: readonly string[]) => l.filter((x) => !/^(Pasivo|Un solo uso)\.$/.test(x));
 const reglas = (l: readonly string[]) => sinTipo(l).map((x) => h('li', { texto: x }));
 
 export function fichaHabilidad(id: string, nivel: number, extra?: string, real?: Cifras): HTMLElement {
@@ -30,7 +34,7 @@ export function fichaHabilidad(id: string, nivel: number, extra?: string, real?:
   return h(
     'article',
     { clase: 'ficha-cosa' },
-    h('div', { clase: 'ficha-titulo' }, iconoHabilidad(id, 36), h('div', {}, h('h3', { texto: b.nombre }), h('p', { clase: 'ficha-tipo', texto: `Talento ${d.tipo === 'activa' ? 'activo' : 'pasivo'}, nivel ${nivel}` }))),
+    h('div', { clase: 'ficha-titulo' }, iconoHabilidad(id, 36), h('div', {}, h('h3', { texto: b.nombre }), h('p', { clase: 'ficha-tipo', texto: `Talento ${d.tipo === 'activa' ? 'activo' : 'pasivo'}, nivel ${nivel}${d.tipo === 'activa' ? ` · ${enTurnos(d)}` : ''}` }))),
     h('ul', { clase: 'reglas' }, ...reglas(describeHabilidad(id, nivel, real))),
     extra ? h('p', { clase: 'ficha-extra', texto: extra }) : null,
     b.sabor ? h('p', { clase: 'sabor', texto: b.sabor }) : null,
@@ -41,7 +45,7 @@ export function fichaObjeto(id: string, cifra?: CifraDano): HTMLElement {
   return h(
     'article',
     { clase: `ficha-cosa rareza-${o.rareza}` },
-    h('div', { clase: 'ficha-titulo' }, iconoObjeto(id, 36), h('div', {}, h('h3', { texto: o.nombre }), h('p', { clase: 'ficha-tipo', texto: `${NOMBRE_HUECO[o.hueco]}, ${NOMBRE_RAREZA[o.rareza]}` }))),
+    h('div', { clase: 'ficha-titulo' }, iconoObjeto(id, 36), h('div', {}, h('h3', { texto: o.nombre }), h('p', { clase: 'ficha-tipo', texto: `${tipoObjeto(o)}${o.hueco === 'consumible' ? ` · ${enTurnos(o)}` : ''}` }))),
     h('ul', { clase: 'reglas' }, ...reglas(describeObjeto(id, cifra))),
     o.sabor ? h('p', { clase: 'sabor', texto: o.sabor }) : null,
   );
@@ -85,6 +89,7 @@ export function fichaDeCasilla(j: Juego, f: FichaCasilla): HTMLElement {
     h('ul', { clase: 'reglas reglas-menores' }, ...(s.extra ? [h('li', { clase: 'regla-elite', texto: `De élite. ${textoRasgo(s.extra)}` })] : []), ...reglas(describeCaracter(s.def)), ...(esJefe(d) ? [] : reglas(ataques))),
     esJefe(d) ? h('details', { clase: 'ficha-ataques', open: ataquesAbiertos, ontoggle: (e: Event) => (ataquesAbiertos = (e.target as HTMLDetailsElement).open) }, h('summary', { texto: 'Todos sus ataques' }), h('ul', { clase: 'reglas reglas-menores' }, ...reglas(ataques))) : null,
     d.sabor && !esJefe(d) ? h('p', { clase: 'sabor', texto: d.sabor }) : null,
+    s.estados.length ? h('ul', { clase: 'reglas reglas-menores' }, ...reglas(s.estados.map((e) => `${ESTADOS[e.e].nombre}: ${minus(ESTADOS[e.e].texto(e.pot))}`))) : null,
     f.lineas.length ? h('ul', { clase: 'reglas reglas-menores' }, ...reglas(f.lineas)) : null,
   );
   return el;
@@ -101,7 +106,7 @@ export function botonOpcion(o: Opcion, i: number, alElegir: () => void, real?: (
   const sabor = r?.tipo === 'habilidad' ? habilidad(r.id).sabor : r?.tipo === 'objeto' ? objeto(r.id).sabor : '';
   const icono = r?.tipo === 'habilidad' ? iconoHabilidad(r.id, 44) : r?.tipo === 'objeto' ? iconoObjeto(r.id, 44) : null;
   const obj = r?.tipo === 'objeto' ? objeto(r.id) : null;
-  const datos = hab ? `${o.detalle ? `${o.detalle} · ` : ''}${hab.tipo === 'activa' ? 'talento activo' : 'talento pasivo'}` : obj ? `${NOMBRE_HUECO[obj.hueco]}, ${NOMBRE_RAREZA[obj.rareza]}` : '';
+  const datos = hab ? `${o.detalle ? `${o.detalle.replace(/^Nueva$/, 'Nuevo')} · ` : ''}${hab.tipo === 'activa' ? 'talento activo' : 'talento pasivo'}` : obj ? `${tipoObjeto(obj)}${obj.hueco === 'consumible' ? ` · ${enTurnos(obj)}` : ''}` : '';
   return h(
     'button',
     { clase: `opcion ${obj ? `rareza-${obj.rareza}` : ''} ${r ? '' : 'opcion-llana'}`, type: 'button', disabled: !o.disponible, onclick: alElegir },

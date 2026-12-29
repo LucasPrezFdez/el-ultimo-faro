@@ -19,11 +19,11 @@ function juega(j: Juego, tutorial = false): void {
     j,
     {
       menu: nav.menu,
-      fin: (x) => {
-        app.muestra(pantallaFinal(app, x, nav), salir);
+      fin: (x, heridas) => {
+        app.muestra(pantallaFinal(app, x, nav, heridas), salir);
         app.sonido.ambiente(null, false, x.g.estado === 'victoria' ? 1 : 0.2);
       },
-      finTutorial: () => (app.progreso.tutorial ? nav.menu() : nav.tutorial()),
+      finTutorial: (a) => (a === 'clases' ? nav.clases() : app.progreso.tutorial ? nav.menu() : nav.tutorial()),
     },
     tutorial,
   );
@@ -76,5 +76,5 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorke
 
 // Solo para las pruebas automáticas: se activa con ?prueba en la dirección.
 if (new URLSearchParams(location.search).has('prueba')) {
-  Object.assign(window, { __faro: { juego: () => actual?.j ?? null, actua: (a: Accion) => actual?.actua(a), centro: (p: number) => actual?.centroDe(p) } });
+  Object.assign(window, { __faro: { juego: () => actual?.j ?? null, actua: (a: Accion) => actual?.actua(a), centro: (p: number) => actual?.centroDe(p), despide: () => actual?.['despideTutorial']() } });
 }

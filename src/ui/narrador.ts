@@ -1,16 +1,17 @@
 // Convierte estado y sucesos en frases: bitácora, lector de pantalla y fichas.
 import { camara } from '../datos/camaras.ts';
-import { defSer, esJefe, habilidad, objeto } from '../datos/catalogo.ts';
+import { ALIADOS, defSer, ENEMIGOS, esJefe, habilidad, JEFES, objeto } from '../datos/catalogo.ts';
 import { PAGINAS } from '../datos/cuaderno.ts';
-import { describeIntencion } from '../datos/textos.ts';
+import { conArticulo, de, describeIntencion, enPlural } from '../datos/textos.ts';
 import { deteccion } from '../nucleo/ia.ts';
 import { EQ } from '../nucleo/equilibrio.ts';
 import { esMalo, Juego } from '../nucleo/motor.ts';
-import { distancia, xDe, yDe } from '../nucleo/rejilla.ts';
+import { disco } from '../nucleo/luz.ts';
+import { distancia, hayLinea, xDe, yDe } from '../nucleo/rejilla.ts';
 import { S, T, type Bioma, type Estado, type NombreSuperficie, type Ser, type Suceso, type EnSuelo, type Rasgo, type TipoRasgo } from '../nucleo/tipos.ts';
 import { finalDe } from './finales.ts';
 import { PRESAGIO, presagio } from './prevision.ts';
-import { num, plural } from './texto.ts';
+import { conPunto, mayus, num, plural } from './texto.ts';
 
 export const NOMBRE_BIOMA: Record<Bioma, string> = { galeria: 'Galería de la Linterna', viviendas: 'Viviendas Anegadas', maquinas: 'Sala de Máquinas', coral: 'Cimientos de Coral', fosa: 'Fosa Abisal' };
 export const NOMBRE_FAROL = ['apagado', 'tenue', 'pleno'] as const;
@@ -21,7 +22,7 @@ export const ESTADOS: Record<Estado, { nombre: string; texto: (pot: number) => s
   mojado: { nombre: 'Mojado', texto: () => 'El rayo le hace un 50 % más y el fuego la mitad.' },
   aturdido: { nombre: 'Aturdido', texto: () => 'Pierde el turno.' },
   raices: { nombre: 'Sujeto', texto: () => 'No puede moverse.' },
-  lento: { nombre: 'Lento', texto: () => 'No puede moverse dos turnos seguidos; los enemigos actúan un turno de cada dos.' },
+  lento: { nombre: 'Lento', texto: () => 'Tú no puedes moverte dos turnos seguidos; un enemigo solo actúa uno de cada dos.' },
   cegado: { nombre: 'Cegado', texto: () => 'Solo ve lo que tiene pegado.' },
   marcado: { nombre: 'Marcado', texto: (n) => `Recibe un ${n} % más de daño.` },
   debil: { nombre: 'Débil', texto: () => 'Hace un 30 % menos de daño.' },
@@ -79,6 +80,32 @@ export function rumbo(de: number, a: number): string {
   if (dy) p.push(`${Math.abs(dy)} al ${dy < 0 ? 'norte' : 'sur'}`);
   if (dx) p.push(`${Math.abs(dx)} al ${dx < 0 ? 'oeste' : 'este'}`);
   return p.join(' y ') || 'aquí mismo';
+}
+
+const CIFRAS = ['', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
+/** «dos casillas a la izquierda y una arriba». Para lo que se apunta con las flechas. */
+export function relativo(de: number, a: number): string {
+  const dx = xDe(a) - xDe(de);
+  const dy = yDe(a) - yDe(de);
+  const l = ([[dx, 'a la izquierda', 'a la derecha'], [dy, 'arriba', 'abajo']] as const).filter(([n]) => n).map(([n, menos, mas]) => [Math.abs(n), n < 0 ? menos : mas] as const);
+  if (!l.length) return 'tu casilla';
+  return l.map(([n, hacia], i) => `${CIFRAS[n] ?? n}${i ? '' : n === 1 ? ' casilla' : ' casillas'} ${hacia}`).join(' y ');
+}
+
+/** Qué te alumbra ahora mismo; vacío si estás a oscuras. */
+export function queIlumina(j: Juego): string {
+  if (!j.oscuro()) {
+    const { nivel: n, jug } = j;
+    if (jug.farol > 0) return 'tu farol';
+    const llega = (p: number, r: number) => disco(p, r).includes(jug.p) && hayLinea(n, p, jug.p);
+    if (j.tiene(jug, 'quemado')) return 'las llamas que te queman';
+    if (n.rasgos.some((r) => r.tipo === 'fanal' && r.usado && llega(r.p, 4))) return 'un fanal';
+    const de = (v: number, r: number) => n.superficie.some((x, p) => x === v && llega(p, r));
+    if (de(S.fuego, 2)) return 'el fuego';
+    if (de(S.resplandor, 1)) return 'un resplandor';
+    return j.g.seres.some((s) => s.estados.some((e) => e.e === 'quemado') && llega(s.p, 1)) ? 'alguien que arde' : 'una luz cercana';
+  }
+  return '';
 }
 
 export interface FichaCasilla {
@@ -168,6 +195,7 @@ export function zonaAmenazada(j: Juego): Set<number> {
 /** ¿Te notaría este enemigo si dieras un paso ahora? */
 export const cercaDeNotarte = (j: Juego, s: Ser): boolean => s.alerta < 2 && distancia(s.p, j.jug.p) <= deteccion(j, s) + 1;
 
+const SERES: ReadonlySet<string> = new Set([...ENEMIGOS, ...JEFES, ...ALIADOS].map((x) => x.nombre));
 export type Tono = 'normal' | 'malo' | 'bueno' | 'luz' | 'aviso';
 export interface Linea {
   texto: string;
@@ -180,6 +208,8 @@ export interface Linea {
  */
 export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number) => string, previos: ReadonlySet<Estado> = new Set()): Linea[] {
   const r: Linea[] = [];
+  const el = (id: number) => mayus(nombre(id));
+  const pl = (id: number, uno: string, varios: string) => (enPlural(nombre(id)) ? varios : uno);
   const di = (texto: string, tono: Tono = 'normal') => r.push({ texto, tono });
   const dano = new Map<number, { n: number; critico: boolean; abs: number }>();
   const muertos = new Set<number>();
@@ -187,6 +217,8 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
   let cura = 0;
   let perlas = 0;
   let atacante = '';
+  let espinas = ''; // a quién has golpeado, por si pincha
+  let pinchado = '';
   let cierre: (() => void) | null = null;
   const recibidos = new Map<string, { n: number; abs: number }>();
   const dichos = new Set(previos);
@@ -194,11 +226,13 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
     switch (s.t) {
       case 'golpe':
         atacante = s.de >= 0 ? nombre(s.de) : '';
+        espinas = s.de === -1 ? (j.serEn(s.a)?.def ?? '') : '';
+        if (espinas) pinchado = nombre(j.serEn(s.a)!.id);
         break;
       case 'dano':
         if (s.id === -1) {
           // Las causas en minúscula son del terreno o de un estado; las demás, de un ser que quizá no se ve.
-          const q = s.causa && /^\p{Ll}/u.test(s.causa) ? s.causa : atacante || s.causa || '';
+          const q = s.causa && /^\p{Ll}/u.test(s.causa) ? s.causa : atacante || (espinas && defSer(espinas).nombre === s.causa ? pinchado : s.causa ? (SERES.has(s.causa) ? conArticulo(s.causa) : s.causa) : '');
           const d = recibidos.get(q) ?? { n: 0, abs: 0 };
           d.n += s.n;
           d.abs += s.absorbido ?? 0;
@@ -212,14 +246,14 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
         }
         break;
       case 'esquiva':
-        di(s.id === -1 ? 'Esquivas el golpe.' : `${nombre(s.id)} lo esquiva.`, 'bueno');
+        di(s.id === -1 ? 'Esquivas el golpe.' : `${el(s.id)} lo ${pl(s.id, 'esquiva', 'esquivan')}.`, 'bueno');
         break;
       case 'falla':
-        di(`${nombre(s.id)} ya no te alcanza.`, 'bueno');
+        di(`${el(s.id)} ya no te ${pl(s.id, 'alcanza', 'alcanzan')}.`, 'bueno');
         break;
       case 'cura':
         if (s.id === -1) cura += s.n;
-        else if (s.n > 2) di(`${nombre(s.id)} recupera ${s.n} de vida.`);
+        else if (s.n > 2) di(`${el(s.id)} ${pl(s.id, 'recupera', 'recuperan')} ${s.n} de vida.`);
         break;
       case 'escudo':
         if (s.id === -1) di(`Ganas ${s.n} de escudo.`, 'bueno');
@@ -238,7 +272,8 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
         muertos.add(s.id);
         break;
       case 'aparece':
-        di(`Aparece ${defSer(s.def).nombre}.`, 'aviso');
+        // Lo que aparece fuera de la luz no tiene nombre todavía.
+        di(j.ser(s.id) && j.ve(j.ser(s.id)!) === 2 ? `Aparece ${conArticulo(defSer(s.def).nombre)}.` : 'Algo se mueve en la oscuridad.', 'aviso');
         break;
       case 'habilidad':
         di(`Usas ${habilidad(s.id).nombre}.`);
@@ -251,7 +286,7 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
         break;
       case 'alerta': {
         const x = j.ser(s.id);
-        if (x && j.ve(x) === 2) di(`${nombre(s.id)} te ha visto.`, 'aviso');
+        if (x && j.ve(x) === 2) di(`${el(s.id)} te ${pl(s.id, 'ha', 'han')} descubierto.`, 'aviso');
         break;
       }
       case 'cofre':
@@ -270,7 +305,7 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
         di(`Recoges una página. ${textoPagina(s.n)}`, 'aviso');
         break;
       case 'fase':
-        di(`${nombre(s.id)}: ${s.nombre}.`, 'aviso');
+        di(`${el(s.id)}: ${s.nombre}.`, 'aviso');
         break;
       case 'marea':
         if (s.inicio) di('El faro cruje. La marea empieza a subir: busca la escalera.', 'malo');
@@ -280,22 +315,22 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
         break;
       case 'baja':
         di(`Planta ${s.piso + 1}. ${NOMBRE_BIOMA[j.nivel.bioma]}.`, 'aviso');
-        if (j.nivel.esJefe) di(`${nombreJefe(j)} guarda la escalera.`, 'malo');
+        if (j.nivel.esJefe) di(`${mayus(nombreJefe(j))} guarda la escalera.`, 'malo');
         break;
       case 'fin':
         // Lo último que se lee, aunque el golpe traiga más señales detrás.
-        cierre = () => void di(s.resultado === 'victoria' ? finalDe(j).linea : `Has caído. Causa: ${j.g.causa}.`, s.resultado === 'victoria' ? 'bueno' : 'malo');
+        cierre = () => void di(s.resultado === 'victoria' ? finalDe(j).linea : `Has caído. Causa: ${conPunto(j.g.causa)}`, s.resultado === 'victoria' ? 'bueno' : 'malo');
         break;
     }
   }
   for (const [id, d] of dano) {
-    if (muertos.has(id)) di(`${nombre(id)} cae${d.critico ? ' de un golpe crítico' : ''}.`, 'bueno');
-    else if (d.n > 0) di(`${nombre(id)} pierde ${d.n} de vida${d.critico ? ' (crítico)' : ''}.`);
-    else if (d.abs > 0) di(`El escudo de ${nombre(id)} lo para.`);
+    if (muertos.has(id)) di(`${el(id)} ${pl(id, 'cae', 'caen')}${d.critico ? ' de un golpe crítico' : ''}.`, 'bueno');
+    else if (d.n > 0) di(`${el(id)} ${pl(id, 'pierde', 'pierden')} ${d.n} de vida${d.abs ? ` y ${d.abs} de escudo` : ''}${d.critico ? ' (crítico)' : ''}.`);
+    else if (d.abs > 0) di(`El escudo ${de(nombre(id))} lo para.`);
   }
   for (const [q, d] of recibidos) {
-    if (d.n > 0) di(q ? `${q.charAt(0).toUpperCase()}${q.slice(1)} te ${/^(las|los) /.test(q) ? 'quitan' : 'quita'} ${d.n}.` : `Pierdes ${d.n} de vida.`, 'malo');
-    else if (d.abs > 0) di(q ? `Tu escudo para el golpe ${q.startsWith('el ') ? `del ${q.slice(3)}` : `de ${q}`}.` : 'Tu escudo lo para.');
+    if (d.n > 0) di(q ? `${mayus(q)} te ${enPlural(q) ? 'quitan' : 'quita'} ${d.n}${d.abs ? `; tu escudo para ${d.abs} más` : ''}.` : `Pierdes ${d.n} de vida.`, 'malo');
+    else if (d.abs > 0) di(q ? `Tu escudo para el golpe ${de(q)}.` : 'Tu escudo lo para.');
   }
   if (cura) di(`Recuperas ${cura} de vida.`, 'bueno');
   if (luz >= 1) di(`+${num(luz)} de luz.`, 'luz');
@@ -306,5 +341,5 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
 }
 function nombreJefe(j: Juego): string {
   const s = j.g.seres.find((x) => esJefe(defSer(x.def)));
-  return s ? defSer(s.def).nombre : 'Alguien';
+  return s ? conArticulo(defSer(s.def).nombre) : 'alguien';
 }

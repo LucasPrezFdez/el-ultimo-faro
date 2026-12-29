@@ -1,11 +1,10 @@
-import type { CifraDano } from '../datos/textos.ts';
+import { NOMBRE_DANO, turnosHasta, type CifraDano } from '../datos/textos.ts';
 import { AJUSTE } from '../nucleo/equilibrio.ts';
 import { alcanza } from '../nucleo/ia.ts';
 import { Juego } from '../nucleo/motor.ts';
-import { objeto } from '../datos/catalogo.ts';
-import { defSer } from '../datos/catalogo.ts';
+import { defSer, tieneRasgo } from '../datos/catalogo.ts';
 import { distancia, hayLinea, VECINOS } from '../nucleo/rejilla.ts';
-import type { Destino, Efecto, Forma, Habilidad, Ser, TipoDano } from '../nucleo/tipos.ts';
+import type { Destino, Efecto, Forma, Habilidad, Ser } from '../nucleo/tipos.ts';
 
 export interface Apuntable {
   forma?: Forma;
@@ -54,36 +53,122 @@ export function zonaPrevista(j: Juego, h: Apuntable, zona: readonly number[]): n
   }
   return [...r];
 }
-/** Daño previsto por casilla si se lanza `h` sobre `zona`. Sin crítico. */
-export function previsionDano(j: Juego, h: Apuntable, zona: readonly number[], fuente: 'habilidad' | 'consumible'): Map<number, number> {
-  const efectos = h.efectos ?? [];
-  const m = reparto(j, efectos, zona);
-  return acumula(j, (e) => m.get(e) ?? [], efectos, fuente);
+export interface Prevision {
+  /** Vida que pierde, con choques y terreno incluidos. */
+  vida: number;
+  /** Lo que se queda en su escudo. */
+  escudo: number;
+  /** Parte de `vida` que viene de chocar al empujarlo, y de lo que pisa después. */
+  choque: number;
+  terreno: number;
+  /** Lo que perderá además al empezar su turno: quemaduras y veneno. */
+  luego: number;
+  muere: boolean;
+  /** Acaba en una sima. */
+  cae: boolean;
 }
 /**
- * Suma los daños en el orden del motor. El primero que hiere a un desprevenido
- * lo alerta, y a los que tiene cerca: el doble por sorpresa no se repite.
+ * Ensaya la acción en una copia de la partida, sin que respondan los enemigos ni
+ * salte el azar (críticos, probabilidades y objetivos al azar). Por casilla de partida.
  */
-function acumula(j: Juego, objetivos: (e: Efecto) => readonly Ser[], efectos: readonly Efecto[], fuente: 'golpe' | 'habilidad' | 'consumible'): Map<number, number> {
-  const m = new Map<number, number>();
-  const atq = j.ataque();
-  const alertados = new Set<number>();
-  const alerta = (s: Ser) => {
-    if (s.alerta === 2 || alertados.has(s.id)) return;
-    alertados.add(s.id);
-    for (const o of j.enemigos()) if (distancia(o.p, s.p) <= 2) alerta(o);
-  };
-  for (const e of efectos) {
-    if (e.t !== 'dano') continue;
-    for (const s of objetivos(e)) {
-      if (e.si && !j.cumple(e.si, s)) continue;
-      const n = (m.get(s.p) ?? 0) + j.danoPrevisto(alertados.has(s.id) ? { ...s, alerta: 2 } : s, (e.base ?? 0) + (e.esc ?? 0) * atq, e.tipo ?? 'fisico', fuente, e.perfora ?? false);
-      m.set(s.p, n);
-      if (n < s.vida + s.escudo) alerta(s);
+function ensaya(j: Juego, haz: (c: Juego) => void): Map<number, Prevision> {
+  const c = j.clona();
+  const m = new Map<number, Prevision>();
+  const casa = new Map(j.enemigos().filter((s) => j.ve(s) > 0).map((s) => [s.id, s]));
+  let parte: 'golpe' | 'choque' | 'terreno' | 'luego' = 'golpe';
+  const durante = <X>(p: typeof parte, f: () => X): X => {
+    const antes = parte;
+    parte = p;
+    try {
+      return f();
+    } finally {
+      parte = antes;
     }
-  }
+  };
+  const stat = c.stat.bind(c);
+  c.stat = (s) => (s === 'critico' ? 0 : stat(s));
+  c.azar.prob = (p) => p >= 1;
+  c.dispara = () => undefined;
+  const destinos = c['destinos'].bind(c);
+  c['destinos'] = (a, ctx) => (a === 'azar' ? [] : destinos(a, ctx));
+  const empuja = c['empuja'].bind(c);
+  c['empuja'] = (...a) => durante('choque', () => empuja(...a));
+  const mueveA = c.mueveA.bind(c);
+  c.mueveA = (...a) => durante('terreno', () => mueveA(...a));
+  c.emite = (s) => {
+    if (s.t !== 'dano' && s.t !== 'muere') return;
+    const ser = casa.get(s.id);
+    if (!ser) return;
+    const r = m.get(ser.p) ?? { vida: 0, escudo: 0, choque: 0, terreno: 0, luego: 0, muere: false, cae: false };
+    m.set(ser.p, r);
+    if (s.t === 'muere') r.muere = parte !== 'luego' || r.muere;
+    else if (parte === 'luego') r.luego += s.n;
+    else if (s.n > 9000) {
+      r.cae = true;
+      r.vida = ser.vida;
+    } else {
+      r.vida += s.n;
+      r.escudo += s.absorbido ?? 0;
+      if (parte !== 'golpe') r[parte] += s.n;
+    }
+  };
+  c['conFoto'](() => haz(c));
+  const heridos = [...m.keys()];
+  parte = 'luego';
+  for (const s of c.enemigos()) if (heridos.includes(casa.get(s.id)?.p ?? -1)) c.sufreEstados(s);
   return m;
 }
+/** Qué le pasa a quien esté en cada casilla si se lanza `h` sobre `zona`. Sin crítico. */
+export function preve(j: Juego, h: Apuntable, zona: readonly number[], fuente: 'habilidad' | 'consumible'): Map<number, Prevision> {
+  return ensaya(j, (c) => {
+    if (fuente === 'habilidad') c['gasta'](c.costeHab(h as Habilidad));
+    c.aplica(h.efectos ?? [], { autor: -1, origen: c.jug.p, casillas: [...zona], fuente });
+  });
+}
+const suma = (r: Prevision): number => r.vida + r.escudo;
+/** Daño que hará la acción en cada casilla, lo pare o no un escudo. */
+export const previsionDano = (j: Juego, h: Apuntable, zona: readonly number[], fuente: 'habilidad' | 'consumible'): Map<number, number> =>
+  new Map([...preve(j, h, zona, fuente)].map(([p, r]) => [p, suma(r)]));
+/** Lo que hace el golpe básico sobre la casilla p. */
+export const preveGolpe = (j: Juego, p: number): Prevision | null => (j.golpeables().some((x) => x.p === p) ? (ensaya(j, (c) => void c['golpeBasico'](p)).get(p) ?? null) : null);
+/** Daño del golpe básico sobre la casilla p, o 0. */
+export function previsionGolpe(j: Juego, p: number): number {
+  const r = preveGolpe(j, p);
+  return r ? suma(r) : 0;
+}
+/** «14 de daño (5 por el choque)» o «14 de vida, 21 al escudo», y lo que venga después. */
+export function textoPrevision(r: Prevision): string {
+  if (r.cae) return 'cae a la sima';
+  const por = [r.choque ? `${r.choque} por el choque` : '', r.terreno ? `${r.terreno} por lo que pisa` : ''].filter(Boolean).join(', ');
+  const n = `${r.vida} de ${r.escudo ? 'vida' : 'daño'}${por ? ` (${por})` : ''}${r.escudo ? `, ${r.escudo} al escudo` : ''}`;
+  return r.muere ? `${n}, y cae` : r.luego ? `${n}, y ${r.luego} más en su turno por sus estados` : n;
+}
+/** Por qué a `s` le quita más o menos de lo que dice la ficha. */
+export function porQue(j: Juego, s: Ser, efectos: readonly Efecto[], conSorpresa = true): string[] {
+  const d = efectos.flatMap((e) => (e.t === 'dano' && (!e.a || e.a !== 'azar') ? [e] : []));
+  const tipos = [...new Set(d.map((e) => e.tipo ?? 'fisico'))];
+  if (!tipos.length) return [];
+  const l: string[] = [];
+  if (j.tiene(s, 'mojado')) {
+    if (tipos.includes('fuego')) l.push('está empapado: el fuego le hace la mitad');
+    if (tipos.includes('rayo')) l.push('está empapado: el rayo le hace un 50 % más');
+  }
+  for (const t of tipos) {
+    const r = defSer(s.def).resiste?.[t] ?? 0;
+    if (r) l.push(`${NOMBRE_DANO[t]}: recibe un ${Math.abs(r)} % ${r > 0 ? 'menos' : 'más'}`);
+  }
+  if (tieneRasgo(s, 'acorazado') && !s.movido) l.push('no se movió en su último turno: recibe un 40 % menos');
+  if (j.tiene(s, 'marcado')) l.push(`tiene una marca: recibe un ${j.pot(s, 'marcado')} % más`);
+  const armadura = s.armadura + j.pot(s, 'coraza');
+  if (armadura > 0 && !j.tiene(s, 'fragil') && d.some((e) => !e.perfora && e.tipo !== 'veneno' && e.tipo !== 'sombra')) l.push(`su armadura resta ${armadura}`);
+  if (conSorpresa && s.alerta < 2 && (j.oscuro() || j.tiene(j.jug, 'oculto'))) l.push('no te ha descubierto: el primer daño es doble');
+  return l;
+}
+/** ¿Solo sirve para herir? Gastarlo sin alcanzar a nadie es tirar luz. */
+export const soloHiere = (h: Apuntable): boolean => {
+  const l = h.efectos ?? [];
+  return l.some((e) => e.t === 'dano') && l.every((e) => e.t === 'dano' || e.t === 'empuja' || e.t === 'atrae' || (e.t === 'estado' && e.a !== 'yo'));
+};
 export interface Cifras {
   luz: number;
   recarga: number;
@@ -94,15 +179,6 @@ export const danoLimpio = (j: Juego): CifraDano => (e) =>
   Math.max(1, Math.round(((e.base ?? 0) + (e.esc ?? 0) * j.ataque()) * AJUSTE[j.jug.clase].dano * (1 + j.stat('potencia') / 100) * (j.tiene(j.jug, 'debil') ? 0.7 : 1)));
 /** Coste y recarga de un talento con todo lo que llevas puesto. */
 export const cifrasReales = (j: Juego, h: Habilidad): Cifras => ({ luz: j.costeHab(h), recarga: Math.max(0, (h.recarga ?? 0) + j.stat('recarga')), dano: danoLimpio(j) });
-/** Daño del golpe básico sobre la casilla p, o 0. */
-export function previsionGolpe(j: Juego, p: number): number {
-  const s = j.golpeables().find((x) => x.p === p);
-  if (!s) return 0;
-  const arma = j.jug.arma ? objeto(j.jug.arma) : null;
-  const tipos: Record<string, TipoDano> = { pirotecnica: 'fuego', medium: 'sombra' };
-  const tipo = arma?.tipoGolpe ?? tipos[j.jug.clase] ?? 'fisico';
-  return acumula(j, (e) => (e.t === 'dano' && e.a && e.a !== 'objetivo' ? [] : [s]), [{ t: 'dano', esc: 1, tipo }, ...(arma?.alGolpe ?? [])], 'golpe').get(s.p) ?? 0;
-}
 /** ¿Se puede ver qué hará? Solo si está iluminado. */
 export const legible = (j: Juego, id: number): boolean => {
   const s = j.ser(id);
@@ -115,7 +191,7 @@ export const legible = (j: Juego, id: number): boolean => {
 export function presagio(j: Juego, s: Ser): 'golpe' | 'acecho' | 'calma' {
   if (s.alerta < 2) return 'calma';
   const it = s.intencion;
-  if (it.tipo !== 'habilidad' || it.en > 1 || j.tiene(s, 'aturdido')) return 'acecho';
+  if (it.tipo !== 'habilidad' || turnosHasta(j, s) > 1 || j.tiene(s, 'aturdido')) return 'acecho';
   return j.habsDe(s)[it.hab]?.efectos.some((e) => e.t === 'dano') ? 'golpe' : 'acecho';
 }
 export const PRESAGIO = {
@@ -134,7 +210,7 @@ export function amenazas(j: Juego): Amenaza[] {
   const l: Amenaza[] = [];
   for (const s of j.enemigos()) {
     const it = s.intencion;
-    if (j.ve(s) !== 2 || s.alerta < 2 || it.tipo !== 'habilidad' || it.en > 1 || j.tiene(s, 'aturdido')) continue;
+    if (j.ve(s) !== 2 || s.alerta < 2 || it.tipo !== 'habilidad' || turnosHasta(j, s) > 1 || j.tiene(s, 'aturdido')) continue;
     const h = j.habsDe(s)[it.hab];
     if (!h || (h.uso ?? 'atacar') !== 'atacar') continue;
     if (h.modo === 'fijado' ? !it.casillas.includes(j.jug.p) : it.objetivo >= 0 || !alcanza(j, s, h, j.jug)) continue;
@@ -142,6 +218,20 @@ export function amenazas(j: Juego): Amenaza[] {
     if (dano > 0) l.push({ ser: s, dano });
   }
   return l.sort((a, b) => b.dano - a.dano || distancia(a.ser.p, j.jug.p) - distancia(b.ser.p, j.jug.p));
+}
+export interface Riesgo {
+  /** Vida que perderás si te quedas quieto, descontado el escudo. */
+  pierde: number;
+  mata: boolean;
+}
+/** Golpes anunciados y estados que te hieren, contra la vida y el escudo que tienes. */
+export function riesgo(j: Juego): Riesgo {
+  const g = j.jug;
+  const golpes = amenazas(j).reduce((n, a) => n + a.dano, 0);
+  let estados = 0;
+  for (const e of g.estados) if (e.e === 'quemado' || e.e === 'veneno') estados += j.danoAlJugador(Math.max(1, e.pot), e.e === 'quemado' ? 'fuego' : 'veneno', { perfora: true });
+  const pierde = Math.max(0, golpes + estados - g.escudo);
+  return { pierde: Math.min(g.vida, pierde), mata: pierde >= g.vida };
 }
 /** A quién enseñar cuando no se señala nada: quien va a golpearte, y si no, el más cercano. */
 export function protagonista(j: Juego): Ser | undefined {

@@ -5,6 +5,7 @@ import { alCambiarDialogos, hayDialogo } from './dialogo.ts';
 import { h } from './dom.ts';
 import { almacenDelNavegador, cargaAjustes, guardaAjustes, type Almacen } from './guardado.ts';
 import { LibroProgreso, type Logro, type Progreso } from './progreso.ts';
+import { conPunto } from './texto.ts';
 import { rotulo, teclaPara, type Orden } from './teclas.ts';
 
 interface Nota {
@@ -28,6 +29,7 @@ export class App {
   /** La única nota a la vista; los logros esperan turno detrás. */
   private nota: { el: HTMLElement; de: Nota; desde: number; reloj: number } | null = null;
   private cola: Nota[] = [];
+  private dicho = { texto: '', en: 0 };
   private limpia: (() => void) | null = null;
   /** El diálogo de opciones se repinta si el sistema cambia de preferencia. */
   alCambiarSistema: (() => void) | null = null;
@@ -56,6 +58,9 @@ export class App {
   muestra(el: HTMLElement, alSalir?: () => void): void {
     this.limpia?.();
     this.limpia = alSalir ?? null;
+    // Lo anunciado en la pantalla anterior ya no viene a cuento.
+    this.viva.replaceChildren();
+    this.urgente.textContent = '';
     this.raiz.replaceChildren(el);
     const foco = el.querySelector<HTMLElement>('[data-inicial]') ?? el.querySelector<HTMLElement>('h1');
     if (foco) {
@@ -95,11 +100,16 @@ export class App {
       setTimeout(() => (this.urgente.textContent = texto), 30);
       return;
     }
+    // Dos avisos iguales a la vez se leen una sola vez.
+    const ahora = performance.now();
+    if (texto === this.dicho.texto && ahora - this.dicho.en < 400) return;
+    this.dicho = { texto, en: ahora };
     this.viva.append(h('p', { texto }));
     while (this.viva.childElementCount > 12) this.viva.firstElementChild!.remove();
   }
   /** Nota visible unos segundos; también se anuncia. Solo hay una a la vez. */
   avisa(texto: string, clase = '', ms = 2600): void {
+    if (clase !== LOGRO) texto = conPunto(texto);
     this.anuncia(texto);
     this.rotula(texto, clase, ms);
   }

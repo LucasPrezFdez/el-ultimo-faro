@@ -13,9 +13,10 @@ import type { App } from './app.ts';
 import { abreDialogo, cedeTeclado, confirma } from './dialogo.ts';
 import { diaDe, faroDelDia, fechaLarga, fechaLocal, marcaDe, resumenDia, textoCompartir } from './dia.ts';
 import { dibujo, h } from './dom.ts';
-import { fichaHabilidad, ESTILO, fichaObjeto, iconoHabilidad, iconoObjeto, NOMBRE_HUECO, NOMBRE_RAREZA, resumenClase, retratoClase, retratoSer } from './fichas.ts';
+import { fichaHabilidad, ESTILO, fichaObjeto, iconoHabilidad, iconoObjeto, NOMBRE_HUECO, resumenClase, retratoClase, retratoSer, tipoObjeto } from './fichas.ts';
 import { finalDe } from './finales.ts';
 import { cargaPartida, guardaPartida, importa } from './guardado.ts';
+import { textoHerida, type Herida } from './historial.ts';
 import { ESTADOS, NOMBRE_BIOMA } from './narrador.ts';
 import { abreGuardia, LOGROS } from './progreso.ts';
 import { pintaPagina } from './tablero/rasgos.ts';
@@ -149,7 +150,7 @@ export function pantallaClases(app: App, nav: Navega): HTMLElement {
   );
 }
 
-export function pantallaFinal(app: App, j: Juego, nav: Navega): HTMLElement {
+export function pantallaFinal(app: App, j: Juego, nav: Navega, heridas: readonly Herida[] = []): HTMLElement {
   const g = j.g;
   const m = g.marcas;
   const gana = g.estado === 'victoria';
@@ -161,7 +162,7 @@ export function pantallaFinal(app: App, j: Juego, nav: Navega): HTMLElement {
   const nombre = (id: string) => (HABILIDADES.some((x) => x.id === id) ? habilidad(id).nombre : objeto(id).nombre);
   const datos: [string, string][] = [
     ['Planta', `${g.nivel.piso + 1} de ${PLANTAS}, ${NOMBRE_BIOMA[g.nivel.bioma]}`],
-    ...(gana ? [] : ([['Causa', g.causa]] as [string, string][])),
+    ...(gana ? [] : ([['Causa', heridas.length ? heridas.at(-1)!.de : g.causa]] as [string, string][])),
     ['Turnos', String(g.turno)],
     ['Enemigos vencidos', String(m.bajas)],
     ['Jefes', m.jefes.map((x) => defSer(x).nombre).join(', ') || 'Ninguno'],
@@ -182,9 +183,10 @@ export function pantallaFinal(app: App, j: Juego, nav: Navega): HTMLElement {
       'div',
       { clase: 'final-hoja papel' },
       h('p', { clase: 'final-clase', texto: clase(g.jugador.clase).nombre }),
-      h('h1', { texto: final?.titulo ?? 'Se apagó el farol' }),
+      h('h1', { texto: final?.titulo ?? (g.jugador.luz > 0 ? 'Aquí acaba tu guardia' : 'Se apagó el farol') }),
       h('p', { clase: 'final-texto', texto: final?.texto ?? 'La torre sigue hundiéndose. Mañana habrá otra guardia.' }),
       abreGuardia(g) && h('p', { clase: 'final-guardia' }, h('b', { texto: `Tienes abierta la guardia ${guardia + 1}, «${GUARDIAS[guardia]!.nombre}». ` }), GUARDIAS[guardia]!.texto),
+      heridas.length && !gana ? h('section', { clase: 'final-golpes' }, h('h2', { texto: heridas.length > 1 ? 'Los últimos golpes' : 'El último golpe' }), h('ol', {}, ...heridas.map((x) => h('li', {}, `Turno ${x.turno}. ${textoHerida(x)}.`)))) : null,
       h('dl', { clase: 'final-datos' }, ...datos.map(([k, v]) => h('div', {}, h('dt', { texto: k }), h('dd', { texto: v })))),
       h('div', { clase: 'final-equipo' }, ...[g.jugador.arma, g.jugador.abrigo, g.jugador.farolObj, ...g.jugador.reliquias].filter((x): x is string => !!x).map((id) => h('span', { clase: `hueco rareza-${objeto(id).rareza}`, title: objeto(id).nombre, role: 'img', 'aria-label': objeto(id).nombre }, iconoObjeto(id, 30))), ...g.jugador.habilidades.map((x) => h('span', { clase: 'hueco', title: `${habilidad(x.id).nombre}, nivel ${x.nivel}`, role: 'img', 'aria-label': habilidad(x.id).nombre }, iconoHabilidad(x.id, 30)))),
       h('div', { clase: 'final-botones' }, boton(dia ? 'Repetir este faro' : guardia ? `Repetir la guardia ${guardia}` : 'Repetir con la misma clase', repite, 'boton-tinta-principal', { 'data-inicial': true }), dia && boton('Copiar resultado', () => void copiaTexto(app, textoCompartir(dia, marcaDe(g)), 'Resultado copiado.'), 'boton-tinta'), boton('Otra clase', nav.clases, 'boton-tinta'), boton('Menú', nav.menu, 'boton-tinta'), boton('Ayuda', () => abreAyuda(app), 'boton-tinta')),
@@ -227,7 +229,7 @@ export function abreCodice(app: App): void {
     Objetos: () =>
       (Object.keys(NOMBRE_HUECO) as Hueco[]).map((k) => {
         const l = OBJETOS.filter((o) => o.hueco === k);
-        return grupo(`${NOMBRE_HUECO[k]}${k === 'farol' ? 'es' : 's'}`, l.filter((o) => p.objetos.includes(o.id)).length, l.length, l.map((o) => casilla(p.objetos.includes(o.id), o.nombre, () => iconoObjeto(o.id, 36), () => (p.objetos.includes(o.id) ? fichaObjeto(o.id) : oculto('Por encontrar', `${NOMBRE_HUECO[o.hueco]}, ${NOMBRE_RAREZA[o.rareza]}`, o.rareza === 'abisal' ? 'Lo abisal solo asoma a quien busca a oscuras.' : 'Puede salir en cofres, en el puesto del buhonero o al vencer a un jefe.')))));
+        return grupo(`${NOMBRE_HUECO[k]}${k === 'farol' ? 'es' : 's'}`, l.filter((o) => p.objetos.includes(o.id)).length, l.length, l.map((o) => casilla(p.objetos.includes(o.id), o.nombre, () => iconoObjeto(o.id, 36), () => (p.objetos.includes(o.id) ? fichaObjeto(o.id) : oculto('Por encontrar', tipoObjeto(o), o.rareza === 'abisal' ? 'Lo abisal solo asoma a quien busca a oscuras.' : 'Puede salir en cofres, en el puesto del buhonero o al vencer a un jefe.')))));
       }),
     Talentos: () =>
       [...CLASES.map((c) => [c.id, c.nombre] as const), ['comun', 'Comunes'] as const].map(([k, t]) => {
