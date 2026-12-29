@@ -25,3 +25,7 @@ Decisiones tomadas sin consultar, con su motivo.
 | D19 | El ritmo se mide en pulsaciones, no solo en turnos | Con «Explorar», un paseo entero es una sola orden; el criterio de T189 (40 % con enemigos a la vista) se aplica a las pulsaciones y no a los turnos, donde sigue en torno al 21 % |
 | D20 | Los dormidos no siempre despiertan al acercarse a oscuras | Sin eso, el golpe por sorpresa cuerpo a cuerpo era imposible |
 | D21 | Los jefes no repiten seguida la misma habilidad si tienen otra disponible | Las peleas se reducían a esquivar siempre lo mismo |
+| D22 | Los élites llevan un rasgo de más | Más vida y daño a secas no cambiaban la decisión de quien juega |
+| D23 | El azar de cada planta sale de la semilla y del piso | Compartir una semilla solo garantizaba la primera planta |
+| D24 | El valor de talentos y objetos se mide regalándolos al empezar con las mismas semillas | Comparar partidas con y sin la pieza confunde causa y efecto: quien llega lejos acumula más cosas |
+| D25 | Las guardias se desbloquean por clase y el modo sereno no las desbloquea | Dan un objetivo tras la primera victoria sin castigar a quien prefiere jugar tranquilo |

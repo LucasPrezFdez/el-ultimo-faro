@@ -16,7 +16,7 @@ El faro de Punta Nadir se construyó al revés: su torre baja hacia el fondo del
 ## Estructura de una partida
 
 - 15 plantas: 5 biomas de 3 plantas. La tercera de cada bioma es de jefe (uno de dos posibles).
-- 60-100 turnos por planta; unos 30-45 minutos en total.
+- 60-110 turnos por planta; unos 30-45 minutos en total.
 - Al bajar se elige 1 de 3 talentos (habilidad nueva o mejora).
 
 | Bioma | Plantas | Carácter |
@@ -37,7 +37,7 @@ Planta circular en una rejilla de 21×21. Movimiento y distancias ortogonales (M
 |---|---|---|---|
 | Apagado | 1 | 0 | 2 |
 | Tenue | 3 | 0,25 | 5 |
-| Pleno | 6 | 0,5 | 8 |
+| Pleno | 6 | 0,65 | 8 |
 
 Estás **a oscuras** si tu casilla no recibe luz: farol apagado y sin fanales, fuego ni resplandor cerca. A oscuras los enemigos hacen +30 % de daño, tus golpes a enemigos desprevenidos hacen el doble, y el botín sube de rareza.
 
@@ -58,6 +58,24 @@ Habilidades, objetos y ataques enemigos comparten un único lenguaje de efectos 
 ### Superficies
 Fuego (daña, ilumina, prende el aceite), aceite, resplandor (luz sin gasto), tinta (tapa la vista), esporas (veneno), sal (daña a no muertos y criaturas blandas).
 
+### Quien duerme y quien patrulla
+Los dormidos pueden seguir dormidos aunque te acerques a oscuras; con luz despiertan. Cada 22 turnos sin pelea, la patrulla más cercana hace una ronda hacia ti. A oscuras no se sabe quién es un bulto, pero sí si está a punto de golpear.
+
+### Vista acostumbrada
+El botín mejora solo tras 6 turnos seguidos a oscuras: la recompensa es por arriesgarse, no por apagar el farol un instante.
+
+### Élites
+Más vida, más daño, mejor botín y un rasgo de más (acorazado, espinoso, regenera, explota, rápido o pesado) que cambia cómo se les combate.
+
+### Cámaras
+La mitad de las plantas sin jefe esconde una sala de 5×5 con un problema propio: tesoro custodiado, polvorín, cisterna, nido, relicario a oscuras, salina o capilla de velas.
+
+### Guardias
+Ocho grados de dificultad acumulativos que se desbloquean al ganar con cada clase.
+
+### Semilla
+Cada planta tiene su propio azar, derivado de la semilla y del número de planta: la misma semilla da el mismo faro se juegue como se juegue.
+
 ## Clases
 
 | Clase | Papel | Rasgo |
@@ -66,7 +84,7 @@ Fuego (daña, ilumina, prende el aceite), aceite, resplandor (luz sin gasto), ti
 | Arponera | Distancia, arrastre y posición | Su golpe básico alcanza 3 casillas en línea |
 | Buzo | Aguante, armadura y agua | El agua no le daña ni le frena; empieza con armadura |
 | Pirotécnica | Área, aceite y fuego | El fuego no le daña y sus golpes prenden |
-| Contrabandista | Sigilo, crítico y botín | A oscuras los enemigos le hacen el daño normal |
+| Contrabandista | Sigilo, crítico y botín | A oscuras gana ataque, armadura y esquiva, y no recibe daño extra |
 | Médium | Invocaciones, maldiciones y drenaje | Un ánima la acompaña |
 
 ## Objetos
@@ -82,4 +100,5 @@ Tres huecos de equipo (arma, abrigo, farol), 4 reliquias y 6 consumibles. No hay
 ## Objetivos medibles
 - Bot experto: 40-60 % de victorias en cada clase. Medio: 5-30 %. Novato: menos del 5 %.
 - Ninguna habilidad u objeto sin uso en las simulaciones.
-- Una partida completa entre 900 y 1.600 turnos.
+- Una partida ganada, entre 900 y 1.600 turnos de media.
+- Llevar siempre el farol pleno gana al menos 10 puntos menos que gestionarlo.
