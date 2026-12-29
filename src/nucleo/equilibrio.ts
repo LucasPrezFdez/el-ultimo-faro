@@ -8,7 +8,7 @@ export const EQ = {
   /** Probabilidad por turno de que un dormido despierte si te acercas a oscuras. */
   despertar: 0.25,
   /** Cuadrado del radio pisable en plantas sin jefe: compactas para no pasear en balde. */
-  radioPlanta2: 54,
+  radioPlanta2: 50,
   gastoFosa: 1.5,
   costeGolpe: 1,
   /** Cauterizar: luz que gasta y vida que da (más % de la máxima). */
@@ -51,9 +51,9 @@ export const EQ = {
 
 /** Ajuste fino por clase obtenido con el simulador: % de vida y de daño hecho. */
 export const AJUSTE: Record<Clase, { vida: number; dano: number }> = {
-  farero: { vida: 0.94, dano: 0.95 },
+  farero: { vida: 0.97, dano: 0.98 },
   arponera: { vida: 1.12, dano: 1.13 },
-  buzo: { vida: 1.02, dano: 1.02 },
+  buzo: { vida: 1.04, dano: 1.03 },
   pirotecnica: { vida: 1.04, dano: 1.02 },
   contrabandista: { vida: 1.1, dano: 1.08 },
   medium: { vida: 1.1, dano: 1.06 },

@@ -1742,7 +1742,9 @@ export class Juego {
   // ───────────── Plantas ─────────────
 
   private creaPlanta(piso: number): void {
-    const { nivel, puestos } = generaPlanta(this.azar, piso);
+    // Cada planta tiene su propio azar: la misma semilla da el mismo faro, se juegue como se juegue.
+    const dado = new Azar(Math.imul(this.g.semilla ^ Math.imul(piso + 1, 0x9e3779b1), 0x85ebca6b));
+    const { nivel, puestos } = generaPlanta(dado, piso);
     const g = this.g;
     g.nivel = nivel;
     g.jugador.p = nivel.entrada;
@@ -1764,7 +1766,7 @@ export class Juego {
     }
     const bioma = biomaDe(piso);
     if (esPisoJefe(piso)) {
-      const def = this.azar.elige(JEFES.filter((x) => x.bioma === bioma));
+      const def = dado.elige(JEFES.filter((x) => x.bioma === bioma));
       const centro = 10 * 21 + 10;
       const p = [centro, ...rombo(centro, 3)].find((q) => this.libre(q) && this.nivel.terreno[q] !== T.sima)!;
       g.seres.push(this.creaSer(def, p, 'enemigo', false));
@@ -1775,13 +1777,13 @@ export class Juego {
     const lista = ENEMIGOS.filter((e) => e.bioma === bioma && !(enBioma === 0 && e.peso === 3));
     let i = 0;
     while (pres >= 1 && i < puestos.length) {
-      const def = this.azar.pesado(lista.filter((e) => e.peso <= pres), (e) => (e.peso === 2 ? 3 : 2));
-      const elite = piso > 0 && this.azar.prob(0.06 + piso * 0.006);
+      const def = dado.pesado(lista.filter((e) => e.peso <= pres), (e) => (e.peso === 2 ? 3 : 2));
+      const elite = piso > 0 && dado.prob(0.06 + piso * 0.006);
       const p = puestos[i++]!;
       if (!this.libre(p)) continue;
       const s = this.creaSer(def, p, 'enemigo', elite);
-      if (elite) s.extra = this.azar.elige(RASGOS_ELITE.filter((r) => !def.rasgos?.includes(r) && !(r === 'rapido' && def.conducta === 'estatico')));
-      s.alerta = this.azar.prob(0.45) ? 1 : 0;
+      if (elite) s.extra = dado.elige(RASGOS_ELITE.filter((r) => !def.rasgos?.includes(r) && !(r === 'rapido' && def.conducta === 'estatico')));
+      s.alerta = dado.prob(0.45) ? 1 : 0;
       g.seres.push(s);
       pres -= def.peso + (elite ? 1 : 0);
     }
