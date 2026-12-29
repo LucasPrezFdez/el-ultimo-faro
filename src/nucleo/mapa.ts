@@ -235,8 +235,9 @@ export function generaPlanta(a: Azar, piso: number): Planta {
 
 function intenta(a: Azar, piso: number, bioma: Bioma, jefe: boolean, laxo: boolean): Planta | null {
   const t = jefe ? arena(a, bioma) : GENERADORES[bioma](a);
+  if (!jefe) for (const p of INTERIOR) if (r2(p) > EQ.radioPlanta2) t[p] = T.muro;
   const comp = componenteMayor(t);
-  if (comp.size < 120) return null;
+  if (comp.size < 90) return null;
   // Lo aislado se rellena para que no haya zonas inalcanzables.
   for (const p of INTERIOR) if (pisable(t[p]!) && !comp.has(p)) t[p] = T.muro;
   const pasa = (p: number) => pisable(t[p]!);
@@ -251,11 +252,11 @@ function intenta(a: Azar, piso: number, bioma: Bioma, jefe: boolean, laxo: boole
     t[salida] = T.suelo;
     if (t[salida + LADO] !== T.suelo) t[salida + LADO] = T.suelo;
   } else {
-    entrada = a.elige(suelos.filter((p) => r2(p) >= 49));
+    entrada = a.elige(suelos.filter((p) => r2(p) >= EQ.radioPlanta2 * 0.5));
     const d = distancias(entrada, pasa);
     const max = Math.max(...suelos.map((p) => d[p]!));
-    if (max < 16 && !laxo) return null;
-    const lejos = suelos.filter((p) => d[p]! >= Math.max(max * 0.8, laxo ? 1 : 14));
+    if (max < 13 && !laxo) return null;
+    const lejos = suelos.filter((p) => d[p]! >= Math.max(max * 0.8, laxo ? 1 : 11));
     if (!lejos.length) return null;
     salida = a.elige(lejos);
   }

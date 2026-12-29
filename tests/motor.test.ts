@@ -788,12 +788,14 @@ describe('hallazgos de la revisión 1', () => {
 describe('ritmo y elecciones de luz', () => {
   it('una ronda manda al más cercano hacia el jugador', () => {
     const j = sala();
-    const s = pon(j, SIMPLE, C + 7, { vida: 90, alerta: 0 });
+    const s = pon(j, SIMPLE, C + 7, { vida: 90, alerta: 1 });
+    const dormido = pon(j, SIMPLE, C - 5, { vida: 90, alerta: 0 });
     j.jug.farol = 0;
     j.nivel.turnosAqui = EQ.ronda - 1;
     j.actua({ t: 'esperar' });
-    expect(s.alerta).toBe(1);
     expect(s.visto).toBe(C);
+    // Quien duerme, duerme: la ronda es de quienes patrullan.
+    expect(dormido.alerta).toBe(0);
     const d = distancia(s.p, C);
     for (let k = 0; k < 3; k++) j.actua({ t: 'esperar' });
     expect(distancia(s.p, C)).toBeLessThan(d);

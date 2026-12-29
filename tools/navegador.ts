@@ -53,6 +53,11 @@ async function juegaTurnos(p: Page, hasta: number): Promise<void> {
   for (let k = 0; k < hasta * 6; k++) {
     const e = await estado(p);
     if (!e || e.estado !== 'jugando' || e.turno >= hasta) return;
+    // Aquí se prueba la interfaz, no la suerte de quien pulsa al azar.
+    await p.evaluate(() => {
+      const j = window.__faro!.juego();
+      if (j?.g.estado === 'jugando') j.jug.vida = j.vidaMax();
+    });
     if (e.eleccion || (await p.locator('.dialogo').count())) {
       await p.waitForSelector('.dialogo', { timeout: 3000 });
       await p.keyboard.press('1');
@@ -281,8 +286,10 @@ try {
     await q.evaluate(() => {
       const F = window.__faro!;
       const j = F.juego()!;
-      const c = [1, -1, 21, -21].map((d) => j.jug.p + d).find((x) => j.libre(x))!;
+      // Ocupa el sitio de la tienda: puede no quedar otro hueco libre al lado.
+      const c = j.nivel.rasgos.pop()!.p;
       j.nivel.rasgos.push({ tipo: 'forja', p: c, usado: false });
+      j.refresca();
       F.actua({ t: 'mover', a: c });
     });
     await q.waitForSelector('.eleccion-forja');

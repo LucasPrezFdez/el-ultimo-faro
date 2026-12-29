@@ -1912,12 +1912,11 @@ export class Juego {
         }
       }
     }
-    // Ronda: si no hay pelea, el más cercano viene a ver qué pasa.
+    // Ronda: si no hay pelea, la patrulla más cercana viene a ver qué pasa. Los dormidos siguen dormidos.
     if (g.estado === 'jugando' && n.turnosAqui % EQ.ronda === 0 && !this.jefeVivo()) {
-      const l = this.enemigos().filter((s) => s.alerta < 2 && !['estatico', 'emboscada'].includes(defSer(s.def).conducta));
+      const l = this.enemigos().filter((s) => s.alerta === 1 && !['estatico', 'emboscada'].includes(defSer(s.def).conducta));
       if (l.length && !this.enemigos().some((s) => s.alerta === 2)) {
         const s = l.reduce((a, b) => (distancia(b.p, this.jug.p) < distancia(a.p, this.jug.p) ? b : a));
-        s.alerta = 1;
         s.visto = this.jug.p;
       }
     }

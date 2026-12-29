@@ -41,7 +41,7 @@ describe('generación de plantas', () => {
           if (pasa(p)) expect(d[p]).toBeGreaterThanOrEqual(0);
         }
         expect(n.terreno[n.salida]).toBe(T.escalera);
-        expect(d[n.salida]).toBeGreaterThanOrEqual(14);
+        expect(d[n.salida]).toBeGreaterThanOrEqual(esPisoJefe(piso) ? 14 : 11);
         for (const r of n.rasgos) expect(VECINOS[r.p]!.some((v) => d[v]! >= 0)).toBe(true);
         for (const p of puestos) expect(d[p]).toBeGreaterThanOrEqual(6);
         expect(puestos.length).toBeGreaterThan(30);

@@ -50,6 +50,7 @@ function hacia(j: Juego, metas: number[], tope = 999, aCiegas = false): number {
     let mejor = -1;
     let md = tope + 1;
     for (const m of metas) {
+      if (m === j.jug.p) continue;
       const via = j.rasgoEn(m) >= 0 ? VECINOS[m]!.filter((v) => d[v]! >= 0).sort((a, b) => d[a]! - d[b]!)[0] : m;
       if (via === undefined || d[via]! < 0) continue;
       const extra = via === m ? 0 : 1;
@@ -166,10 +167,16 @@ class Novato implements Bot {
     const a = this.azar;
     const e = j.eleccion;
     if (e) {
+      if (e.tipo === 'mercader') j.jug.cont[`visto:${j.nivel.piso}`] = 1;
       const l = e.opciones.map((o, i) => ({ o, i })).filter((x) => x.o.disponible);
       return { t: 'elegir', i: e.tipo === 'mercader' && a.prob(0.5) ? e.opciones.length - 1 : a.elige(l).i };
     }
     const g = j.jug;
+    // Forcejear sujeto no lleva a nada: pega a lo que tenga al lado o espera.
+    if (j.tiene(g, 'raices')) {
+      const l = j.golpeables();
+      return l.length ? { t: 'golpear', a: l[0]!.p } : { t: 'esperar' };
+    }
     if (g.farol < 2 && g.luz > 10) return { t: 'farol', modo: 2 };
     const cerca = visibles(j);
     if (g.vida < j.vidaMax() * 0.3 && a.prob(0.5)) {
@@ -483,6 +490,8 @@ export interface ResultadoPartida {
   motivos: string[];
   /** Parte de los turnos con algún enemigo a la vista. */
   conEnemigo: number;
+  /** Órdenes de una persona: un paseo sin nadie a la vista es una sola (tecla de explorar). */
+  pulsaciones: number;
   /** Turnos en plantas sin jefe y cuántas se han pasado. */
   turnosNormal: number;
   plantasNormal: number;
@@ -493,6 +502,8 @@ export function juega(j: Juego, bot: Bot): ResultadoPartida {
   let invalidas = 0;
   const motivos: string[] = [];
   let conEnemigo = 0;
+  let pulsaciones = 0;
+  let paseando = false;
   let turnosNormal = 0;
   const normales = new Set<number>();
   j.mudo = false;
@@ -500,7 +511,10 @@ export function juega(j: Juego, bot: Bot): ResultadoPartida {
     const a = bot.decide(j);
     const t = j.g.turno;
     const piso = j.nivel.piso;
-    if (visibles(j).length) conEnemigo++;
+    const solo = !visibles(j).length;
+    if (!solo) conEnemigo++;
+    if (!(solo && a.t === 'mover' && paseando)) pulsaciones++;
+    paseando = solo && a.t === 'mover';
     const s = j.actua(a);
     if (piso % 3 !== 2) {
       turnosNormal += j.g.turno - t;
@@ -513,5 +527,5 @@ export function juega(j: Juego, bot: Bot): ResultadoPartida {
       j.actua({ t: 'esperar' });
     }
   }
-  return { gana: j.g.estado === 'victoria', piso: j.nivel.piso, turnos: j.g.turno, acciones, invalidas, causa: j.g.causa, bloqueo: j.g.estado === 'jugando', motivos, conEnemigo: conEnemigo / Math.max(1, acciones), turnosNormal, plantasNormal: normales.size };
+  return { gana: j.g.estado === 'victoria', piso: j.nivel.piso, turnos: j.g.turno, acciones, invalidas, causa: j.g.causa, bloqueo: j.g.estado === 'jugando', motivos, conEnemigo: conEnemigo / Math.max(1, acciones), pulsaciones, turnosNormal, plantasNormal: normales.size };
 }

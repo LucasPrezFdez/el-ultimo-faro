@@ -177,6 +177,7 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
   let cura = 0;
   let perlas = 0;
   let atacante = '';
+  let cierre: (() => void) | null = null;
   const recibidos = new Map<string, { n: number; abs: number }>();
   const dichos = new Set(previos);
   for (const s of sucesos) {
@@ -266,7 +267,8 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
         if (j.nivel.esJefe) di(`${nombreJefe(j)} guarda la escalera.`, 'malo');
         break;
       case 'fin':
-        di(s.resultado === 'victoria' ? 'La lámpara del fondo prende.' : `Has caído. Causa: ${j.g.causa}.`, s.resultado === 'victoria' ? 'bueno' : 'malo');
+        // Lo último que se lee, aunque el golpe traiga más señales detrás.
+        cierre = () => void di(s.resultado === 'victoria' ? 'La lámpara del fondo prende.' : `Has caído. Causa: ${j.g.causa}.`, s.resultado === 'victoria' ? 'bueno' : 'malo');
         break;
     }
   }
@@ -283,6 +285,7 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
   if (luz >= 1) di(`+${num(luz)} de luz.`, 'luz');
   else if (luz <= -1) di(`Pierdes ${num(-luz)} de luz.`, 'malo');
   if (perlas > 0) di(`${plural(perlas, 'perla')}.`);
+  (cierre as (() => void) | null)?.();
   return r;
 }
 function nombreJefe(j: Juego): string {

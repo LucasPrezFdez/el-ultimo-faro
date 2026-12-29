@@ -281,13 +281,14 @@ function actuaSer(J: Juego, s: Ser, def: DefEnemigo, pierde: boolean): void {
   if (s.alerta < 2) {
     const nota = veo && (d <= deteccion(J, s) || (esJefe(def) && d <= 7));
     const emboscada = def.conducta === 'emboscada' && d > 3;
-    if (nota && !emboscada) {
+    const sigue = s.alerta === 0 && J.oscuro() && !esJefe(def) && !J.azar.prob(EQ.despertar);
+    if (nota && !emboscada && !sigue) {
       J.alerta(s);
       planifica(J, s);
       return;
     }
     // De ronda: camina hasta donde se oyó algo; al llegar vuelve a vagar.
-    if (s.alerta === 1 && s.visto >= 0 && !esJefe(def)) {
+    if (s.alerta === 1 && s.visto >= 0 && def.conducta !== 'emboscada' && !esJefe(def)) {
       if (s.visto === s.p || !acerca(J, s, def, s.visto)) s.visto = -1;
       return;
     }

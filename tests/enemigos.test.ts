@@ -114,9 +114,14 @@ describe('cada habilidad enemiga se planifica, se anuncia y se ejecuta', () => {
             const plan = new Map(j.enemigos().map((x: Ser) => [x.id, x.intencion.tipo === 'habilidad' && x.intencion.en === 1 ? faseDe(x)[x.intencion.hab]?.id : undefined]));
             // Si te aturden hay una segunda fase sin turno tuyo: solo cuenta el primer golpe.
             const golpearon = new Set<number>();
-            for (const e of j.actua({ t: 'esperar' })) {
+            const antes = j.g.turno;
+            const senales = j.actua({ t: 'esperar' });
+            const dosFases = j.g.turno - antes > 1;
+            for (const e of senales) {
               if (e.t !== 'golpe' || e.hab === undefined || !plan.has(e.de) || golpearon.has(e.de)) continue;
               golpearon.add(e.de);
+              // Quien no iba a golpear en la primera fase lo hace en la segunda, con aviso nuevo.
+              if (dosFases && plan.get(e.de) === undefined) continue;
               // Solo se ejecuta lo que ya estaba anunciado antes de tu turno.
               expect(e.hab).toBe(plan.get(e.de));
               if (e.de === s.id) usadas.add(e.hab);

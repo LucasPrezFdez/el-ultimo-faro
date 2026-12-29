@@ -18,3 +18,10 @@ Decisiones tomadas sin consultar, con su motivo.
 | D12 | Caché de npm dentro del proyecto (`.npmrc`) | No tocar nada fuera de la carpeta |
 | D13 | Identidad de git: usuario de GitHub y correo noreply, solo en este repo | Privacidad |
 | D14 | `INICIO.txt` guarda la hora legible y la marca Unix; se creó al montar el repo, no después | Mide también el trabajo de preparación |
+| D15 | El farol pleno gasta 0,65 por turno, y la luz de un botín que no cabe se cobra en perlas | Con pleno fijo el bot experto ganaba lo mismo que gestionando; ahora pierde más de 15 puntos |
+| D16 | Para encontrar mejor botín hay que llevar 6 turnos seguidos a oscuras | Apagar el farol un instante junto al cofre era gratis |
+| D17 | La contrabandista gana ataque, armadura y esquiva a oscuras | Es la clase que demuestra que la oscuridad es una forma de jugar |
+| D18 | Plantas sin jefe más compactas, con patrullas que hacen rondas | Había demasiados turnos sin nadie a la vista |
+| D19 | El ritmo se mide en pulsaciones, no solo en turnos | Con «Explorar», un paseo entero es una sola orden; el criterio de T189 (40 % con enemigos a la vista) se aplica a las pulsaciones y no a los turnos, donde sigue en torno al 21 % |
+| D20 | Los dormidos no siempre despiertan al acercarse a oscuras | Sin eso, el golpe por sorpresa cuerpo a cuerpo era imposible |
+| D21 | Los jefes no repiten seguida la misma habilidad si tienen otra disponible | Las peleas se reducían a esquivar siempre lo mismo |

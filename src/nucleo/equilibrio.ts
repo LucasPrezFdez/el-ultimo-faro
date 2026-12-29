@@ -5,6 +5,10 @@ export const EQ = {
   farolRadio: [0, 3, 6],
   farolGasto: [0, 0.25, 0.65],
   deteccion: [2, 5, 8],
+  /** Probabilidad por turno de que un dormido despierte si te acercas a oscuras. */
+  despertar: 0.25,
+  /** Cuadrado del radio pisable en plantas sin jefe: compactas para no pasear en balde. */
+  radioPlanta2: 54,
   gastoFosa: 1.5,
   costeGolpe: 1,
   /** Cauterizar: luz que gasta y vida que da (más % de la máxima). */
@@ -22,15 +26,15 @@ export const EQ = {
   turnosVista: 6,
   golpeDesprevenido: 2,
   /** Presupuesto de enemigos: base + porPiso × planta. */
-  presupuesto: 9,
-  presupuestoPorPiso: 0.55,
+  presupuesto: 6.5,
+  presupuestoPorPiso: 1.1,
   /** Enemigos de más en la última etapa. */
-  presupuestoFosa: 3,
+  presupuestoFosa: 1,
   luzAlBajar: 22,
   vidaAlBajar: 0.1,
   luzFanal: 25,
   ascuas: [2, 3, 5],
-  /** Cada cuántos turnos una ronda despierta a alguien y lo manda hacia el jugador. */
+  /** Cada cuántos turnos la patrulla más cercana va hacia el jugador. */
   ronda: 22,
   /** Luz que no cabe en el depósito y se cobra como una perla. */
   luzPorPerla: 4,

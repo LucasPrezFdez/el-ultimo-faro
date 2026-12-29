@@ -156,6 +156,12 @@ describe('narrador', () => {
     expect(t([mojado, mojado])).toHaveLength(1);
     expect(t([mojado], new Set<Estado>(['mojado']))).toEqual([]);
   });
+  it('la caída se cuenta al final, aunque haya señales detrás', () => {
+    const j = Juego.nueva(4, 'farero');
+    const l = narra([{ t: 'fin', resultado: 'derrota' }, { t: 'dano', id: -1, p: 1, n: 3, tipo: 'fisico' }], j, () => 'x').map((x) => x.texto);
+    expect(l).toHaveLength(2);
+    expect(l[1]).toMatch(/Has caído/);
+  });
   it('los peligros del terreno aparecen en la ficha', () => {
     const j = Juego.nueva(4, 'farero');
     const p = VECINOS[j.jug.p]!.find((q) => j.nivel.terreno[q] === T.suelo && !j.nivel.suelo.some((x) => x.p === q))!;
