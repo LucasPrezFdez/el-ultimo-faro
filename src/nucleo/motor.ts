@@ -686,6 +686,21 @@ export class Juego {
     if (j.luz !== antes) this.emite({ t: 'luz', n: j.luz - antes });
     if (j.luz <= 0 && j.farol > 0) this.ponFarol(0);
   }
+  /** Lo que se lleva de verdad por n de luz: la que no cabe se cobra en perlas. */
+  private repartoLuz(n: number): { luz: number; perlas: number } {
+    const luz = Math.min(n, Math.ceil(this.luzMax() - this.jug.luz));
+    return { luz, perlas: Math.floor((n - luz) / EQ.luzPorPerla) };
+  }
+  /** Opción de elección que da luz, con el detalle exacto. */
+  private opcionLuz(texto: string, n: number): Opcion {
+    return { texto, detalle: this.detalleLuz(n), accion: { t: 'luz', n }, disponible: true };
+  }
+  private detalleLuz(n: number): string {
+    const r = this.repartoLuz(n);
+    const perlas = r.perlas === 1 ? '1 perla' : `${r.perlas} perlas`;
+    if (!r.perlas) return `+${r.luz} de luz.`;
+    return r.luz ? `+${r.luz} de luz; la que no cabe vale ${perlas}.` : `Depósito lleno: ${perlas}.`;
+  }
   private gasta(n: number): void {
     if (n <= 0) return;
     this.g.marcas.luzGastada += Math.min(n, this.jug.luz);
@@ -1466,7 +1481,7 @@ export class Juego {
           titulo: 'Forja del torrero',
           texto: 'Las brasas aguantan un último trabajo.',
           rasgo: i,
-          opciones: [...ops, { texto: 'Recoger las brasas', detalle: `+${EQ.renunciaLuz} de luz.`, accion: { t: 'luz', n: EQ.renunciaLuz }, disponible: true }],
+          opciones: [...ops, this.opcionLuz('Recoger las brasas', EQ.renunciaLuz)],
         });
         return false;
       }
@@ -1562,7 +1577,7 @@ export class Juego {
     const mejor = ids.reduce((a, b) => (EQ.fundir[objeto(b).rareza] > EQ.fundir[objeto(a).rareza] ? b : a));
     const consumible = ids.length === 1 && objeto(mejor).hueco === 'consumible';
     const luz = consumible ? 6 : EQ.fundir[objeto(mejor).rareza];
-    ops.push({ texto: ids.length > 1 ? 'Fundirlo todo' : `Fundir ${objeto(mejor).nombre}`, detalle: `+${luz} de luz.`, accion: { t: 'luz', n: luz }, disponible: true });
+    ops.push(this.opcionLuz(ids.length > 1 ? 'Fundirlo todo' : `Fundir ${objeto(mejor).nombre}`, luz));
     return { tipo: 'botin', titulo: ids.length > 1 ? 'Elige uno' : objeto(ids[0]!).nombre, texto: ids.length > 1 ? 'Solo puedes quedarte con uno.' : 'Póntelo o fúndelo para alimentar el farol.', opciones: ops };
   }
   private creaVenta(): { objeto: string; precio: number }[] {
@@ -1629,7 +1644,7 @@ export class Juego {
     if (this.azar.prob(0.5)) saca(deClase) || saca(mejoras);
     else saca(comunes) || saca(mejoras);
     saca(mejoras) || saca(comunes) || saca(deClase);
-    ops.push({ texto: 'Guardar fuerzas', detalle: `+${EQ.renunciaLuz} de luz.`, accion: { t: 'luz', n: EQ.renunciaLuz }, disponible: true });
+    ops.push(this.opcionLuz('Guardar fuerzas', EQ.renunciaLuz));
     this.g.pendientes.push({ tipo: 'talento', titulo: 'Lo que enseña el descenso', texto: 'Elige un talento.', opciones: ops });
   }
 
@@ -1652,6 +1667,7 @@ export class Juego {
     this.refresca();
     this.jug.vida = Math.min(this.jug.vida, this.vidaMax());
     this.jug.luz = Math.min(this.jug.luz, this.luzMax());
+    for (const p of this.g.pendientes) for (const x of p.opciones) if (x.accion.t === 'luz') x.detalle = this.detalleLuz(x.accion.n);
     return false;
   }
   private resuelve(a: AccionOpcion, venta?: { objeto: string; precio: number }[]): void {
@@ -1686,7 +1702,11 @@ export class Juego {
         this.curaJugador(a.n);
         break;
       case 'luz':
-        this.daLuz(a.n);
+        {
+          const r = this.repartoLuz(a.n);
+          this.daLuz(a.n);
+          if (r.perlas) this.jug.perlas += r.perlas;
+        }
         break;
       case 'fundir':
         this.daLuz(EQ.fundir[objeto(a.id).rareza]);
@@ -1890,6 +1910,15 @@ export class Juego {
           const s = this.serEn(p);
           if (s && !defSer(s.def).rasgos?.includes('vuela')) this.hiere(s, this.reduce(s, d, 'fuego', true), 'fuego', s.bando === 'enemigo' ? -1 : -2);
         }
+      }
+    }
+    // Ronda: si no hay pelea, el más cercano viene a ver qué pasa.
+    if (g.estado === 'jugando' && n.turnosAqui % EQ.ronda === 0 && !this.jefeVivo()) {
+      const l = this.enemigos().filter((s) => s.alerta < 2 && !['estatico', 'emboscada'].includes(defSer(s.def).conducta));
+      if (l.length && !this.enemigos().some((s) => s.alerta === 2)) {
+        const s = l.reduce((a, b) => (distancia(b.p, this.jug.p) < distancia(a.p, this.jug.p) ? b : a));
+        s.alerta = 1;
+        s.visto = this.jug.p;
       }
     }
     // Marea

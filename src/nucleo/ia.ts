@@ -174,7 +174,10 @@ export function planifica(J: Juego, s: Ser): void {
   };
   if (J.tiene(s, 'miedo') || (def.conducta === 'cobarde' && s.vida < s.vidaMax * 0.4)) return mover();
   const obj = elegido(J, s);
-  for (let i = 0; i < habs.length; i++) {
+  // Un jefe deja para el final lo que acaba de hacer: así alterna amenazas.
+  const orden = habs.map((_, i) => i);
+  if (esJefe(def) && s.ultima !== undefined && s.ultima < habs.length) orden.push(...orden.splice(s.ultima, 1));
+  for (const i of orden) {
     const h = habs[i]!;
     if ((s.recargas[i] ?? 0) > 0) continue;
     if (h.uso === 'propia') {
@@ -221,6 +224,7 @@ function ejecuta(J: Juego, s: Ser, def: DefEnemigo): void {
     casillas = casillasForma(J.nivel, h.forma, h.alcance, h.radio ?? 1, s.p, c.p);
   }
   s.recargas[it.hab] = (h.recarga ?? 0) + 1;
+  s.ultima = it.hab;
   J.emite({ t: 'golpe', de: s.id, a: casillas[0] ?? s.p, hab: h.id, casillas });
   const antes = J.jug.vida;
   const autor = { autor: s.id, origen: s.p, casillas, fuente: 'enemigo' as const, nombre: def.nombre };
@@ -280,6 +284,11 @@ function actuaSer(J: Juego, s: Ser, def: DefEnemigo, pierde: boolean): void {
     if (nota && !emboscada) {
       J.alerta(s);
       planifica(J, s);
+      return;
+    }
+    // De ronda: camina hasta donde se oyó algo; al llegar vuelve a vagar.
+    if (s.alerta === 1 && s.visto >= 0 && !esJefe(def)) {
+      if (s.visto === s.p || !acerca(J, s, def, s.visto)) s.visto = -1;
       return;
     }
     if (s.alerta === 1 && def.conducta !== 'emboscada' && !esJefe(def) && J.azar.prob(0.5)) vaga(J, s, def);

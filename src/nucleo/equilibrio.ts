@@ -3,7 +3,7 @@ import type { Clase } from './tipos.ts';
 
 export const EQ = {
   farolRadio: [0, 3, 6],
-  farolGasto: [0, 0.25, 0.5],
+  farolGasto: [0, 0.25, 0.65],
   deteccion: [2, 5, 8],
   gastoFosa: 1.5,
   costeGolpe: 1,
@@ -13,7 +13,7 @@ export const EQ = {
   cauterizaPct: 0.14,
   /** Escalado enemigo por planta. */
   vidaPorPiso: 0.17,
-  danoPorPiso: 0.085,
+  danoPorPiso: 0.08,
   vidaJefe: 0.68,
   vidaJefePorPiso: 0.12,
   danoJefePorPiso: 0.06,
@@ -30,6 +30,10 @@ export const EQ = {
   vidaAlBajar: 0.1,
   luzFanal: 25,
   ascuas: [2, 3, 5],
+  /** Cada cuántos turnos una ronda despierta a alguien y lo manda hacia el jugador. */
+  ronda: 22,
+  /** Luz que no cabe en el depósito y se cobra como una perla. */
+  luzPorPerla: 4,
   marea: 150,
   mareaJefe: 180,
   mareaRitmo: 3,
@@ -44,9 +48,9 @@ export const EQ = {
 /** Ajuste fino por clase obtenido con el simulador: % de vida y de daño hecho. */
 export const AJUSTE: Record<Clase, { vida: number; dano: number }> = {
   farero: { vida: 1, dano: 1 },
-  arponera: { vida: 1, dano: 1 },
+  arponera: { vida: 1.05, dano: 1.05 },
   buzo: { vida: 1, dano: 1 },
   pirotecnica: { vida: 1, dano: 1 },
   contrabandista: { vida: 1, dano: 1 },
-  medium: { vida: 1, dano: 1 },
+  medium: { vida: 1.08, dano: 1.05 },
 };

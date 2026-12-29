@@ -10,7 +10,7 @@ export const CLASES: DefClase[] = [
   {
     id: 'arponera', nombre: 'Arponera', sabor: 'Nunca ha fallado un tiro que importase.',
     rasgo: 'Su golpe básico alcanza 3 casillas en línea recta.',
-    vida: 52, luz: 100, ataque: 6, mods: { alcance: 2 },
+    vida: 56, luz: 100, ataque: 7, mods: { alcance: 2 },
     tipoGolpe: 'fisico', habilidades: ['arp_garfio', 'arp_salto'], arma: 'arpon_ballenero',
   },
   {
@@ -27,8 +27,8 @@ export const CLASES: DefClase[] = [
   },
   {
     id: 'contrabandista', nombre: 'Contrabandista', sabor: 'Conoce cada escalón que cruje.',
-    rasgo: 'A oscuras no recibe daño extra. +12 % de crítico, le detectan a una casilla menos y encuentra mejor botín.',
-    vida: 50, luz: 90, ataque: 6, mods: { critico: 12, sigilo: 1, botin: 20 },
+    rasgo: 'A oscuras gana +2 de ataque, +1 de armadura y +10 % de esquiva, y no recibe daño extra. +12 % de crítico, le detectan a una casilla menos y encuentra mejor botín.',
+    vida: 56, luz: 95, ataque: 7, mods: { critico: 12, sigilo: 1, botin: 20 }, modsSi: [{ si: 'oscuro', mods: { ataque: 2, armadura: 1, esquiva: 10 } }],
     tipoGolpe: 'fisico', habilidades: ['con_punalada', 'con_humo'], arma: 'navaja_muelle', inmune: ['danoOscuro'],
   },
   {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMIGOS, HABILIDADES, habilidad, OBJETOS } from '../src/datos/catalogo.ts';
+import { ENEMIGOS, HABILIDADES, habilidad, JEFES, OBJETOS } from '../src/datos/catalogo.ts';
 import { EQ } from '../src/nucleo/equilibrio.ts';
 import { habilidadNivel, Juego } from '../src/nucleo/motor.ts';
-import { enP, rombo } from '../src/nucleo/rejilla.ts';
+import { planifica } from '../src/nucleo/ia.ts';
+import { distancia, enP, rombo } from '../src/nucleo/rejilla.ts';
 import { LADO, S, T, type Condicion, type Efecto, type Estado, type Momento } from '../src/nucleo/tipos.ts';
 import { C, pon, sala } from './ayudas.ts';
 
@@ -78,7 +79,7 @@ describe('luz', () => {
       expect(j.vision().luz[C + r + 1]).toBe(0);
       const l = j.jug.luz;
       j.actua({ t: 'esperar' });
-      expect(l - j.jug.luz).toBe(EQ.farolGasto[m]);
+      expect(l - j.jug.luz).toBeCloseTo(EQ.farolGasto[m]!, 6);
     }
     const l = j.jug.luz;
     const t = j.g.turno;
@@ -136,7 +137,8 @@ describe('luz', () => {
       const j = sala(c);
       j.jug.farol = 0;
       j.cambiaVision();
-      expect(j.danoAlJugador(20, 'fisico', { golpe: true })).toBe(Math.round(20 * f));
+      // Su armadura a oscuras se mide aparte: aquí solo cuenta el multiplicador.
+      expect(j.danoAlJugador(20, 'fisico', { golpe: true })).toBe(Math.round(20 * f) - j.stat('armadura'));
     }
   });
   it('a oscuras se dobla el golpe al desprevenido', () => {
@@ -362,9 +364,10 @@ describe('efectos', () => {
     const j = sala('medium');
     j.g.seres = [];
     j.jug.vida = 10;
-    pon(j, SIMPLE, este, { vida: 50, quieto: true });
+    const roto = pon(j, SIMPLE, este, { vida: 50, quieto: true });
     j.aplica([{ t: 'dano', base: 10, tipo: 'sombra', robo: 50 }], ctx([este]));
-    expect(j.jug.vida).toBe(15);
+    expect(roto.vida).toBeLessThanOrEqual(40);
+    expect(j.jug.vida).toBe(10 + Math.round((50 - roto.vida) / 2));
     j.jug.habilidades.push({ id: 'com_esquive', nivel: 1, recarga: 0 });
     const t = j.g.turno;
     j.actua({ t: 'habilidad', i: 2, a: C - 2 });
@@ -779,6 +782,53 @@ describe('hallazgos de la revisión 1', () => {
     interno.profundidad = 2;
     j.hiereJugador(999, 'fuego', 'x', -2);
     expect(j.g.estado).toBe('jugando');
+  });
+});
+
+describe('ritmo y elecciones de luz', () => {
+  it('una ronda manda al más cercano hacia el jugador', () => {
+    const j = sala();
+    const s = pon(j, SIMPLE, C + 7, { vida: 90, alerta: 0 });
+    j.jug.farol = 0;
+    j.nivel.turnosAqui = EQ.ronda - 1;
+    j.actua({ t: 'esperar' });
+    expect(s.alerta).toBe(1);
+    expect(s.visto).toBe(C);
+    const d = distancia(s.p, C);
+    for (let k = 0; k < 3; k++) j.actua({ t: 'esperar' });
+    expect(distancia(s.p, C)).toBeLessThan(d);
+  });
+  it('la luz que no cabe se cobra en perlas y el texto lo dice', () => {
+    const j = sala();
+    j.jug.luz = j.luzMax() - 5;
+    const n = 25;
+    const perlas = Math.floor((n - 5) / EQ.luzPorPerla);
+    const antes = j.jug.perlas;
+    const otra = { tipo: 'talento' as const, titulo: 'x', texto: 'x', opciones: [{ texto: 'Luz', detalle: '', accion: { t: 'luz' as const, n }, disponible: true }] };
+    j.g.pendientes.push(otra, structuredClone(otra));
+    j.actua({ t: 'elegir', i: 0 });
+    expect(j.jug.luz).toBe(j.luzMax());
+    expect(j.jug.perlas).toBe(antes + perlas);
+    expect(j.eleccion!.opciones[0]!.detalle).toMatch(/Depósito lleno/);
+  });
+  it('un jefe no repite seguida la misma habilidad si tiene otra a mano', () => {
+    for (const d of JEFES) {
+      const j = sala();
+      const s = pon(j, d.id, C + 1, { vida: 90, alerta: 2 });
+      const habs = j.habsDe(s);
+      s.recargas = habs.map(() => 0);
+      planifica(j, s);
+      if (s.intencion.tipo !== 'habilidad') continue;
+      const primera = s.intencion.hab;
+      s.ultima = primera;
+      planifica(j, s);
+      const l = [s.intencion.hab];
+      s.recargas = habs.map((_, i) => (i === primera ? 0 : 9));
+      planifica(j, s);
+      // Si es lo único disponible, la usa; si no, cambia.
+      expect(s.intencion.hab).toBe(primera);
+      expect(l[0], d.id).not.toBe(primera);
+    }
   });
 });
 

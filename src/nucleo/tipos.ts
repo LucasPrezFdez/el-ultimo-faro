@@ -410,6 +410,8 @@ export interface Ser {
   /** Aliados temporales; −1 = permanente. */
   turnos: number;
   movido: boolean;
+  /** Última habilidad ejecutada: los jefes no la repiten seguida. */
+  ultima?: number;
 }
 
 export interface Jugador {

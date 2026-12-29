@@ -201,6 +201,8 @@ class Novato implements Bot {
 export const PESOS = {
   /** Política de farol forzada para medir la economía de luz: −1 libre; 0, 1 o 2 fija. */
   farolFijo: -1,
+  /** Fracción de luz a partir de la cual pasea con el farol pleno. */
+  farolPleno: 0.6,
   vidaRaiz: 70,
   vida: 0.8,
   luz: 0.45,
@@ -270,7 +272,7 @@ class Pensador implements Bot {
       if (farol !== g.farol && (farol < g.farol || g.luz > 3)) return { t: 'farol', modo: farol };
       return paseo(j, this.azar, this.nivel === 'experto' ? { prisa: 105, cofres: true, curarse: g.luz > j.luzMax() * 0.6 ? 0.75 : 0.45, luzMinima: 12 } : { prisa: 125, cofres: true, curarse: 0.4, luzMinima: 5 }, this.rumbo);
     }
-    const lucha = PESOS.farolFijo >= 0 ? (PESOS.farolFijo as 0 | 1 | 2) : 2;
+    const lucha = PESOS.farolFijo >= 0 ? (PESOS.farolFijo as 0 | 1 | 2) : j.jug.clase === 'contrabandista' && this.nivel === 'experto' ? 0 : 2;
     if (g.farol < lucha && g.luz > 8 && amenazas(j).length) return { t: 'farol', modo: lucha };
     if (this.p.descuido && this.azar.prob(this.p.descuido)) {
       const l = j.golpeables();
@@ -282,11 +284,13 @@ class Pensador implements Bot {
   private farolPaseo(j: Juego): 0 | 1 | 2 {
     if (PESOS.farolFijo >= 0) return PESOS.farolFijo as 0 | 1 | 2;
     const f = j.jug.luz / j.luzMax();
+    // La contrabandista trabaja a oscuras.
+    if (this.nivel === 'experto' && j.jug.clase === 'contrabandista') return 0;
     if (this.nivel === 'medio') return f > 0.25 ? 2 : 1;
     // Con salud y sin nadie cerca, los cofres se buscan a oscuras.
     const n = j.nivel;
     if (j.jug.vida > j.vidaMax() * 0.6 && n.turnosAqui < 110 && n.rasgos.some((r) => r.tipo === 'cofre' && !r.usado && n.explorado[r.p] && distancia(r.p, j.jug.p) <= 9)) return 0;
-    return f > 0.6 ? 2 : f > 0.12 ? 1 : 0;
+    return f > PESOS.farolPleno ? 2 : f > 0.12 ? 1 : 0;
   }
 
   private candidatas(j: Juego): Accion[] {
@@ -477,16 +481,31 @@ export interface ResultadoPartida {
   causa: string;
   bloqueo: boolean;
   motivos: string[];
+  /** Parte de los turnos con algún enemigo a la vista. */
+  conEnemigo: number;
+  /** Turnos en plantas sin jefe y cuántas se han pasado. */
+  turnosNormal: number;
+  plantasNormal: number;
 }
 /** Juega una partida entera y la devuelve terminada. */
 export function juega(j: Juego, bot: Bot): ResultadoPartida {
   let acciones = 0;
   let invalidas = 0;
   const motivos: string[] = [];
+  let conEnemigo = 0;
+  let turnosNormal = 0;
+  const normales = new Set<number>();
   j.mudo = false;
   while (j.g.estado === 'jugando' && acciones < LIMITE_TURNOS) {
     const a = bot.decide(j);
+    const t = j.g.turno;
+    const piso = j.nivel.piso;
+    if (visibles(j).length) conEnemigo++;
     const s = j.actua(a);
+    if (piso % 3 !== 2) {
+      turnosNormal += j.g.turno - t;
+      normales.add(piso);
+    }
     acciones++;
     if (s[0]?.t === 'invalida') {
       invalidas++;
@@ -494,5 +513,5 @@ export function juega(j: Juego, bot: Bot): ResultadoPartida {
       j.actua({ t: 'esperar' });
     }
   }
-  return { gana: j.g.estado === 'victoria', piso: j.nivel.piso, turnos: j.g.turno, acciones, invalidas, causa: j.g.causa, bloqueo: j.g.estado === 'jugando', motivos };
+  return { gana: j.g.estado === 'victoria', piso: j.nivel.piso, turnos: j.g.turno, acciones, invalidas, causa: j.g.causa, bloqueo: j.g.estado === 'jugando', motivos, conEnemigo: conEnemigo / Math.max(1, acciones), turnosNormal, plantasNormal: normales.size };
 }

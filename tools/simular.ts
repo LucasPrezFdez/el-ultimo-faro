@@ -43,6 +43,9 @@ interface Ficha extends Encargo {
   invalidas: number;
   bloqueo: boolean;
   motivos: string[];
+  conEnemigo: number;
+  turnosNormal: number;
+  plantasNormal: number;
   causa: string;
   bajas: number;
   luz: number;
@@ -59,7 +62,7 @@ if (!isMainThread) {
     const j = Juego.nueva(e.semilla, e.clase);
     const r = juega(j, creaBot(e.nivel, e.semilla));
     const m = j.g.marcas;
-    const f: Ficha = { ...e, gana: r.gana, piso: r.piso, turnos: r.turnos, invalidas: r.invalidas, bloqueo: r.bloqueo, motivos: r.motivos, causa: r.causa, bajas: m.bajas, luz: Math.round(m.luzGastada), oscuro: m.turnosOscuro, objetos: m.objetos, habilidades: j.jug.habilidades.map((h) => h.id), usos: m.usos };
+    const f: Ficha = { ...e, gana: r.gana, piso: r.piso, turnos: r.turnos, invalidas: r.invalidas, bloqueo: r.bloqueo, motivos: r.motivos, conEnemigo: r.conEnemigo, turnosNormal: r.turnosNormal, plantasNormal: r.plantasNormal, causa: r.causa, bajas: m.bajas, luz: Math.round(m.luzGastada), oscuro: m.turnosOscuro, objetos: m.objetos, habilidades: j.jug.habilidades.map((h) => h.id), usos: m.usos };
     parentPort!.postMessage(f);
   }
 } else {
@@ -97,6 +100,8 @@ if (!isMainThread) {
     const l = fichas.filter((f) => f.nivel === nv);
     const g = l.filter((f) => f.gana);
     console.log(`\n${nv}: ${pct(g.length, l.length)} victorias · turnos al ganar ${media(g.map((f) => f.turnos)).toFixed(0)} · bloqueos ${l.filter((f) => f.bloqueo).length} · acciones inválidas ${l.reduce((a, f) => a + f.invalidas, 0)}`);
+    const suma = (g: (f: Ficha) => number) => l.reduce((a, f) => a + g(f), 0);
+    console.log(`  ritmo: enemigos a la vista el ${((100 * suma((f) => f.conEnemigo)) / l.length).toFixed(0)} % de los turnos · ${(suma((f) => f.turnosNormal) / Math.max(1, suma((f) => f.plantasNormal))).toFixed(0)} turnos por planta normal`);
     const mot = new Map<string, number>();
     for (const f of l) for (const x of f.motivos) mot.set(x, (mot.get(x) ?? 0) + 1);
     if (mot.size) console.log(`  motivos: ${[...mot].map(([x, y]) => `${x} ${y}`).join(', ')}`);
