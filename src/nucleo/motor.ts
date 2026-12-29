@@ -123,6 +123,9 @@ export function habilidadNivel(id: string, nivel: number): Habilidad {
   if (b.modsSi) h.modsSi = b.modsSi.map((m) => ({ si: m.si, mods: escalaMods(m.mods, nivel) }));
   if (b.gatillos) h.gatillos = b.gatillos.map((g) => ({ ...g, efectos: g.efectos.map((e) => escalaEfecto(e, nivel)) }));
   if (b.recarga && nivel >= 3) h.recarga = Math.max(1, b.recarga - 1);
+  // Las de movimiento ganan alcance; las que no tienen números que crecer, recarga.
+  if (b.forma === 'casilla') h.alcance = (b.alcance ?? 1) + nivel - 1;
+  else if (b.recarga && b.efectos?.every((e, i) => JSON.stringify(e) === JSON.stringify(escalaEfecto(b.efectos![i]!, 2)))) h.recarga = Math.max(1, b.recarga - nivel + 1);
   habEscalada.set(clave, h);
   return h;
 }
@@ -1072,6 +1075,11 @@ export class Juego {
       else this.pon(c, 'mojado', 3);
     }
     if (t === T.profunda && !acuatico && c.vida > 0) herir(3 + piso / 2, 'frio', 'la marea');
+    // Quien no teme al agua aguanta mientras le quede luz: tampoco puede quedarse.
+    if (t === T.profunda && !s) {
+      if (acuatico && this.jug.luz <= 0) herir(3 + piso / 2, 'frio', 'la marea');
+      this.gasta(acuatico ? 2 : 1);
+    }
     if (c.vida <= 0) return;
     const sup = n.superficie[p];
     if (sup === S.fuego && !(def && (def.resiste?.fuego ?? 0) >= 100) && !(!s && this.tieneInmunidad('fuego'))) {
@@ -1193,7 +1201,7 @@ export class Juego {
     const fallo = this.eleccion ? (a.t === 'elegir' ? this.elige(a.i) : 'Hay una elección pendiente') : this.accion(a);
     if (typeof fallo === 'string') return this.invalida(fallo);
     if (fallo) this.finTurno();
-    if (!this.vis) this.explora();
+    this.explora();
     this.g.azar = this.azar.estado;
     return this.sucesos;
   }

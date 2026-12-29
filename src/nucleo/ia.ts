@@ -151,6 +151,8 @@ function mueve(J: Juego, s: Ser, def: DefEnemigo): void {
       continue;
     }
     if ((def.conducta === 'distancia' || def.conducta === 'apoyo') && d <= 2) {
+      // Reculan un turno de cada dos: quien los persigue acaba alcanzándolos.
+      if ((J.g.turno + s.id) % 2) return;
       if (!aleja(J, s, def, obj.p, def.conducta === 'distancia')) return;
       continue;
     }
