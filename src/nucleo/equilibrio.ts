@@ -22,14 +22,16 @@ export const EQ = {
   turnosVista: 6,
   golpeDesprevenido: 2,
   /** Presupuesto de enemigos: base + porPiso × planta. */
-  presupuesto: 8,
+  presupuesto: 9,
   presupuestoPorPiso: 0.55,
+  /** Enemigos de más en la última etapa. */
+  presupuestoFosa: 3,
   luzAlBajar: 22,
   vidaAlBajar: 0.1,
   luzFanal: 25,
   ascuas: [2, 3, 5],
-  marea: 170,
-  mareaJefe: 200,
+  marea: 150,
+  mareaJefe: 180,
   mareaRitmo: 3,
   /** Turnos antes de la marea en que se revela la escalera. */
   avisoMarea: 40,

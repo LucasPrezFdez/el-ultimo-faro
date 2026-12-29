@@ -161,6 +161,9 @@ describe('previsión y cifras reales', () => {
     j.jug.farol = 0;
     j.refresca();
     expect(j.oscuro()).toBe(true);
+    // La previsión no cuenta críticos: aquí no puede haberlos.
+    const stat = j.stat.bind(j);
+    j.stat = (k) => (k === 'critico' ? 0 : stat(k));
     return j;
   };
   const heridas = (f: () => ReturnType<Juego['actua']>) => {

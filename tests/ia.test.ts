@@ -130,8 +130,11 @@ describe('conductas', () => {
     const s = pon(j, 'espejo_andante', C);
     s.recargas = [99, 99];
     planifica(j, s);
+    // Recula un turno de cada dos: en dos turnos seguidos se aleja exactamente una vez.
     espera(j);
-    expect(distancia(s.p, j.jug.p)).toBeGreaterThan(1);
+    const d1 = distancia(s.p, j.jug.p);
+    espera(j);
+    expect(Math.max(d1, distancia(s.p, j.jug.p))).toBe(2);
   });
   it('emboscada: quieta y sin avisar hasta que estás a 3', () => {
     const j = sala(C + 5);

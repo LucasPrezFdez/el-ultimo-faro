@@ -256,6 +256,8 @@ class Pensador implements Bot {
     const hay = cerca.some((s) => s.alerta === 2 || distancia(s.p, g.p) <= 5);
     const vista = amenazas(j)[0];
     if (vista) this.presa = { p: vista.p, t: j.g.turno, piso: j.nivel.piso };
+    const sujeto = j.tiene(g, 'raices') || (j.tiene(g, 'lento') && g.movido);
+    if (!hay && sujeto) return { t: 'esperar' };
     if (!hay) {
       // Quien dobla la esquina sigue ahí: va a la última posición vista.
       if (this.presa.piso === j.nivel.piso && j.g.turno - this.presa.t < 7 && this.presa.p !== g.p && g.vida > j.vidaMax() * 0.4) {
@@ -264,7 +266,7 @@ class Pensador implements Bot {
       }
       const farol = this.farolPaseo(j);
       if (farol !== g.farol && (farol < g.farol || g.luz > 3)) return { t: 'farol', modo: farol };
-      return paseo(j, this.azar, this.nivel === 'experto' ? { prisa: 125, cofres: true, curarse: g.luz > j.luzMax() * 0.6 ? 0.75 : 0.45, luzMinima: 12 } : { prisa: 125, cofres: true, curarse: 0.4, luzMinima: 5 }, this.rumbo);
+      return paseo(j, this.azar, this.nivel === 'experto' ? { prisa: 105, cofres: true, curarse: g.luz > j.luzMax() * 0.6 ? 0.75 : 0.45, luzMinima: 12 } : { prisa: 125, cofres: true, curarse: 0.4, luzMinima: 5 }, this.rumbo);
     }
     if (g.farol < 2 && g.luz > 8 && amenazas(j).length) return { t: 'farol', modo: 2 };
     if (this.p.descuido && this.azar.prob(this.p.descuido)) {

@@ -1750,7 +1750,7 @@ export class Juego {
       g.seres.push(this.creaSer(def, p, 'enemigo', false));
       return;
     }
-    let pres = EQ.presupuesto + EQ.presupuestoPorPiso * piso;
+    let pres = EQ.presupuesto + EQ.presupuestoPorPiso * piso + (bioma === 'fosa' ? EQ.presupuestoFosa : 0);
     const enBioma = piso % 3;
     const lista = ENEMIGOS.filter((e) => e.bioma === bioma && !(enBioma === 0 && e.peso === 3));
     let i = 0;
