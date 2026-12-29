@@ -266,3 +266,4 @@ Hechas: 148 · Pendientes: 67 · Total: 215
 - [x] **T213** (P2) Barra de talentos con coste y recarga rotulados. *Criterio:* captura.
 - [x] **T214** (P2) Botones táctiles de 44 px. *Criterio:* medido en navegador.
 - [x] **T215** (P2) Códice con siluetas y revelado por etapas. *Criterio:* captura al empezar.
+- [ ] **T216** (P1) El tablero aprovecha el espacio en plantas compactas. *Criterio:* casillas al menos un 15 % mayores y puntería exacta con ratón y dedo.
