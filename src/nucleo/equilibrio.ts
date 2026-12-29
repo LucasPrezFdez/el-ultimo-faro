@@ -9,6 +9,8 @@ export const EQ = {
   despertar: 0.25,
   /** Cuadrado del radio pisable en plantas sin jefe: compactas para no pasear en balde. */
   radioPlanta2: 50,
+  /** Probabilidad de que una planta sin jefe tenga una cámara. */
+  camaras: 0.5,
   gastoFosa: 1.5,
   costeGolpe: 1,
   /** Cauterizar: luz que gasta y vida que da (más % de la máxima). */

@@ -55,7 +55,7 @@ const SUPERFICIE_MAX = Math.max(...Object.values(S));
 const esEstado = (x: unknown) => esObj(x) && Object.hasOwn(ESTADOS, x.e as string) && finito(x.turnos) && finito(x.pot);
 const esVenta = (x: unknown) => esObj(x) && esObjeto(x.objeto) && finito(x.precio, 0);
 const esRasgo = (x: unknown) => esObj(x) && Object.hasOwn(RASGOS, x.tipo as string) && casilla(x.p) && typeof x.usado === 'boolean' && (x.venta === undefined || lista(x.venta, esVenta));
-const enSuelo = (x: unknown) => esObj(x) && casilla(x.p) && (x.tipo === 'objeto' ? esObjeto(x.id) : (x.tipo === 'perlas' || x.tipo === 'aceite') && finito(x.n, 0));
+const enSuelo = (x: unknown) => esObj(x) && casilla(x.p) && (x.tipo === 'objeto' ? esObjeto(x.id) : (x.tipo === 'perlas' || x.tipo === 'aceite' || x.tipo === 'pagina') && finito(x.n, 0));
 const esIntencion = (x: unknown) => esObj(x) && ['nada', 'mover', 'habilidad'].includes(x.tipo as string) && entero(x.hab, -1, 99) && lista(x.casillas, casilla) && finito(x.en) && finito(x.objetivo);
 const serEntero = (x: unknown): boolean =>
   esObj(x) &&

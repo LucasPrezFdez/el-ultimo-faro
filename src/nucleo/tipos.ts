@@ -1,3 +1,4 @@
+import type { TipoCamara } from '../datos/camaras.ts';
 // Contrato central: estado de partida y lenguaje de datos del contenido.
 // Todo es serializable con JSON. Las posiciones son índices: p = y * LADO + x.
 
@@ -45,13 +46,17 @@ export interface Rasgo {
   usado: boolean;
   /** Fanal que ya dio su luz: al reencenderlo solo ilumina. */
   agotado?: boolean;
+  /** Cofre cuyo botín es siempre como si se abriera a oscuras. */
+  abisal?: boolean;
   /** Mercancía del mercader. */
   venta?: { objeto: string; precio: number }[];
 }
 
 export type EnSuelo =
   | { p: number; tipo: 'objeto'; id: string }
-  | { p: number; tipo: 'perlas' | 'aceite'; n: number };
+  | { p: number; tipo: 'perlas' | 'aceite'; n: number }
+  /** Página del cuaderno: n es su posición en PAGINAS. */
+  | { p: number; tipo: 'pagina'; n: number };
 
 export interface Nivel {
   piso: number; // 0..14
@@ -72,6 +77,8 @@ export interface Nivel {
   ordenMarea: number[];
   inundadas: number;
   esJefe: boolean;
+  /** Sala con un problema propio, si la planta tiene. */
+  camara?: { tipo: TipoCamara; casillas: number[]; vista: boolean };
 }
 
 // ───────────────────────── Estadísticas ─────────────────────────
@@ -493,6 +500,8 @@ export interface Partida {
   marcas: Marcas;
   /** Multiplicador de daño recibido (modo sereno); 1 = normal. */
   ayuda: number;
+  /** Grado de dificultad, de 0 a 8. */
+  guardia?: number;
 }
 
 // ───────────────────────── Acciones y sucesos ─────────────────────────
@@ -537,6 +546,8 @@ export type Suceso =
   | { t: 'marea'; casillas: number[]; inicio: boolean }
   | { t: 'cauteriza'; n: number }
   | { t: 'baja'; piso: number }
+  | { t: 'camara'; tipo: TipoCamara }
+  | { t: 'pagina'; n: number }
   | { t: 'invalida'; motivo: string }
   | { t: 'fin'; resultado: 'victoria' | 'derrota' };
 

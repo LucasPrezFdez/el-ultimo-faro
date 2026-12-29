@@ -1,6 +1,7 @@
 // Motor de juego: aplica acciones sobre una `Partida` y emite sucesos.
 import { clase as defClase, defSer, ENEMIGOS, esJefe, habilidad, HABILIDADES, JEFES, objeto, OBJETOS, pacto, PACTOS, RASGOS_ELITE, tieneRasgo } from '../datos/catalogo.ts';
 import { Azar } from './azar.ts';
+import { reglasGuardia } from './guardias.ts';
 import { AJUSTE, EQ } from './equilibrio.ts';
 import { casillasForma } from './formas.ts';
 import { faseDe, turnoSer } from './ia.ts';
@@ -167,7 +168,7 @@ export class Juego {
     this.azar = new Azar(g.azar);
   }
 
-  static nueva(semilla: number, clase: Clase, ayuda = 1): Juego {
+  static nueva(semilla: number, clase: Clase, ayuda = 1, guardia = 0): Juego {
     const c = defClase(clase);
     const jugador: Jugador = {
       clase,
@@ -183,7 +184,7 @@ export class Juego {
       abrigo: null,
       farolObj: null,
       reliquias: [],
-      consumibles: ['vendas', 'frasco_aceite'],
+      consumibles: reglasGuardia(guardia).sinBotiquin ? [] : ['vendas', 'frasco_aceite'],
       movido: false,
       mejoraGolpe: 0,
       pactos: [],
@@ -203,6 +204,7 @@ export class Juego {
       pendientes: [],
       marcas: { bajas: 0, danoHecho: 0, danoRecibido: 0, luzGastada: 0, turnosOscuro: 0, cofres: 0, jefes: [], vistos: [], objetos: [c.arma], usos: {} },
       ayuda,
+      guardia,
     };
     const j = new Juego(g);
     j.g.jugador.vida = j.vidaMax();
@@ -229,6 +231,7 @@ export class Juego {
         explorado: n.explorado.slice(),
         rasgos: n.rasgos.map((r) => ({ ...r })),
         suelo: n.suelo.slice(),
+        ...(n.camara ? { camara: { ...n.camara } } : {}),
       },
       jugador: {
         ...j,
@@ -1112,6 +1115,11 @@ export class Juego {
   /** Efecto de entrar o permanecer en una casilla. */
   private pisa(c: Cuerpo): void {
     const s = 'def' in c ? c : undefined;
+    const cam = this.nivel.camara;
+    if (!s && cam && !cam.vista && cam.casillas.includes(c.p)) {
+      cam.vista = true;
+      this.emite({ t: 'camara', tipo: cam.tipo });
+    }
     this.pisados.add(s ? s.id : -1);
     const def = s ? defSer(s.def) : null;
     if (def?.rasgos?.includes('vuela')) return;
@@ -1193,8 +1201,9 @@ export class Juego {
   private creaSer(def: DefEnemigo, p: number, bando: 'enemigo' | 'aliado', elite: boolean): Ser {
     const piso = this.g.nivel?.piso ?? 0;
     const jefe = esJefe(def);
+    const regla = reglasGuardia(this.g.guardia ?? 0);
     const al = bando === 'aliado' ? 1 + this.fijo('aliados') / 100 : 1;
-    const vida = Math.round(def.vida * (1 + (jefe ? EQ.vidaJefePorPiso : EQ.vidaPorPiso) * piso) * (elite ? 1.6 : 1) * (jefe ? EQ.vidaJefe : 1) * al);
+    const vida = Math.round(def.vida * (1 + (jefe ? EQ.vidaJefePorPiso : EQ.vidaPorPiso) * piso) * (elite ? 1.6 : 1) * (jefe ? EQ.vidaJefe * regla.vidaJefe : 1) * al);
     return {
       id: this.g.sigId++,
       def: def.id,
@@ -1202,7 +1211,7 @@ export class Juego {
       p,
       vida,
       vidaMax: vida,
-      ataque: Math.max(1, Math.round(def.dano * (1 + (jefe ? EQ.danoJefePorPiso : EQ.danoPorPiso) * piso) * (elite ? 1.25 : 1) * al)),
+      ataque: Math.max(1, Math.round(def.dano * (1 + (jefe ? EQ.danoJefePorPiso : EQ.danoPorPiso) * piso) * (elite ? 1.25 : 1) * (bando === 'enemigo' ? regla.dano * (jefe ? regla.danoJefe : 1) : 1) * al)),
       armadura: (def.armadura ?? 0) + (def.armadura ? Math.floor(piso / 4) : 0),
       escudo: 0,
       estados: [],
@@ -1435,7 +1444,7 @@ export class Juego {
     switch (r.tipo) {
       case 'cofre': {
         r.usado = true;
-        const oscuro = this.vistaHecha();
+        const oscuro = r.abisal || this.vistaHecha();
         this.g.marcas.cofres++;
         this.emite({ t: 'cofre', p: r.p });
         this.daPerlas(this.azar.entero(2, 4) + Math.floor(this.nivel.piso / 4));
@@ -1539,6 +1548,7 @@ export class Juego {
       if (x.p !== j.p) quedan.push(x);
       else if (x.tipo === 'aceite') this.daLuz(x.n);
       else if (x.tipo === 'perlas') this.daPerlas(x.n);
+      else if (x.tipo === 'pagina') this.emite({ t: 'pagina', n: x.n });
       else if (x.tipo === 'objeto' && objeto(x.id).hueco === 'consumible') {
         if (j.consumibles.length < MAX_CONSUMIBLES) this.obten(x.id);
         else quedan.push(x);
@@ -1744,7 +1754,9 @@ export class Juego {
   private creaPlanta(piso: number): void {
     // Cada planta tiene su propio azar: la misma semilla da el mismo faro, se juegue como se juegue.
     const dado = new Azar(Math.imul(this.g.semilla ^ Math.imul(piso + 1, 0x9e3779b1), 0x85ebca6b));
-    const { nivel, puestos } = generaPlanta(dado, piso);
+    const { nivel, puestos, guardas } = generaPlanta(dado, piso);
+    const regla = reglasGuardia(this.g.guardia ?? 0);
+    nivel.marea += regla.marea;
     const g = this.g;
     g.nivel = nivel;
     g.jugador.p = nivel.entrada;
@@ -1772,19 +1784,28 @@ export class Juego {
       g.seres.push(this.creaSer(def, p, 'enemigo', false));
       return;
     }
-    let pres = EQ.presupuesto + EQ.presupuestoPorPiso * piso + (bioma === 'fosa' ? EQ.presupuestoFosa : 0);
+    let pres = EQ.presupuesto + EQ.presupuestoPorPiso * piso + (bioma === 'fosa' ? EQ.presupuestoFosa : 0) + regla.presupuesto;
     const enBioma = piso % 3;
     const lista = ENEMIGOS.filter((e) => e.bioma === bioma && !(enBioma === 0 && e.peso === 3));
+    const nace = (def: DefEnemigo, p: number, elite: boolean): Ser => {
+      const s = this.creaSer(def, p, 'enemigo', elite);
+      if (elite) s.extra = dado.elige(RASGOS_ELITE.filter((r) => !def.rasgos?.includes(r) && !(r === 'rapido' && def.conducta === 'estatico')));
+      g.seres.push(s);
+      return s;
+    };
+    // Los guardianes de la cámara gastan parte del presupuesto: la planta no se llena de más.
+    for (const x of guardas) {
+      const def = dado.elige(lista.filter((e) => (x.elite ? e.peso === 2 : e.peso === 1) && e.conducta !== 'estatico' && !e.rasgos?.includes('velado')));
+      nace(def, x.p, x.elite);
+      pres -= def.peso * 0.6;
+    }
     let i = 0;
     while (pres >= 1 && i < puestos.length) {
       const def = dado.pesado(lista.filter((e) => e.peso <= pres), (e) => (e.peso === 2 ? 3 : 2));
-      const elite = piso > 0 && dado.prob(0.06 + piso * 0.006);
+      const elite = piso > 0 && dado.prob(0.06 + piso * 0.006 + regla.elite);
       const p = puestos[i++]!;
       if (!this.libre(p)) continue;
-      const s = this.creaSer(def, p, 'enemigo', elite);
-      if (elite) s.extra = dado.elige(RASGOS_ELITE.filter((r) => !def.rasgos?.includes(r) && !(r === 'rapido' && def.conducta === 'estatico')));
-      s.alerta = dado.prob(0.45) ? 1 : 0;
-      g.seres.push(s);
+      nace(def, p, elite).alerta = dado.prob(0.45) ? 1 : 0;
       pres -= def.peso + (elite ? 1 : 0);
     }
   }
@@ -1798,8 +1819,9 @@ export class Juego {
     this.creaPlanta(piso);
     this.emite({ t: 'baja', piso });
     if (!caida) {
-      this.daLuz(EQ.luzAlBajar);
-      this.curaJugador(this.vidaMax() * EQ.vidaAlBajar);
+      const regla = reglasGuardia(this.g.guardia ?? 0);
+      this.daLuz(EQ.luzAlBajar + regla.luzAlBajar);
+      if (!regla.sinBotiquin) this.curaJugador(this.vidaMax() * EQ.vidaAlBajar);
       this.ofreceTalento();
     }
     this.vis = null;

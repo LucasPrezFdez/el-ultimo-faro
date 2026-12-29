@@ -1,9 +1,10 @@
 // Generación procedural de plantas. Cada bioma tiene su propio generador; todos
 // comparten la máscara circular, la comprobación de conexión y el reparto.
+import { CAMARAS, type DefCamara } from '../datos/camaras.ts';
 import type { Azar } from './azar.ts';
 import { EQ } from './equilibrio.ts';
 import { dentro, distancias, distancia, enP, esSolido, rombo, VECINOS, xDe, yDe } from './rejilla.ts';
-import { CASILLAS, LADO, T, type Bioma, type Nivel, type Rasgo, type TipoRasgo } from './tipos.ts';
+import { CASILLAS, LADO, S, T, type Bioma, type Nivel, type Rasgo, type TipoRasgo } from './tipos.ts';
 
 export const BIOMAS: readonly Bioma[] = ['galeria', 'viviendas', 'maquinas', 'coral', 'fosa'];
 export const biomaDe = (piso: number): Bioma => BIOMAS[Math.floor(piso / 3)]!;
@@ -222,6 +223,39 @@ export interface Planta {
   nivel: Nivel;
   /** Casillas donde pueden aparecer enemigos, barajadas. */
   puestos: number[];
+  /** Enemigos que van en un sitio fijo, dormidos. */
+  guardas: { p: number; elite: boolean }[];
+}
+
+interface Sello {
+  def: DefCamara;
+  /** Casilla y letra del plano. */
+  celdas: [number, string][];
+  centro: number;
+}
+/** Estampa una cámara girada al azar en un hueco del interior; la puerta queda abierta. */
+function sellaCamara(a: Azar, t: number[], bioma: Bioma): Sello | null {
+  const def = a.elige(CAMARAS.filter((c) => !c.biomas || c.biomas.includes(bioma)));
+  const giro = a.entero(0, 3);
+  const gira = (x: number, y: number): [number, number] => (giro === 0 ? [x, y] : giro === 1 ? [-y, x] : giro === 2 ? [-x, -y] : [y, -x]);
+  const cabeEn = (p: number) => {
+    const [px, py] = gira(0, 3);
+    const fuera = enP(xDe(p) + px, yDe(p) + py);
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (r2(enP(xDe(p) + dx, yDe(p) + dy)) > EQ.radioPlanta2 + 14) return false;
+    return r2(fuera) <= EQ.radioPlanta2;
+  };
+  const sitios = INTERIOR.filter((p) => r2(p) <= 40 && cabeEn(p));
+  if (!sitios.length) return null;
+  const centro = a.elige(sitios);
+  const en = (x: number, y: number) => {
+    const [gx, gy] = gira(x, y);
+    return enP(xDe(centro) + gx, yDe(centro) + gy);
+  };
+  const celdas: [number, string][] = [];
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) celdas.push([en(x - 2, y - 2), def.plano[y]![x]!]);
+  for (const [p, c] of celdas) t[p] = c === '#' ? T.muro : c === 'w' ? T.agua : c === '~' || c === 'P' ? T.profunda : T.suelo;
+  if (esSolido(t[en(0, 3)]!)) t[en(0, 3)] = T.suelo;
+  return { def, celdas, centro };
 }
 
 export function generaPlanta(a: Azar, piso: number): Planta {
@@ -235,13 +269,18 @@ export function generaPlanta(a: Azar, piso: number): Planta {
 
 function intenta(a: Azar, piso: number, bioma: Bioma, jefe: boolean, laxo: boolean): Planta | null {
   const t = jefe ? arena(a, bioma) : GENERADORES[bioma](a);
+  const sello = !jefe && a.prob(EQ.camaras) ? sellaCamara(a, t, bioma) : null;
   if (!jefe) for (const p of INTERIOR) if (r2(p) > EQ.radioPlanta2) t[p] = T.muro;
+  const deCamara = new Map(sello?.celdas.filter(([p, c]) => c !== '#' && t[p] !== T.muro) ?? []);
+  // La cámara tiene que quedar entera dentro de la torre.
+  if (sello && deCamara.size !== sello.celdas.filter(([, c]) => c !== '#').length) return null;
   const comp = componenteMayor(t);
   if (comp.size < 90) return null;
   // Lo aislado se rellena para que no haya zonas inalcanzables.
   for (const p of INTERIOR) if (pisable(t[p]!) && !comp.has(p)) t[p] = T.muro;
   const pasa = (p: number) => pisable(t[p]!);
-  const suelos = [...comp].filter((p) => t[p] === T.suelo);
+  if (sello && ![...deCamara].every(([p]) => comp.has(p) || t[p] === T.profunda)) return null;
+  const suelos = [...comp].filter((p) => t[p] === T.suelo && !deCamara.has(p));
 
   let entrada: number;
   let salida: number;
@@ -252,7 +291,8 @@ function intenta(a: Azar, piso: number, bioma: Bioma, jefe: boolean, laxo: boole
     t[salida] = T.suelo;
     if (t[salida + LADO] !== T.suelo) t[salida + LADO] = T.suelo;
   } else {
-    entrada = a.elige(suelos.filter((p) => r2(p) >= EQ.radioPlanta2 * 0.5));
+    entrada = a.elige(suelos.filter((p) => r2(p) >= EQ.radioPlanta2 * 0.5 && (!sello || distancia(p, sello.centro) >= 7)));
+    if (entrada === undefined) return null;
     const d = distancias(entrada, pasa);
     const max = Math.max(...suelos.map((p) => d[p]!));
     if (max < 13 && !laxo) return null;
@@ -276,6 +316,13 @@ function intenta(a: Azar, piso: number, bioma: Bioma, jefe: boolean, laxo: boole
     if (!ok) bloqueado.delete(p);
     return ok;
   };
+  if (sello)
+    for (const [p, c] of deCamara) {
+      const tipo: TipoRasgo | null = c === 'C' || c === 'X' ? 'cofre' : c === 'V' ? 'santuario' : null;
+      if (!tipo) continue;
+      if (!cabe(p)) return null;
+      rasgos.push(c === 'X' ? { tipo, p, usado: false, abisal: true } : { tipo, p, usado: false });
+    }
   const pon = (tipo: TipoRasgo, preferido?: (p: number) => boolean) => {
     const lista = a.baraja(suelos);
     const p = (preferido && lista.find((q) => preferido(q) && cabe(q))) ?? lista.find(cabe);
@@ -300,7 +347,8 @@ function intenta(a: Azar, piso: number, bioma: Bioma, jefe: boolean, laxo: boole
   const ordenMarea = INTERIOR.filter((p) => dSal[p]! >= 0 && t[p] !== T.sima && p !== salida && !bloqueado.has(p)).sort((x, y) => dSal[y]! - dSal[x]! || x - y);
 
   const dEnt = distancias(entrada, pasa);
-  const puestos = a.baraja([...comp].filter((p) => (t[p] === T.suelo || t[p] === T.agua) && !bloqueado.has(p) && dEnt[p]! >= 7 && p !== salida));
+  const puestos = a.baraja([...comp].filter((p) => (t[p] === T.suelo || t[p] === T.agua) && !bloqueado.has(p) && !deCamara.has(p) && dEnt[p]! >= 7 && p !== salida));
+  if (!jefe && puestos.length <= 30) return null;
   const nivel: Nivel = {
     piso,
     bioma,
@@ -322,5 +370,25 @@ function intenta(a: Azar, piso: number, bioma: Bioma, jefe: boolean, laxo: boole
   const sueltos = a.baraja(suelos.filter((p) => p !== entrada && p !== salida && !bloqueado.has(p)));
   for (let i = 0; i < (jefe ? 1 : a.entero(2, 3)); i++) nivel.suelo.push({ p: sueltos[i]!, tipo: 'aceite', n: a.entero(6, 10) });
   if (!jefe) nivel.suelo.push({ p: sueltos[4]!, tipo: 'perlas', n: a.entero(3, 6) + Math.floor(piso / 3) });
-  return { nivel, puestos };
+  if (!jefe && a.prob(0.4)) nivel.suelo.push({ p: sueltos[5]!, tipo: 'pagina', n: BIOMAS.indexOf(bioma) * 4 + a.entero(0, 3) });
+  const guardas: Planta['guardas'] = [];
+  if (sello) {
+    const SUP: Record<string, number> = { a: S.aceite, t: S.tinta, s: S.sal, r: S.resplandor };
+    for (const [p, c] of deCamara) {
+      if (SUP[c]) {
+        nivel.superficie[p] = SUP[c]!;
+        nivel.supTurnos[p] = 9999;
+      }
+      if (c === 'o') nivel.suelo.push({ p, tipo: 'aceite', n: a.entero(6, 9) });
+      if (c === 'p' || c === 'P') nivel.suelo.push({ p, tipo: 'perlas', n: a.entero(3, 5) + Math.floor(piso / 3) });
+      if (c === 'g' || c === 'G') guardas.push({ p, elite: c === 'G' });
+    }
+    // El relicario está oscuro también bajo su guardián, y el polvorín empapado.
+    if (sello.def.id === 'relicario' || sello.def.id === 'polvorin') for (const g of guardas) {
+      nivel.superficie[g.p] = sello.def.id === 'relicario' ? S.tinta : S.aceite;
+      nivel.supTurnos[g.p] = 9999;
+    }
+    nivel.camara = { tipo: sello.def.id, casillas: [...deCamara.keys()], vista: false };
+  }
+  return { nivel, puestos, guardas };
 }

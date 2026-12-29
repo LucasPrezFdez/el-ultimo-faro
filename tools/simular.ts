@@ -1,5 +1,5 @@
 // Simula partidas en varios hilos y resume el equilibrio.
-// Uso: node tools/simular.ts [--n 2000] [--niveles novato,medio,experto] [--clases a,b] [--semilla 1] [--json ruta] [--breve]
+// Uso: node tools/simular.ts [--n 2000] [--niveles novato,medio,experto] [--clases a,b] [--semilla 1] [--json ruta] [--guardia 0-8] [--breve]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
@@ -58,10 +58,10 @@ interface Ficha extends Encargo {
 }
 
 if (!isMainThread) {
-  const { lista, eq, aj, pb } = workerData as { lista: Encargo[]; eq: string; aj: string; pb: string };
+  const { lista, eq, aj, pb, guardia } = workerData as { lista: Encargo[]; eq: string; aj: string; pb: string; guardia: number };
   ajusta(eq, aj, pb);
   for (const e of lista) {
-    const j = Juego.nueva(e.semilla, e.clase);
+    const j = Juego.nueva(e.semilla, e.clase, 1, guardia);
     const r = juega(j, creaBot(e.nivel, e.semilla));
     const m = j.g.marcas;
     const f: Ficha = { ...e, gana: r.gana, piso: r.piso, turnos: r.turnos, invalidas: r.invalidas, bloqueo: r.bloqueo, motivos: r.motivos, conEnemigo: r.conEnemigo, pulsaciones: r.pulsaciones, acciones: r.acciones, turnosNormal: r.turnosNormal, plantasNormal: r.plantasNormal, causa: r.causa, bajas: m.bajas, luz: Math.round(m.luzGastada), oscuro: m.turnosOscuro, objetos: m.objetos, habilidades: j.jug.habilidades.map((h) => h.id), usos: m.usos };
@@ -87,7 +87,7 @@ if (!isMainThread) {
   const fichas: Ficha[] = [];
   await Promise.all(
     Array.from({ length: hilos }, (_, h) => {
-      const w = new Worker(new URL(import.meta.url), { workerData: { lista: encargos.filter((_, i) => i % hilos === h), eq: arg('eq', ''), aj: arg('aj', ''), pb: arg('pb', '') } });
+      const w = new Worker(new URL(import.meta.url), { workerData: { lista: encargos.filter((_, i) => i % hilos === h), eq: arg('eq', ''), aj: arg('aj', ''), pb: arg('pb', ''), guardia: Number(arg('guardia', '0')) } });
       w.on('message', (f: Ficha) => fichas.push(f));
       return new Promise<void>((ok, mal) => {
         w.on('error', mal);
