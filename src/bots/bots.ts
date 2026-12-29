@@ -277,7 +277,7 @@ class Pensador implements Bot {
         if (p >= 0) return { t: 'mover', a: p };
       }
       const farol = this.farolPaseo(j);
-      if (farol !== g.farol && (farol < g.farol || g.luz > 3)) return { t: 'farol', modo: farol };
+      if (farol !== g.farol && !(farol === 0 && j.farolAvivado()) && (farol < g.farol || g.luz > 3)) return { t: 'farol', modo: farol };
       return paseo(j, this.azar, this.nivel === 'experto' ? { prisa: 105, cofres: true, curarse: g.luz > j.luzMax() * 0.6 ? 0.75 : 0.45, luzMinima: 12 } : { prisa: 125, cofres: true, curarse: 0.4, luzMinima: 5 }, this.rumbo);
     }
     const lucha = PESOS.farolFijo >= 0 ? (PESOS.farolFijo as 0 | 1 | 2) : j.jug.clase === 'contrabandista' && this.nivel === 'experto' ? 0 : 2;

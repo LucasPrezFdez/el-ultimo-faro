@@ -100,7 +100,7 @@ export function escalaEfecto(e: Efecto, nivel: number): Efecto {
     case 'mejoraGolpe':
       return { ...e, pct: m(e.pct) };
     case 'invoca':
-      return e.turnos === undefined ? e : { ...e, turnos: e.turnos + 4 * (nivel - 1) };
+      return e.turnos === undefined ? e : { ...e, turnos: e.turnos + 2 * (nivel - 1), fuerza: 30 * (nivel - 1) };
     default:
       return e;
   }
@@ -313,7 +313,7 @@ export class Juego {
   }
   vidaMax(): number {
     const c = defClase(this.jug.clase);
-    return Math.max(10, Math.round((c.vida + this.fijo('vidaMax')) * AJUSTE[this.jug.clase].vida));
+    return Math.max(10, Math.round(c.vida * AJUSTE[this.jug.clase].vida) + this.fijo('vidaMax'));
   }
   luzMax(): number {
     return Math.max(20, defClase(this.jug.clase).luz + this.fijo('luzMax'));
@@ -348,6 +348,10 @@ export class Juego {
   /** La persona no recibe ninguna luz. */
   oscuro(): boolean {
     return !this.vision().luz[this.jug.p];
+  }
+  /** Avivado este mismo turno: leer a la luz y golpear a oscuras son turnos distintos. */
+  farolAvivado(): boolean {
+    return this.jug.cont.farol === this.g.turno + 1;
   }
   /** A oscuras desde el turno anterior: apagar el farol no da ventajas al instante. */
   asentado(): boolean {
@@ -593,7 +597,7 @@ export class Juego {
       this.g.marcas.bajas++;
       // Las crías no dejan ascuas: dividir enemigos no da luz gratis.
       if (s.turnos !== -2) {
-        const asc = EQ.ascuas[def.peso - 1]! * (s.elite ? 2 : 1) * (oscuro ? 1.5 : 1);
+        const asc = EQ.ascuas[def.peso - 1]! * (s.elite ? 2 : 1);
         this.daLuz(Math.round(asc));
         this.daPerlas(def.peso + (s.elite ? 3 : 0) + (oscuro ? 1 : 0));
         if (this.azar.prob((oscuro ? 0.14 : 0.08) + (s.elite ? 0.3 : 0))) this.sueltaObjeto(cae, this.eligeObjeto('consumible', oscuro));
@@ -621,7 +625,8 @@ export class Juego {
       }
     }
     if (esJefe(def)) {
-      this.nivel.explorado[this.nivel.salida] = 1; // El sello cede y la escalera queda a la vista.
+      // El sello cede: se conoce toda la planta y el camino a la escalera.
+      this.nivel.explorado = this.nivel.terreno.map((t) => (t === T.vacio ? 0 : 1));
       this.g.marcas.jefes.push(s.def);
       for (const o of [...this.g.seres]) if (o.bando === 'enemigo') this.mata(o, -3);
       this.daLuz(40);
@@ -744,7 +749,11 @@ export class Juego {
       if (duro && (e === 'aturdido' || e === 'miedo' || e === 'raices')) {
         // Los pesados y jefes lo sufren un turno y luego resisten cinco.
         turnos = 1;
-        if ((this.jug.cont[`aguante:${s.id}`] ?? 0) > this.g.turno) return;
+        const aguanta = (this.jug.cont[`aguante:${s.id}`] ?? 0) - this.g.turno;
+        if (aguanta > 0) {
+          this.emite({ t: 'resiste', id: s.id, p: s.p, e, turnos: aguanta });
+          return;
+        }
         this.jug.cont[`aguante:${s.id}`] = this.g.turno + 5;
       }
       if (d.rasgos?.includes('vuela') && e === 'mojado') return;
@@ -1001,7 +1010,12 @@ export class Juego {
           const bando = delJugador ? 'aliado' : ((autor as Ser | undefined)?.bando ?? 'enemigo');
           if (bando === 'enemigo' && this.enemigos().length >= 14) break;
           if (bando === 'aliado' && this.g.seres.filter((s) => s.bando === 'aliado').length >= 4) break;
-          for (let k = 0; k < e.n; k++) this.invoca(e.id, o, bando, e.turnos ?? -1);
+          for (let k = 0; k < e.n; k++) {
+            const s = this.invoca(e.id, o, bando, e.turnos ?? -1);
+            if (!s || !e.fuerza) continue;
+            s.vida = s.vidaMax = Math.round(s.vidaMax * (1 + e.fuerza / 100));
+            s.ataque = Math.round(s.ataque * (1 + e.fuerza / 100));
+          }
           break;
         }
         case 'recarga':
@@ -1334,10 +1348,12 @@ export class Juego {
         return true;
       case 'farol': {
         if (a.modo === j.farol) return 'El farol ya está así';
+        if (a.modo === 0 && this.farolAvivado()) return 'Acabas de avivarlo: no puedes apagarlo hasta el turno siguiente';
         if (a.modo > j.farol) {
           if (j.luz <= 1) return 'No queda luz para avivarlo: cuesta 1';
           this.gasta(1);
           j.cont.vista = 0;
+          j.cont.farol = this.g.turno + 1;
         }
         this.ponFarol(a.modo);
         if (a.modo === 2) this.dispara('encender');
@@ -1490,7 +1506,9 @@ export class Juego {
         this.g.marcas.cofres++;
         this.emite({ t: 'cofre', p: r.p });
         this.daPerlas(this.azar.entero(2, 4) + Math.floor(this.nivel.piso / 4));
-        this.ofreceBotin(oscuro ? 2 : 1, false, oscuro);
+        this.ofreceBotin(oscuro ? 2 : 1, false, oscuro, r.guardado);
+        // Abrir a oscuras hace ruido, y no ves quién lo ha oído. Los cofres con guardián ya lo tienen.
+        if (oscuro && !r.guardado) this.acude(4);
         this.dispara('cofre');
         return true;
       }
@@ -1556,21 +1574,21 @@ export class Juego {
 
   // ───────────── Botín y elecciones ─────────────
 
-  private rareza(oscuro: boolean, buena: boolean): Rareza {
+  private rareza(oscuro: boolean, buena: boolean, raro: boolean): Rareza {
     const piso = this.nivel.piso;
     const b = 1 + (this.stat('botin') + (oscuro ? 60 : 0) + (buena ? 150 : 0)) / 100;
     const pesos: Record<Rareza, number> = {
-      comun: buena ? 0 : Math.max(20, 62 - 2.5 * piso),
+      comun: buena || raro ? 0 : Math.max(20, 62 - 2.5 * piso),
       raro: (28 + piso) * b,
       epico: (6 + 1.6 * piso) * b * (buena ? 1.6 : 1),
       abisal: oscuro ? 22 : 0,
     };
     return this.azar.pesado(Object.keys(pesos) as Rareza[], (r) => pesos[r]);
   }
-  eligeObjeto(hueco: Objeto['hueco'] | null, oscuro: boolean, buena = false, excluye: readonly string[] = []): string {
+  eligeObjeto(hueco: Objeto['hueco'] | null, oscuro: boolean, buena = false, excluye: readonly string[] = [], raro = false): string {
     const h = hueco ?? this.azar.pesado(['arma', 'abrigo', 'farol', 'reliquia', 'consumible'] as const, (x) => ({ arma: 20, abrigo: 16, farol: 12, reliquia: 36, consumible: buena ? 0 : 16 })[x]);
-    const r = this.rareza(oscuro, buena);
-    const orden: Rareza[] = r === 'abisal' ? ['abisal', 'epico', 'raro', 'comun'] : r === 'epico' ? ['epico', 'raro', 'comun'] : r === 'raro' ? ['raro', 'comun', 'epico'] : ['comun', 'raro', 'epico'];
+    const r = this.rareza(oscuro, buena, raro);
+    const orden: Rareza[] = r === 'abisal' ? ['abisal', 'epico', 'raro', 'comun'] : r === 'epico' ? ['epico', 'raro', 'comun'] : r === 'raro' ? (raro ? ['raro', 'epico', 'comun'] : ['raro', 'comun', 'epico']) : ['comun', 'raro', 'epico'];
     const enVenta = new Set(this.g.nivel?.rasgos.flatMap((x) => x.venta ?? []).map((v) => v.objeto));
     const ya = (o: Objeto) => excluye.includes(o.id) || (o.hueco !== 'consumible' && (this.g.marcas.objetos.includes(o.id) || enVenta.has(o.id)));
     for (const x of orden) {
@@ -1605,9 +1623,9 @@ export class Juego {
     this.emite({ t: 'objeto', id });
   }
 
-  private ofreceBotin(cuantos: number, buena: boolean, oscuro = false): void {
+  private ofreceBotin(cuantos: number, buena: boolean, oscuro = false, raro = false): void {
     const ids: string[] = [];
-    for (let i = 0; i < cuantos; i++) ids.push(this.eligeObjeto(null, oscuro, buena, ids));
+    for (let i = 0; i < cuantos; i++) ids.push(this.eligeObjeto(null, oscuro, buena, ids, raro));
     this.g.pendientes.push(this.eleccionBotin(ids));
   }
   private eleccionBotin(ids: string[], suelo?: number): Eleccion {
@@ -1668,6 +1686,11 @@ export class Juego {
       return { objeto: id, precio: Math.round(base * (0.9 + this.azar.real() * 0.2)) };
     });
   }
+  private opcionAceite(i: number): Opcion {
+    const precio = EQ.aceitePrecio + EQ.aceiteSube * (this.nivel.rasgos[i]!.aceite ?? 0);
+    const n = Math.min(EQ.aceiteLuz, Math.ceil(this.luzMax() - this.jug.luz));
+    return { texto: `Medida de aceite: ${precio} perlas`, detalle: n > 0 ? `+${n} de luz. La siguiente será más cara.` : 'Depósito lleno.', accion: { t: 'aceite', n: EQ.aceiteLuz, precio }, disponible: n > 0 && this.jug.perlas >= precio };
+  }
   private eleccionMercader(i: number): Eleccion {
     const j = this.jug;
     // Lo que ya has tenido se retira del mostrador.
@@ -1690,6 +1713,7 @@ export class Juego {
             disponible: j.perlas >= v.precio,
           };
         }),
+        this.opcionAceite(i),
         { texto: 'Despedirse', detalle: 'Puedes volver mientras sigas en la planta.', accion: { t: 'nada' }, disponible: true },
       ],
     };
@@ -1755,10 +1779,8 @@ export class Juego {
     this.resuelve(o.accion, rasgo?.venta);
     if (rasgo) {
       if (e.tipo !== 'mercader') rasgo.usado = true;
-      else if (o.accion.t === 'comprar') {
-        if (rasgo.venta!.length) this.g.pendientes.unshift(this.eleccionMercader(e.rasgo!));
-        else rasgo.usado = true;
-      }
+      else if (o.accion.t === 'aceite') rasgo.aceite = (rasgo.aceite ?? 0) + 1;
+      if (o.accion.t === 'comprar' || o.accion.t === 'aceite') this.g.pendientes.unshift(this.eleccionMercader(e.rasgo!));
     }
     // Las elecciones que quedaban en cola se rehacen por si cambió el equipo.
     this.refresca();
@@ -1793,6 +1815,10 @@ export class Juego {
         this.equipa(v.objeto, a.sustituye);
         break;
       }
+      case 'aceite':
+        j.perlas -= a.precio;
+        this.daLuz(a.n);
+        break;
       case 'pacto':
         this.conMaximos(() => j.pactos.push(a.id));
         break;
@@ -1877,8 +1903,7 @@ export class Juego {
     // La compañera de la Médium vuelve en cada planta aunque cayese en la anterior.
     const fiel = defClase(g.jugador.clase).aliado;
     if (fiel && piso > 0 && !g.seres.some((s) => s.def === fiel)) {
-      const s = this.invoca(fiel, nivel.entrada, 'aliado', -1);
-      if (s) s.vida = Math.ceil(s.vidaMax / 2);
+      this.invoca(fiel, nivel.entrada, 'aliado', -1);
     }
     const bioma = biomaDe(piso);
     if (esPisoJefe(piso)) {
@@ -2001,8 +2026,12 @@ export class Juego {
     if (c.oscuridad < 28 || (c.sombras ?? 0) >= 3) return;
     c.oscuridad = 0;
     c.sombras = (c.sombras ?? 0) + 1;
+    this.acude(5);
+  }
+  /** Llega alguien del bioma, ya alerta, desde al menos `lejos` casillas. */
+  private acude(lejos: number): void {
     const lista = ENEMIGOS.filter((e) => e.bioma === this.nivel.bioma && e.peso < 3 && e.conducta !== 'estatico');
-    const lugares = rombo(this.jug.p, 7).filter((p) => distancia(p, this.jug.p) >= 5 && this.libre(p) && this.nivel.terreno[p] !== T.profunda);
+    const lugares = rombo(this.jug.p, 7).filter((p) => distancia(p, this.jug.p) >= lejos && this.libre(p) && this.nivel.terreno[p] !== T.profunda);
     if (lista.length && lugares.length) this.invoca(this.azar.elige(lista).id, this.azar.elige(lugares), 'enemigo', -1);
   }
 

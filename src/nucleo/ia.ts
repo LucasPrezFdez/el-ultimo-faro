@@ -247,7 +247,7 @@ function ejecuta(J: Juego, s: Ser, def: DefEnemigo): void {
     const obj = it.objetivo === -1 ? (J.tiene(J.jug, 'oculto') ? undefined : J.jug) : J.ser(it.objetivo);
     const c = obj && obj.vida > 0 && alcanza(J, s, h, obj) ? obj : undefined;
     if (!c) {
-      J.emite({ t: 'falla', id: s.id, p: s.p });
+      if (s.bando === 'enemigo') J.emite({ t: 'falla', id: s.id, p: s.p });
       mueve(J, s, def);
       return;
     }

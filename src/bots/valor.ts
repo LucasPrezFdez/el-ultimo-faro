@@ -123,6 +123,8 @@ export function valorOpcion(j: Juego, o: Opcion, venta?: { objeto: string; preci
       return Math.min(a.n, j.vidaMax() - jug.vida) * 0.9;
     case 'luz':
       return luz(a.n);
+    case 'aceite':
+      return luz(a.n) - a.precio * 0.12;
     case 'fundir':
       return luz(15);
     case 'nada':

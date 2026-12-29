@@ -18,7 +18,7 @@ export const CONSEJOS: Consejo[] = [
   { id: 'luz', texto: 'Te queda poca luz. Baja el farol a tenue, enciende fanales o funde objetos. Sin luz tus golpes hacen la mitad.', cuando: (j) => j.cumple('luzBaja') },
   { id: 'marea', texto: 'La marea está al llegar. El agua avanza hacia la escalera y hiere a quien alcanza.', cuando: (j) => j.nivel.marea - j.nivel.turnosAqui <= 20 },
   { id: 'jefe', texto: 'Planta de jefe: la escalera sigue sellada hasta vencerlo. Al perder parte de su vida cambia de forma de luchar.', cuando: (j) => j.nivel.esJefe },
-  { id: 'oscuras', texto: `A oscuras los enemigos pegan un ${Math.round((EQ.danoOscuro - 1) * 100)} % más y no ves qué harán, pero tras un turno a oscuras tu golpe a un solo desprevenido hace el doble y los cofres son mejores.`, cuando: (j) => j.oscuro() && j.g.turno > 5 },
+  { id: 'oscuras', texto: `A oscuras los enemigos pegan un ${Math.round((EQ.danoOscuro - 1) * 100)} % más y no ves qué harán, pero tras un turno a oscuras tu golpe a un solo desprevenido hace el doble y los cofres son mejores, aunque el ruido atrae a alguien.`, cuando: (j) => j.oscuro() && j.g.turno > 5 },
   { id: 'dormido', texto: 'Ese enemigo aún no te ha visto. Con el farol apagado podrás acercarte más antes de que te note.', cuando: (j) => ve(j).some((s) => s.alerta < 2) },
   { id: 'elite', texto: 'Un enemigo de élite: más vida, más daño, un rasgo de más y mejor botín. Su ficha dice cuál.', cuando: (j) => ve(j).some((s) => s.elite) },
   { id: 'grupo', texto: 'Contra varios, retrocede a una puerta o un pasillo para que solo te alcance uno.', cuando: (j) => j.cumple('rodeado') },

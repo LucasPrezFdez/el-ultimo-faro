@@ -48,6 +48,10 @@ export interface Rasgo {
   agotado?: boolean;
   /** Cofre cuyo botín es siempre como si se abriera a oscuras. */
   abisal?: boolean;
+  /** Cofre con guardián: al menos un raro. */
+  guardado?: boolean;
+  /** Medidas de aceite ya vendidas aquí: cada una encarece la siguiente. */
+  aceite?: number;
   /** Mercancía del mercader. */
   venta?: { objeto: string; precio: number }[];
 }
@@ -159,7 +163,7 @@ export type Efecto =
   | { t: 'retrocede'; n: number } // el autor se aleja del objetivo
   | { t: 'intercambia' } // cambia el sitio con el objetivo
   | { t: 'superficie'; s: NombreSuperficie; turnos: number; radio?: number; en?: 'casillas' | 'yo' }
-  | { t: 'invoca'; id: string; n: number; turnos?: number } // enemigos: refuerzos; jugador: aliados
+  | { t: 'invoca'; id: string; n: number; turnos?: number; /** % de vida y daño de más. */ fuerza?: number } // enemigos: refuerzos; jugador: aliados
   | { t: 'recarga'; n: number } // baja la recarga de todas las habilidades del jugador
   | { t: 'mejoraGolpe'; pct: number } // el próximo golpe básico hace +pct %
   | { t: 'revela' } // explora la planta entera
@@ -459,6 +463,8 @@ export type AccionOpcion =
   | { t: 'equipar'; id: string; sustituye?: number }
   | { t: 'fundir'; id: string }
   | { t: 'comprar'; i: number; sustituye?: number }
+  /** Aceite del buhonero. */
+  | { t: 'aceite'; n: number; precio: number }
   /** Abre el segundo paso: qué se quita para que quepa. `ids` es el botín al que volver. */
   | { t: 'cambiar'; id: string; ids: string[]; venta?: number; suelo?: number }
   /** Vuelve al primer paso. `suelo`: casilla de la que salió el objeto, si se puede dejar allí. */
@@ -533,6 +539,8 @@ export type Suceso =
   | { t: 'dano'; id: number; p: number; n: number; tipo: TipoDano; critico?: boolean; absorbido?: number; /** De qué viene, solo para la persona. */ causa?: string }
   | { t: 'falla'; id: number; p: number }
   | { t: 'esquiva'; id: number; p: number }
+  /** Un pesado o un jefe aguanta un control; `turnos` que aún lo hará. */
+  | { t: 'resiste'; id: number; p: number; e: Estado; turnos: number }
   | { t: 'cura'; id: number; p: number; n: number }
   | { t: 'escudo'; id: number; p: number; n: number }
   | { t: 'luz'; n: number }

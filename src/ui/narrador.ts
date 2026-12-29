@@ -36,7 +36,7 @@ export const ESTADOS: Record<Estado, { nombre: string; texto: (pot: number) => s
   espejo: { nombre: 'Espejo', texto: () => 'Devuelve el próximo golpe.' },
 };
 export const RASGOS: Record<TipoRasgo, { nombre: string; texto: string; usado: string }> = {
-  cofre: { nombre: 'Cofre', texto: 'Avanza hacia él para abrirlo. Si estás a oscuras, eliges entre dos objetos mejores.', usado: 'Ya está vacío.' },
+  cofre: { nombre: 'Cofre', texto: 'Avanza hacia él para abrirlo. Si llevas un turno a oscuras, eliges entre dos objetos mejores, pero el ruido atrae a alguien.', usado: 'Ya está vacío.' },
   fanal: { nombre: 'Fanal apagado', texto: `Avanza hacia él para encenderlo: +${EQ.luzFanal} de luz y la zona queda iluminada.`, usado: 'Arde e ilumina la zona.' },
   mercader: { nombre: 'Buhonero de la marea', texto: 'Compra con perlas. No gasta turno.', usado: 'Ya no le queda nada.' },
   altar: { nombre: 'Altar sumergido', texto: 'Ofrece pactos permanentes: siempre dan algo y quitan algo.', usado: 'La piedra está muda.' },

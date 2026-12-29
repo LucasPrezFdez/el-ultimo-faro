@@ -25,7 +25,11 @@ export const EQ = {
   danoJefePorPiso: 0.06,
   danoOscuro: 1.45,
   /** Turnos seguidos a oscuras para que la vista se acostumbre y el botín mejore. */
-  turnosVista: 6,
+  turnosVista: 1,
+  /** Aceite del buhonero: luz por medida, precio y lo que sube cada una. */
+  aceiteLuz: 25,
+  aceitePrecio: 14,
+  aceiteSube: 8,
   golpeDesprevenido: 2,
   /** Veneno o sangrado acumulados que puede llevar el jugador, por turno. */
   venenoTope: 6,

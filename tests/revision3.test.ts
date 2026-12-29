@@ -113,8 +113,8 @@ describe('fallos de la tercera revisión', () => {
     j.nivel.rasgos.push({ tipo: 'mercader', p: at(1, 0), usado: false, venta: [{ objeto: 'reloj_ahogado', precio: 44 }, { objeto: 'vendas', precio: 9 }] });
     j.equipa('reloj_ahogado');
     j.actua({ t: 'mover', a: at(1, 0) });
-    expect(j.eleccion!.opciones.map((o) => o.ref?.id)).toEqual(['vendas', undefined]);
-    j.actua({ t: 'elegir', i: 1 });
+    expect(j.eleccion!.opciones.map((o) => o.ref?.id)).toEqual(['vendas', undefined, undefined]);
+    j.actua({ t: 'elegir', i: 2 });
     const r = OBJETOS.find((o) => o.hueco === 'reliquia' && o.rareza === 'comun')!.id;
     j.nivel.rasgos[0]!.venta!.push({ objeto: r, precio: 5 });
     for (let k = 0; k < 300; k++) expect(j.eligeObjeto('reliquia', false)).not.toBe(r);

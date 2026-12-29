@@ -58,7 +58,7 @@ const SUPERFICIE_MAX = Math.max(...Object.values(S));
 
 const esEstado = (x: unknown) => esObj(x) && Object.hasOwn(ESTADOS, x.e as string) && finito(x.turnos) && finito(x.pot);
 const esVenta = (x: unknown) => esObj(x) && esObjeto(x.objeto) && finito(x.precio, 0);
-const esRasgo = (x: unknown) => esObj(x) && Object.hasOwn(RASGOS, x.tipo as string) && casilla(x.p) && typeof x.usado === 'boolean' && (x.abisal === undefined || typeof x.abisal === 'boolean') && (x.venta === undefined || lista(x.venta, esVenta));
+const esRasgo = (x: unknown) => esObj(x) && Object.hasOwn(RASGOS, x.tipo as string) && casilla(x.p) && typeof x.usado === 'boolean' && (x.abisal === undefined || typeof x.abisal === 'boolean') && (x.aceite === undefined || finito(x.aceite, 0)) && (x.venta === undefined || lista(x.venta, esVenta));
 const enSuelo = (x: unknown) => esObj(x) && casilla(x.p) && (x.tipo === 'objeto' ? esObjeto(x.id) : x.tipo === 'pagina' ? entero(x.n, 0, PAGINAS.length - 1) : (x.tipo === 'perlas' || x.tipo === 'aceite') && finito(x.n, 0));
 const esIntencion = (x: unknown) => esObj(x) && ['nada', 'mover', 'habilidad'].includes(x.tipo as string) && entero(x.hab, -1, 99) && lista(x.casillas, casilla) && finito(x.en) && finito(x.objetivo);
 const serEntero = (x: unknown): boolean =>
@@ -84,6 +84,7 @@ const ACCIONES: Record<AccionOpcion['t'], (a: Record<string, unknown>, venta: nu
   cambiar: (a, venta) => esObjeto(a.id) && lista(a.ids, esObjeto) && (a.venta === undefined || entero(a.venta, 0, venta - 1)) && (a.suelo === undefined || casilla(a.suelo)),
   volver: (a) => lista(a.ids, esObjeto) && (a.suelo === undefined || casilla(a.suelo)),
   dejar: (a) => esObjeto(a.id) && casilla(a.p),
+  aceite: (a) => finito(a.n, 0) && finito(a.precio, 0),
   pacto: (a) => esPacto(a.id),
   cura: (a) => finito(a.n),
   luz: (a) => finito(a.n),

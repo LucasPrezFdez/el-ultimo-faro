@@ -321,7 +321,7 @@ function intenta(a: Azar, piso: number, bioma: Bioma, jefe: boolean, laxo: boole
       const tipo: TipoRasgo | null = c === 'C' || c === 'X' ? 'cofre' : c === 'V' ? 'santuario' : null;
       if (!tipo) continue;
       if (!cabe(p)) return null;
-      rasgos.push(c === 'X' ? { tipo, p, usado: false, abisal: true } : { tipo, p, usado: false });
+      rasgos.push(c === 'X' ? { tipo, p, usado: false, abisal: true, guardado: true } : { tipo, p, usado: false, ...(tipo === 'cofre' && sello!.def.id === 'tesoro' ? { guardado: true } : {}) });
     }
   const pon = (tipo: TipoRasgo, preferido?: (p: number) => boolean) => {
     const lista = a.baraja(suelos);

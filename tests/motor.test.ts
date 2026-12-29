@@ -927,7 +927,7 @@ describe('elecciones', () => {
     j.actua({ t: 'mover', a: este });
     expect(j.eleccion!.opciones.slice(0, -1).every((o) => !o.disponible)).toBe(true);
     expect(invalida(j.actua({ t: 'elegir', i: 0 }))).toBe(true);
-    j.actua({ t: 'elegir', i: 4 });
+    j.actua({ t: 'elegir', i: j.eleccion!.opciones.length - 1 });
     j.jug.perlas = 200;
     j.actua({ t: 'mover', a: este });
     const precio = j.nivel.rasgos[0]!.venta![0]!.precio;
@@ -1033,8 +1033,12 @@ describe('segunda revisión', () => {
     s.alerta = 0;
     const doble = j.danoPrevisto(s, 10, 'fisico', 'golpe');
     j.actua({ t: 'farol', modo: 2 });
-    j.actua({ t: 'farol', modo: 0 });
+    // Ni siquiera se puede apagar hasta el turno siguiente; bajarlo a tenue, sí.
+    expect(invalida(j.actua({ t: 'farol', modo: 0 }))).toBe(true);
+    expect(invalida(j.actua({ t: 'farol', modo: 1 }))).toBe(false);
     expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBeLessThan(doble);
+    j.actua({ t: 'esperar' });
+    expect(invalida(j.actua({ t: 'farol', modo: 0 }))).toBe(false);
   });
   it('de toda zona que cae al turno siguiente se sale con un paso', () => {
     let vistas = 0;
