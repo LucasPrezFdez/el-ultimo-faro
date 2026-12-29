@@ -1,0 +1,654 @@
+import { describe, expect, it } from 'vitest';
+import { ENEMIGOS, HABILIDADES, habilidad, OBJETOS } from '../src/datos/catalogo.ts';
+import { EQ } from '../src/nucleo/equilibrio.ts';
+import { habilidadNivel, Juego } from '../src/nucleo/motor.ts';
+import { enP, rombo } from '../src/nucleo/rejilla.ts';
+import { LADO, S, T, type Condicion, type Efecto, type Estado, type Momento } from '../src/nucleo/tipos.ts';
+import { C, pon, sala } from './ayudas.ts';
+
+/** Un enemigo corriente sin rasgos ni resistencias que falseen las cuentas. */
+const SIMPLE = ENEMIGOS.find((e) => !e.rasgos?.length && !e.resiste && !e.armadura && e.conducta === 'cuerpo')!.id;
+const este = C + 1;
+const invalida = (s: { t: string }[]) => s.some((x) => x.t === 'invalida');
+const ctx = (casillas: number[]) => ({ autor: -1, origen: C, casillas, fuente: 'habilidad' as const });
+
+describe('moverse, esperar y bajar', () => {
+  it('las acciones inválidas no gastan turno', () => {
+    const j = sala();
+    const t = j.g.turno;
+    for (const a of [{ t: 'mover', a: C + 2 }, { t: 'golpear', a: este }, { t: 'bajar' }, { t: 'cauterizar' }, { t: 'habilidad', i: 9, a: C }, { t: 'consumir', i: 9, a: C }] as const) expect(invalida(j.actua(a))).toBe(true);
+    j.nivel.terreno[este] = T.muro;
+    expect(invalida(j.actua({ t: 'mover', a: este }))).toBe(true);
+    expect(j.g.turno).toBe(t);
+    j.actua({ t: 'esperar' });
+    expect(j.g.turno).toBe(t + 1);
+  });
+  it('bajar cambia de planta, da luz y ofrece talento', () => {
+    const j = sala();
+    j.jug.p = j.nivel.salida;
+    j.jug.luz = 40;
+    j.actua({ t: 'bajar' });
+    expect(j.nivel.piso).toBe(1);
+    expect(j.jug.luz).toBe(40 + EQ.luzAlBajar);
+    expect(j.eleccion?.tipo).toBe('talento');
+    expect(new Set(j.eleccion!.opciones.map((o) => o.ref?.id ?? o.texto)).size).toBe(j.eleccion!.opciones.length);
+    expect(j.eleccion!.opciones).toHaveLength(4);
+  });
+  it('caer por una sima baja una planta con daño y sin talento', () => {
+    const j = sala();
+    j.nivel.terreno[este] = T.sima;
+    const v = j.jug.vida;
+    j.actua({ t: 'mover', a: este });
+    expect(j.nivel.piso).toBe(1);
+    expect(j.jug.vida).toBeLessThan(v);
+    expect(j.eleccion).toBeNull();
+  });
+  it('tras cualquier paso, lo contiguo queda explorado', () => {
+    const j = Juego.nueva(100005, 'buzo');
+    for (let k = 0; k < 40 && !j.eleccion; k++) {
+      const q = [-LADO, 1, LADO, -1].map((d) => j.jug.p + d).find((p) => j.libre(p));
+      if (q) j.actua({ t: 'mover', a: q });
+      for (const p of rombo(j.jug.p, 1)) expect(j.nivel.explorado[p]).toBe(1);
+    }
+  });
+});
+
+describe('luz', () => {
+  it('golpear gasta 1 y sin luz pega la mitad', () => {
+    const j = sala('buzo');
+    const s = pon(j, SIMPLE, este, { vida: 500, quieto: true });
+    j.actua({ t: 'farol', modo: 1 });
+    j.jug.luz = 50;
+    j.actua({ t: 'golpear', a: este });
+    const d = 500 - s.vida;
+    expect(d).toBe(6);
+    expect(j.jug.luz).toBe(50 - 1 - 0.25);
+    j.jug.luz = 0;
+    j.actua({ t: 'golpear', a: este });
+    // Sin luz: mitad por falta de luz (el enemigo ya está alerta, no hay sorpresa).
+    expect(500 - d - s.vida).toBe(3);
+  });
+  it('los tres modos cumplen radio, gasto y detección', () => {
+    const j = sala();
+    for (const m of [2, 1, 0] as const) {
+      j.jug.farol = m;
+      j.cambiaVision();
+      const r = EQ.farolRadio[m]!;
+      expect(j.vision().luz[C + r]).toBe(m ? 1 : 0);
+      expect(j.vision().luz[C + r + 1]).toBe(0);
+      const l = j.jug.luz;
+      j.actua({ t: 'esperar' });
+      expect(l - j.jug.luz).toBe(EQ.farolGasto[m]);
+    }
+    const l = j.jug.luz;
+    const t = j.g.turno;
+    j.actua({ t: 'farol', modo: 2 });
+    expect(j.g.turno).toBe(t);
+    expect(j.jug.luz).toBe(l - 1);
+  });
+  it('quedarse sin luz apaga el farol', () => {
+    const j = sala();
+    j.jug.luz = 0.5;
+    j.actua({ t: 'esperar' });
+    expect(j.jug.farol).toBe(0);
+    expect(j.oscuro()).toBe(true);
+  });
+  it('cauterizar cambia luz por vida', () => {
+    const j = sala();
+    j.jug.vida = 10;
+    j.jug.farol = 0;
+    j.cambiaVision();
+    const l = j.jug.luz;
+    j.actua({ t: 'cauterizar' });
+    expect(j.jug.luz).toBe(l - EQ.cauterizaLuz);
+    expect(j.jug.vida).toBe(10 + Math.round(j.curaCauterizar()));
+    j.jug.luz = EQ.cauterizaLuz - 1;
+    expect(invalida(j.actua({ t: 'cauterizar' }))).toBe(true);
+  });
+  it('un muro corta la luz y la tinta corta la vista', () => {
+    const j = sala();
+    j.nivel.terreno[C + 2] = T.muro;
+    j.nivel.superficie[C - 2] = S.tinta;
+    j.nivel.supTurnos[C - 2] = 9;
+    j.cambiaVision();
+    expect(j.vision().luz[C + 3]).toBe(0);
+    expect(j.vision().ve[C - 3]).toBe(0);
+    j.nivel.terreno[C + 2] = T.cristal;
+    j.cambiaVision();
+    expect(j.vision().luz[C + 3]).toBe(1);
+  });
+  it('fuego, resplandor y fanales iluminan sin farol', () => {
+    const j = sala();
+    j.jug.farol = 0;
+    j.superficie('fuego', [C + 5], 5);
+    j.superficie('resplandor', [C - 5], 5);
+    expect(j.vision().luz[C + 7]).toBe(1);
+    expect(j.vision().luz[C - 6]).toBe(1);
+    j.nivel.rasgos.push({ tipo: 'fanal', p: este, usado: false });
+    j.jug.luz = 10;
+    j.actua({ t: 'mover', a: este });
+    expect(j.nivel.rasgos[0]!.usado).toBe(true);
+    expect(j.jug.luz).toBe(10 + EQ.luzFanal);
+    expect(j.oscuro()).toBe(false);
+  });
+  it('a oscuras se recibe un 30 % más; la contrabandista no', () => {
+    for (const [c, f] of [['farero', 1.3], ['contrabandista', 1]] as const) {
+      const j = sala(c);
+      j.jug.farol = 0;
+      j.cambiaVision();
+      expect(j.danoAlJugador(20, 'fisico', { golpe: true })).toBe(Math.round(20 * f));
+    }
+  });
+  it('a oscuras se dobla el golpe al desprevenido', () => {
+    const j = sala('buzo');
+    const s = pon(j, SIMPLE, este, { vida: 90, alerta: 0 });
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(10);
+    j.jug.farol = 0;
+    j.cambiaVision();
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(20);
+    s.alerta = 2;
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(10);
+  });
+  it('a oscuras el botín es mejor y solo entonces salen objetos abisales', () => {
+    const j = sala();
+    const valor = { comun: 0, raro: 1, epico: 2, abisal: 2 };
+    const r = new Map(OBJETOS.map((o) => [o.id, o.rareza]));
+    const tira = (osc: boolean) => Array.from({ length: 600 }, () => r.get(j.eligeObjeto(null, osc))!);
+    const luz = tira(false);
+    const osc = tira(true);
+    const m = (l: (keyof typeof valor)[]) => l.reduce((a, x) => a + valor[x], 0) / l.length;
+    expect(luz).not.toContain('abisal');
+    expect(m(osc)).toBeGreaterThan(m(luz) + 0.12);
+  });
+});
+
+describe('daño', () => {
+  it('armadura, marcado, mojado, frágil y perforante con valores exactos', () => {
+    const j = sala('buzo');
+    const s = pon(j, SIMPLE, este, { vida: 90 });
+    s.armadura = 3;
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(7);
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe', true)).toBe(10);
+    expect(j.danoPrevisto(s, 10, 'veneno', 'golpe')).toBe(10);
+    j.pon(s, 'fragil', 3);
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(10);
+    j.pon(s, 'marcado', 3, 50);
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(15);
+    j.quita(s, 'marcado');
+    j.pon(s, 'mojado', 3);
+    expect(j.danoPrevisto(s, 10, 'rayo', 'golpe')).toBe(15);
+    expect(j.danoPrevisto(s, 10, 'fuego', 'golpe')).toBe(5);
+  });
+  it('el escudo absorbe antes que la vida', () => {
+    const j = sala();
+    j.jug.farol = 1;
+    j.jug.escudo = 5;
+    const v = j.jug.vida;
+    j.hiereJugador(8, 'veneno', 'prueba', -2);
+    expect(j.jug.escudo).toBe(0);
+    expect(j.jug.vida).toBe(v - 3);
+  });
+  it('morir registra la causa y termina la partida', () => {
+    const j = sala();
+    j.hiereJugador(999, 'fisico', 'una prueba', -2);
+    expect(j.g.estado).toBe('derrota');
+    expect(j.g.causa).toBe('una prueba');
+    expect(invalida(j.actua({ t: 'esperar' }))).toBe(true);
+  });
+  it('vencer en la última planta y bajar es la victoria', () => {
+    const j = sala();
+    j.nivel.piso = 14;
+    j.jug.p = j.nivel.salida;
+    j.actua({ t: 'bajar' });
+    expect(j.g.estado).toBe('victoria');
+  });
+  it('la reliquia o pasiva que evita la muerte salta una sola vez', () => {
+    const j = sala('medium');
+    j.jug.habilidades.push({ id: 'med_umbral', nivel: 1, recarga: 0 });
+    j.refresca();
+    j.hiereJugador(999, 'fisico', 'x', -2);
+    expect(j.g.estado).toBe('jugando');
+    expect(j.jug.vida).toBeGreaterThan(5);
+    j.hiereJugador(999, 'fisico', 'x', -2);
+    expect(j.g.estado).toBe('derrota');
+  });
+});
+
+describe('estados', () => {
+  const casos: [Estado, (j: Juego) => void][] = [
+    ['quemado', (j) => expect(j.jug.vida).toBe(40 - 4)],
+    ['veneno', (j) => expect(j.jug.vida).toBe(40 - 4)],
+    ['regenera', (j) => expect(j.jug.vida).toBe(44)],
+  ];
+  for (const [e, comprueba] of casos) {
+    it(`${e} actúa cada turno y termina`, () => {
+      const j = sala('buzo');
+      j.jug.vida = 40;
+      j.pon(j.jug, e, 1, 4);
+      j.actua({ t: 'esperar' });
+      comprueba(j);
+      expect(j.tiene(j.jug, e)).toBe(false);
+      const v = j.jug.vida;
+      j.actua({ t: 'esperar' });
+      expect(j.jug.vida).toBe(v);
+    });
+  }
+  it('sangrado hiere al moverse, no al esperar', () => {
+    const j = sala();
+    j.pon(j.jug, 'sangrado', 5, 3);
+    const v = j.jug.vida;
+    j.actua({ t: 'esperar' });
+    expect(j.jug.vida).toBe(v);
+    j.actua({ t: 'mover', a: este });
+    expect(j.jug.vida).toBeLessThan(v);
+  });
+  it('raíces impide moverse y lento impide dos pasos seguidos', () => {
+    const j = sala();
+    j.pon(j.jug, 'raices', 2);
+    expect(invalida(j.actua({ t: 'mover', a: este }))).toBe(true);
+    j.quita(j.jug, 'raices');
+    j.pon(j.jug, 'lento', 9);
+    j.actua({ t: 'mover', a: este });
+    expect(invalida(j.actua({ t: 'mover', a: este + 1 }))).toBe(true);
+    j.actua({ t: 'esperar' });
+    expect(invalida(j.actua({ t: 'mover', a: este + 1 }))).toBe(false);
+  });
+  it('aturdido pierde el turno', () => {
+    const j = sala();
+    j.pon(j.jug, 'aturdido', 1);
+    const t = j.g.turno;
+    j.actua({ t: 'esperar' });
+    expect(j.g.turno).toBe(t + 2);
+  });
+  it('agua apaga el fuego y furia, coraza y frágil cambian las cifras', () => {
+    const j = sala('buzo');
+    const s = pon(j, SIMPLE, este, { vida: 50 });
+    j.pon(s, 'quemado', 5, 2);
+    j.pon(s, 'mojado', 3);
+    expect(j.tiene(s, 'quemado')).toBe(false);
+    const a = j.ataque();
+    j.pon(j.jug, 'furia', 2, 4);
+    expect(j.ataque()).toBe(a + 4);
+    const ar = j.armadura();
+    j.pon(j.jug, 'coraza', 2, 3);
+    expect(j.armadura()).toBe(ar + 3);
+    j.pon(j.jug, 'fragil', 2);
+    expect(j.armadura()).toBe(0);
+  });
+  it('espejo devuelve el golpe y se gasta', () => {
+    const j = sala();
+    const s = pon(j, SIMPLE, este, { vida: 50 });
+    j.pon(j.jug, 'espejo', 5);
+    const v = j.jug.vida;
+    j.hiereJugador(9, 'fisico', 'x', s.id, { golpe: true });
+    expect(j.jug.vida).toBe(v);
+    expect(s.vida).toBe(41);
+    expect(j.tiene(j.jug, 'espejo')).toBe(false);
+  });
+  it('oculto se rompe al golpear', () => {
+    const j = sala();
+    pon(j, SIMPLE, este, { vida: 50, quieto: true });
+    j.pon(j.jug, 'oculto', 9);
+    j.actua({ t: 'golpear', a: este });
+    expect(j.tiene(j.jug, 'oculto')).toBe(false);
+  });
+});
+
+describe('efectos', () => {
+  it('empujar desplaza y chocar hiere', () => {
+    const j = sala();
+    const s = pon(j, SIMPLE, este, { vida: 50 });
+    j.aplica([{ t: 'empuja', n: 2 }], ctx([este]));
+    expect(s.p).toBe(C + 3);
+    expect(s.vida).toBe(50);
+    j.nivel.terreno[C + 4] = T.muro;
+    j.aplica([{ t: 'empuja', n: 2 }], ctx([C + 3]));
+    expect(s.p).toBe(C + 3);
+    expect(s.vida).toBe(46);
+  });
+  it('empujar a una sima elimina a quien no vuela', () => {
+    const j = sala();
+    pon(j, SIMPLE, este, { vida: 500 });
+    j.nivel.terreno[C + 2] = T.sima;
+    j.aplica([{ t: 'empuja', n: 1 }], ctx([este]));
+    expect(j.enemigos()).toHaveLength(0);
+    expect(j.g.marcas.bajas).toBe(1);
+  });
+  it('atraer deja al objetivo pegado, nunca encima', () => {
+    const j = sala();
+    const s = pon(j, SIMPLE, C + 4, { vida: 50 });
+    j.aplica([{ t: 'atrae', n: 9 }], ctx([C + 4]));
+    expect(s.p).toBe(este);
+  });
+  it('embestir, retroceder, teleportar e intercambiar mueven al autor', () => {
+    const j = sala();
+    const s = pon(j, SIMPLE, C + 4, { vida: 50 });
+    j.aplica([{ t: 'embiste' }], ctx([C + 4]));
+    expect(j.jug.p).toBe(C + 3);
+    j.aplica([{ t: 'retrocede', n: 2 }], ctx([C + 4]));
+    expect(j.jug.p).toBe(este);
+    j.aplica([{ t: 'intercambia' }], ctx([C + 4]));
+    expect([j.jug.p, s.p]).toEqual([C + 4, este]);
+    j.aplica([{ t: 'teleporta' }], ctx([C - 3]));
+    expect(j.jug.p).toBe(C - 3);
+  });
+  it('cura, escudo, luz, perlas, recarga, mejora, revela y quita', () => {
+    const j = sala();
+    j.jug.vida = 10;
+    j.jug.luz = 10;
+    j.jug.habilidades[0]!.recarga = 5;
+    j.pon(j.jug, 'veneno', 5, 1);
+    const perlas = j.jug.perlas;
+    const e: Efecto[] = [{ t: 'cura', n: 7 }, { t: 'escudo', n: 4 }, { t: 'luz', n: 6 }, { t: 'perlas', n: 3 }, { t: 'recarga', n: 2 }, { t: 'mejoraGolpe', pct: 50 }, { t: 'revela' }, { t: 'quita', e: 'malos', a: 'yo' }];
+    j.aplica(e, ctx([C]));
+    expect(j.jug).toMatchObject({ vida: 17, escudo: 4, luz: 16, perlas: perlas + 3, mejoraGolpe: 50, estados: [] });
+    expect(j.jug.habilidades[0]!.recarga).toBe(3);
+    expect(j.nivel.explorado[enP(4, 4)]).toBe(1);
+    j.aplica([{ t: 'apagaLuz', n: 5 }], ctx([C]));
+    expect(j.jug.luz).toBe(11);
+  });
+  it('dormir hace perder la alerta e invocar crea aliados temporales', () => {
+    const j = sala();
+    const s = pon(j, SIMPLE, C + 3, { vida: 50 });
+    j.aplica([{ t: 'duerme', radio: 4 }], ctx([C]));
+    expect(s.alerta).toBe(0);
+    j.g.seres = [];
+    j.aplica([{ t: 'invoca', id: 'ahogado', n: 1, turnos: 3 }], ctx([C + 2]));
+    expect(j.g.seres[0]).toMatchObject({ bando: 'aliado', p: C + 2 });
+    for (let k = 0; k < 3; k++) j.actua({ t: 'esperar' });
+    expect(j.g.seres).toHaveLength(0);
+  });
+  it('robo de vida y turno extra', () => {
+    const j = sala('medium');
+    j.g.seres = [];
+    j.jug.vida = 10;
+    pon(j, SIMPLE, este, { vida: 50, quieto: true });
+    j.aplica([{ t: 'dano', base: 10, tipo: 'sombra', robo: 50 }], ctx([este]));
+    expect(j.jug.vida).toBe(15);
+    j.jug.habilidades.push({ id: 'com_esquive', nivel: 1, recarga: 0 });
+    const t = j.g.turno;
+    j.actua({ t: 'habilidad', i: 2, a: C - 2 });
+    expect(j.jug.p).toBe(C - 2);
+    expect(j.g.turno).toBe(t);
+    expect(j.impedimento(2)).toMatch(/Recargando/);
+  });
+});
+
+describe('superficies y terreno', () => {
+  it('el fuego prende el aceite contiguo en cadena', () => {
+    const j = sala();
+    j.superficie('aceite', [C + 2, C + 3, C + 4], 20);
+    j.superficie('fuego', [C + 2], 3);
+    expect([2, 3, 4].map((k) => j.nivel.superficie[C + k])).toEqual([S.fuego, S.fuego, S.fuego]);
+  });
+  it('el fuego no prende en el agua', () => {
+    const j = sala();
+    j.nivel.terreno[este] = T.agua;
+    j.superficie('fuego', [este], 3);
+    expect(j.nivel.superficie[este]).toBe(S.nada);
+  });
+  it('pisar fuego quema salvo a la pirotécnica; las esporas envenenan', () => {
+    for (const [c, arde] of [['farero', true], ['pirotecnica', false]] as const) {
+      const j = sala(c);
+      j.superficie('fuego', [este], 9);
+      j.actua({ t: 'mover', a: este });
+      expect(j.tiene(j.jug, 'quemado')).toBe(arde);
+    }
+    const j = sala();
+    j.superficie('esporas', [este], 9);
+    j.actua({ t: 'mover', a: este });
+    expect(j.tiene(j.jug, 'veneno')).toBe(true);
+  });
+  it('el vapor sale cada 6 turnos en las casillas anunciadas', () => {
+    const j = sala();
+    j.nivel.bioma = 'maquinas';
+    j.nivel.terreno[C] = T.vapor;
+    let golpes = 0;
+    for (let k = 0; k < 12; k++) {
+      const avisa = Juego.vaporEn(C, j.nivel.turnosAqui + 1);
+      const v = j.jug.vida;
+      j.actua({ t: 'esperar' });
+      expect(j.jug.vida < v).toBe(avisa);
+      if (avisa) golpes++;
+    }
+    expect(golpes).toBe(2);
+  });
+  it('la marea empieza a su hora, avanza y acaba también con el buzo', () => {
+    const j = Juego.nueva(4, 'buzo');
+    j.g.seres = [];
+    j.nivel.turnosAqui = j.nivel.marea - 2;
+    j.actua({ t: 'esperar' });
+    expect(j.nivel.inundadas).toBe(0);
+    j.actua({ t: 'esperar' });
+    expect(j.nivel.inundadas).toBe(EQ.mareaRitmo);
+    for (let k = 0; k < 600 && j.g.estado === 'jugando'; k++) {
+      j.g.seres = [];
+      j.actua({ t: 'esperar' });
+    }
+    expect(j.g.causa).toBe('la marea');
+  });
+});
+
+describe('condiciones', () => {
+  const arma: Partial<Record<Condicion, (j: Juego) => void>> = {
+    oscuro: (j) => { j.jug.farol = 0; j.cambiaVision(); },
+    iluminado: () => {},
+    plena: () => {},
+    vidaBaja: (j) => { j.jug.vida = 5; },
+    vidaAlta: () => {},
+    luzBaja: (j) => { j.jug.luz = 5; },
+    luzAlta: () => {},
+    enAgua: (j) => { j.nivel.terreno[C] = T.agua; },
+    rodeado: (j) => { pon(j, SIMPLE, C - 1); },
+    sinPegados: (j) => { j.g.seres[0]!.p = C + 3; },
+    quieto: () => {},
+    acabaDeMoverse: (j) => { j.jug.movido = true; },
+    escudado: (j) => { j.jug.escudo = 3; },
+    conAliado: (j) => { pon(j, 'anima', C - 2, { bando: 'aliado' }); },
+    objQuemado: (j) => j.pon(j.g.seres[0]!, 'quemado', 2, 1),
+    objMojado: (j) => j.pon(j.g.seres[0]!, 'mojado', 2),
+    objEnvenenado: (j) => j.pon(j.g.seres[0]!, 'veneno', 2, 1),
+    objControlado: (j) => j.pon(j.g.seres[0]!, 'raices', 2),
+    objMarcado: (j) => j.pon(j.g.seres[0]!, 'marcado', 2, 10),
+    objHerido: (j) => { j.g.seres[0]!.vida = 5; },
+    objIleso: () => {},
+    objDesprevenido: (j) => { j.g.seres[0]!.alerta = 0; },
+    objLejos: (j) => { j.g.seres[0]!.p = C + 4; },
+    objIluminado: () => {},
+  };
+  const deInicio = new Set<Condicion>(['iluminado', 'plena', 'vidaAlta', 'luzAlta', 'quieto', 'objIleso', 'objIluminado']);
+  for (const [c, prepara] of Object.entries(arma) as [Condicion, (j: Juego) => void][]) {
+    it(c, () => {
+      const j = sala();
+      const s = pon(j, SIMPLE, este, { vida: 50 });
+      expect(j.cumple(c, s)).toBe(deInicio.has(c));
+      prepara(j);
+      expect(j.cumple(c, s)).toBe(true);
+    });
+  }
+});
+
+describe('gatillos', () => {
+  const casos: Partial<Record<Momento, (j: Juego) => void>> = {
+    golpear: (j) => { pon(j, SIMPLE, este, { vida: 90, quieto: true }); j.actua({ t: 'golpear', a: este }); },
+    matar: (j) => { pon(j, SIMPLE, este, { vida: 1, quieto: true }); j.actua({ t: 'golpear', a: este }); },
+    recibir: (j) => { const s = pon(j, SIMPLE, este, { vida: 90, quieto: true }); j.hiereJugador(9, 'fisico', 'x', s.id, { golpe: true }); },
+    turno: (j) => { j.actua({ t: 'esperar' }); },
+    bajar: (j) => { j.jug.p = j.nivel.salida; j.actua({ t: 'bajar' }); },
+    habilidad: (j) => { j.actua({ t: 'habilidad', i: 1, a: C }); },
+    cauterizar: (j) => { j.jug.vida = 20; j.actua({ t: 'cauterizar' }); },
+    mover: (j) => { j.actua({ t: 'mover', a: este }); },
+    cofre: (j) => { j.nivel.rasgos.push({ tipo: 'cofre', p: este, usado: false }); j.actua({ t: 'mover', a: este }); },
+    fanal: (j) => { j.nivel.rasgos.push({ tipo: 'fanal', p: este, usado: false }); j.actua({ t: 'mover', a: este }); },
+    consumir: (j) => { j.actua({ t: 'consumir', i: 0, a: C }); },
+    encender: (j) => { j.actua({ t: 'farol', modo: 1 }); j.actua({ t: 'farol', modo: 2 }); },
+  };
+  for (const [m, prepara] of Object.entries(casos) as [Momento, (j: Juego) => void][]) {
+    it(m, () => {
+      const h = habilidad('com_corazon');
+      const previo = h.gatillos;
+      h.gatillos = [{ cuando: m, efectos: [{ t: 'perlas', n: 100 }] }];
+      try {
+        const j = sala();
+        j.jug.habilidades.push({ id: h.id, nivel: 1, recarga: 0 });
+        j.refresca();
+        prepara(j);
+        expect(j.jug.perlas).toBeGreaterThanOrEqual(100);
+      } finally {
+        if (previo) h.gatillos = previo;
+        else delete h.gatillos;
+      }
+    });
+  }
+  it('`cada` cuenta y `porPlanta` limita', () => {
+    const h = habilidad('com_corazon');
+    h.gatillos = [{ cuando: 'mover', cada: 3, porPlanta: 2, efectos: [{ t: 'perlas', n: 10 }] }];
+    try {
+      const j = sala();
+      j.jug.perlas = 0;
+      j.jug.habilidades.push({ id: h.id, nivel: 1, recarga: 0 });
+      j.refresca();
+      for (let k = 0; k < 12; k++) j.actua({ t: 'mover', a: j.jug.p === C ? este : C });
+      expect(j.jug.perlas).toBe(20);
+    } finally {
+      delete h.gatillos;
+    }
+  });
+});
+
+describe('habilidades', () => {
+  it('hay 80: 10 por clase y 20 comunes, con ids únicos', () => {
+    expect(HABILIDADES).toHaveLength(80);
+    expect(new Set(HABILIDADES.map((h) => h.id)).size).toBe(80);
+    const n = new Map<string, number>();
+    for (const h of HABILIDADES) n.set(h.clase, (n.get(h.clase) ?? 0) + 1);
+    expect([...n.values()].sort((a, b) => a - b)).toEqual([10, 10, 10, 10, 10, 10, 20]);
+  });
+  for (const h of HABILIDADES) {
+    it(`${h.id} funciona en sus tres niveles`, () => {
+      for (const nivel of [1, 2, 3]) {
+        const j = sala(h.clase === 'comun' ? 'farero' : h.clase);
+        const d = habilidadNivel(h.id, nivel);
+        j.jug.habilidades = [{ id: h.id, nivel, recarga: 0 }];
+        j.jug.vida = Math.min(30, j.vidaMax());
+        j.jug.luz = 60;
+        j.refresca();
+        const s = pon(j, SIMPLE, este, { vida: 300 });
+        if (h.tipo === 'pasiva') {
+          expect(!!(d.mods || d.modsSi || d.gatillos)).toBe(true);
+          expect(j.impedimento(0)).toBe('Es una habilidad pasiva');
+          continue;
+        }
+        const l = j.apuntables(d);
+        expect(l.length).toBeGreaterThan(0);
+        const antes = JSON.stringify([j.jug, s, j.nivel.superficie, j.g.seres.length]);
+        const a = l.includes(este) ? este : l.find((p) => p !== C) ?? C;
+        expect(invalida(j.actua({ t: 'habilidad', i: 0, a }))).toBe(false);
+        expect(JSON.stringify([j.jug, s, j.nivel.superficie, j.g.seres.length])).not.toBe(antes);
+        expect(j.g.marcas.usos[h.id]).toBe(1);
+        expect(j.impedimento(0)).toMatch(/Recargando/);
+      }
+    });
+  }
+  it('cada nivel mejora algún número y nunca empeora los costes', () => {
+    for (const h of HABILIDADES) {
+      const [a, b, c] = [1, 2, 3].map((n) => habilidadNivel(h.id, n));
+      expect(JSON.stringify(b), h.id).not.toBe(JSON.stringify(a));
+      expect(JSON.stringify(c), h.id).not.toBe(JSON.stringify(b));
+      expect(c!.luz).toBe(a!.luz);
+      expect(c!.recarga ?? 0).toBeLessThanOrEqual(a!.recarga ?? 0);
+    }
+  });
+});
+
+describe('acciones con varios golpes', () => {
+  it('la puñalada cobra el extra contra desprevenidos aunque el primer golpe los despierte', () => {
+    const dano = (alerta: 0 | 2) => {
+      const j = sala('contrabandista');
+      j.jug.habilidades = [{ id: 'con_punalada', nivel: 1, recarga: 0 }];
+      j.azar.estado = 7;
+      const s = pon(j, SIMPLE, este, { vida: 300, alerta });
+      j.stat = () => 0;
+      j.actua({ t: 'habilidad', i: 0, a: este });
+      return 300 - s.vida;
+    };
+    expect(dano(0)).toBeGreaterThan(dano(2));
+  });
+  it('robar luz exige alcanzar a la persona', () => {
+    const j = sala();
+    const s = pon(j, SIMPLE, C + 3, { vida: 50 });
+    const l = j.jug.luz;
+    const c = { autor: s.id, origen: s.p, fuente: 'enemigo' as const };
+    j.aplica([{ t: 'apagaLuz', n: 9 }], { ...c, casillas: [C + 2] });
+    expect(j.jug.luz).toBe(l);
+    j.aplica([{ t: 'apagaLuz', n: 9 }], { ...c, casillas: [C] });
+    expect(j.jug.luz).toBe(l - 9);
+  });
+});
+
+describe('elecciones', () => {
+  const con = (tipo: 'mercader' | 'altar' | 'forja' | 'santuario' | 'cofre') => {
+    const j = sala();
+    j.nivel.rasgos.push({ tipo, p: este, usado: false });
+    j.actua({ t: 'mover', a: este });
+    return j;
+  };
+  it('mientras hay elección no se puede hacer otra cosa', () => {
+    const j = con('altar');
+    expect(invalida(j.actua({ t: 'esperar' }))).toBe(true);
+  });
+  it('el mercader cobra, no fía y sigue abierto', () => {
+    const j = con('mercader');
+    expect(j.eleccion!.opciones.at(-1)!.accion.t).toBe('nada');
+    j.jug.perlas = 0;
+    j.actua({ t: 'elegir', i: j.eleccion!.opciones.length - 1 });
+    j.actua({ t: 'mover', a: este });
+    expect(j.eleccion!.opciones.slice(0, -1).every((o) => !o.disponible)).toBe(true);
+    expect(invalida(j.actua({ t: 'elegir', i: 0 }))).toBe(true);
+    j.actua({ t: 'elegir', i: 4 });
+    j.jug.perlas = 200;
+    j.actua({ t: 'mover', a: este });
+    const precio = j.nivel.rasgos[0]!.venta![0]!.precio;
+    j.actua({ t: 'elegir', i: 0 });
+    expect(j.jug.perlas).toBe(200 - precio);
+    expect(j.eleccion?.tipo).toBe('mercader');
+    expect(j.nivel.rasgos[0]!.venta).toHaveLength(3);
+  });
+  it('altar, forja y santuario se agotan tras usarlos', () => {
+    let j = con('altar');
+    j.actua({ t: 'elegir', i: 0 });
+    expect(j.jug.pactos).toHaveLength(1);
+    expect(j.nivel.rasgos[0]!.usado).toBe(true);
+    j = con('forja');
+    j.actua({ t: 'elegir', i: 0 });
+    expect(j.jug.habilidades[0]!.nivel).toBe(2);
+    j = con('santuario');
+    j.jug.luz = 10;
+    j.actua({ t: 'elegir', i: 1 });
+    expect(j.jug.luz).toBe(55);
+    expect(invalida(j.actua({ t: 'mover', a: este }))).toBe(true);
+  });
+  it('un cofre abierto a oscuras deja elegir entre dos', () => {
+    const j = sala();
+    j.jug.farol = 0;
+    j.cambiaVision();
+    j.nivel.rasgos.push({ tipo: 'cofre', p: este, usado: false });
+    j.actua({ t: 'mover', a: este });
+    expect(new Set(j.eleccion!.opciones.map((o) => o.ref?.id).filter(Boolean)).size).toBe(2);
+    j.jug.luz = 10;
+    j.actua({ t: 'elegir', i: j.eleccion!.opciones.length - 1 });
+    expect(j.jug.luz).toBeGreaterThan(10);
+  });
+  it('con cuatro reliquias hay que elegir a cuál sustituye', () => {
+    const j = sala();
+    const r = OBJETOS.filter((o) => o.hueco === 'reliquia').map((o) => o.id);
+    if (r.length < 5) return; // contenido provisional
+    for (const id of r.slice(0, 4)) j.equipa(id);
+    j.sueltaObjeto(este, r[4]!);
+    j.actua({ t: 'mover', a: este });
+    expect(j.eleccion!.opciones).toHaveLength(5);
+    j.actua({ t: 'elegir', i: 2 });
+    expect(j.jug.reliquias[2]).toBe(r[4]);
+    expect(j.jug.reliquias).toHaveLength(4);
+  });
+});

@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 4 · Pendientes: 152 · Total: 156
+Hechas: 46 · Pendientes: 110 · Total: 156
 
 ## Cimientos
 
@@ -10,54 +10,54 @@ Hechas: 4 · Pendientes: 152 · Total: 156
 - [x] **T002** (P0) CI con privacidad, build y tests. *Criterio:* el flujo termina en verde en `main`.
 - [x] **T003** (P0) Despliegue en Pages. *Criterio:* la URL pública responde con el build.
 - [x] **T004** (P0) Azar con semilla. *Criterio:* misma semilla, misma secuencia; el estado se restaura.
-- [ ] **T005** (P0) Tipos del estado de partida. *Criterio:* `Partida` pasa por JSON sin perder datos.
-- [ ] **T006** (P0) Geometría de rejilla y distancias. *Criterio:* tests de vecinos y bordes.
-- [ ] **T007** (P0) Campo de visión y línea de visión simétrica. *Criterio:* si A ve a B, B ve a A en 200 mapas.
-- [ ] **T008** (P0) Mapa de iluminación. *Criterio:* farol, fanales, fuego y resplandor iluminan con obstáculos.
-- [ ] **T009** (P0) Búsqueda de caminos por BFS. *Criterio:* camino mínimo y respeta peligros.
-- [ ] **T010** (P0) Clonado rápido de partida. *Criterio:* clonar y jugar no altera el original.
+- [x] **T005** (P0) Tipos del estado de partida. *Criterio:* `Partida` pasa por JSON sin perder datos.
+- [x] **T006** (P0) Geometría de rejilla y distancias. *Criterio:* tests de vecinos y bordes.
+- [x] **T007** (P0) Campo de visión y línea de visión simétrica. *Criterio:* si A ve a B, B ve a A en 200 mapas.
+- [x] **T008** (P0) Mapa de iluminación. *Criterio:* farol, fanales, fuego y resplandor iluminan con obstáculos.
+- [x] **T009** (P0) Búsqueda de caminos por BFS. *Criterio:* camino mínimo y respeta peligros.
+- [x] **T010** (P0) Clonado rápido de partida. *Criterio:* clonar y jugar no altera el original.
 
 ## Mapas
 
-- [ ] **T011** (P0) Máscara circular y muros exteriores. *Criterio:* ninguna casilla transitable toca el borde.
-- [ ] **T012** (P0) Generador de anillos (Galería). *Criterio:* 200 semillas conexas.
-- [ ] **T013** (P0) Generador de salas (Viviendas). *Criterio:* 200 semillas conexas.
-- [ ] **T014** (P0) Generador de máquinas con columnas y vapor. *Criterio:* 200 semillas conexas.
-- [ ] **T015** (P0) Generador de cuevas (Coral). *Criterio:* 200 semillas conexas.
-- [ ] **T016** (P0) Generador de fosa con simas. *Criterio:* 200 semillas conexas sin cruzar simas.
-- [ ] **T017** (P0) Entrada y salida alejadas. *Criterio:* distancia de camino ≥ 14 en todas las plantas normales.
-- [ ] **T018** (P0) Arena de jefe. *Criterio:* espacio abierto alrededor del jefe y salida cerrada hasta vencerlo.
-- [ ] **T019** (P1) Colocación de cofres y fanales. *Criterio:* 2-4 cofres y 1-3 fanales por planta, siempre alcanzables.
-- [ ] **T020** (P1) Salas especiales. *Criterio:* mercader, altar, forja y santuario aparecen con la frecuencia prevista.
-- [ ] **T021** (P1) Reparto de enemigos lejos de la entrada. *Criterio:* ninguno a menos de 6 pasos al llegar.
-- [ ] **T022** (P1) Marea que inunda hacia la salida. *Criterio:* la salida es la última casilla en inundarse.
+- [x] **T011** (P0) Máscara circular y muros exteriores. *Criterio:* ninguna casilla transitable toca el borde.
+- [x] **T012** (P0) Generador de anillos (Galería). *Criterio:* 200 semillas conexas.
+- [x] **T013** (P0) Generador de salas (Viviendas). *Criterio:* 200 semillas conexas.
+- [x] **T014** (P0) Generador de máquinas con columnas y vapor. *Criterio:* 200 semillas conexas.
+- [x] **T015** (P0) Generador de cuevas (Coral). *Criterio:* 200 semillas conexas.
+- [x] **T016** (P0) Generador de fosa con simas. *Criterio:* 200 semillas conexas sin cruzar simas.
+- [x] **T017** (P0) Entrada y salida alejadas. *Criterio:* distancia de camino ≥ 14 en todas las plantas normales.
+- [x] **T018** (P0) Arena de jefe. *Criterio:* espacio abierto alrededor del jefe y salida cerrada hasta vencerlo.
+- [x] **T019** (P1) Colocación de cofres y fanales. *Criterio:* 2-4 cofres y 1-3 fanales por planta, siempre alcanzables.
+- [x] **T020** (P1) Salas especiales. *Criterio:* mercader, altar, forja y santuario aparecen con la frecuencia prevista.
+- [x] **T021** (P1) Reparto de enemigos lejos de la entrada. *Criterio:* ninguno a menos de 6 pasos al llegar.
+- [x] **T022** (P1) Marea que inunda hacia la salida. *Criterio:* la salida es la última casilla en inundarse.
 
 ## Motor
 
-- [ ] **T023** (P0) Mover, esperar y bajar. *Criterio:* acciones inválidas no gastan turno.
-- [ ] **T024** (P0) Golpe básico y gasto de luz. *Criterio:* gasta 1; sin luz hace la mitad.
-- [ ] **T025** (P0) Tres modos de farol. *Criterio:* radio, gasto y detección según la tabla.
-- [ ] **T026** (P0) Cauterizar. *Criterio:* cambia luz por vida y se rechaza sin luz o con vida llena.
-- [ ] **T027** (P0) Daño, armadura, crítico y resistencias. *Criterio:* tests con valores exactos.
-- [ ] **T028** (P0) Estados con duración. *Criterio:* cada estado tiene test de inicio, efecto y final.
-- [ ] **T029** (P0) Intérprete de efectos. *Criterio:* cada tipo de `Efecto` tiene test.
-- [ ] **T030** (P0) Formas de puntería. *Criterio:* objetivo, línea, cono, área y cruz devuelven las casillas esperadas.
-- [ ] **T031** (P0) Empujones y choques. *Criterio:* chocar daña; caer a una sima elimina.
-- [ ] **T032** (P0) Superficies. *Criterio:* el fuego prende el aceite, el agua apaga el fuego.
-- [ ] **T033** (P0) Disparadores de objetos y pasivas. *Criterio:* cada momento de disparo tiene test.
-- [ ] **T034** (P0) Condiciones. *Criterio:* cada condición tiene test.
-- [ ] **T035** (P0) Regla de oscuridad. *Criterio:* +30 % de daño recibido, golpe doble a desprevenidos y mejor botín.
-- [ ] **T036** (P1) Botín por rareza y planta. *Criterio:* la rareza media sube a oscuras de forma medible.
-- [ ] **T037** (P1) Equipar o fundir. *Criterio:* fundir da luz según rareza.
-- [ ] **T038** (P1) Elección de talento al bajar. *Criterio:* siempre 3 opciones válidas y distintas, o renunciar por luz.
-- [ ] **T039** (P1) Mejoras de habilidad. *Criterio:* niveles 1 a 3 con números mayores en cada uno.
-- [ ] **T040** (P1) Mercader. *Criterio:* compra descuenta perlas y no permite deuda.
-- [ ] **T041** (P1) Altar de pactos. *Criterio:* cada pacto muestra coste y beneficio antes de aceptar.
-- [ ] **T042** (P1) Forja. *Criterio:* mejora una habilidad a elegir.
-- [ ] **T043** (P1) Santuario. *Criterio:* ofrece vida o luz, no ambas.
-- [ ] **T044** (P1) Vapor cíclico. *Criterio:* el aviso aparece un turno antes.
-- [ ] **T045** (P1) Resucitar con reliquia. *Criterio:* funciona una sola vez.
-- [ ] **T046** (P0) Fin de partida y resumen. *Criterio:* victoria y derrota registran causa, turnos y clase.
+- [x] **T023** (P0) Mover, esperar y bajar. *Criterio:* acciones inválidas no gastan turno.
+- [x] **T024** (P0) Golpe básico y gasto de luz. *Criterio:* gasta 1; sin luz hace la mitad.
+- [x] **T025** (P0) Tres modos de farol. *Criterio:* radio, gasto y detección según la tabla.
+- [x] **T026** (P0) Cauterizar. *Criterio:* cambia luz por vida y se rechaza sin luz o con vida llena.
+- [x] **T027** (P0) Daño, armadura, crítico y resistencias. *Criterio:* tests con valores exactos.
+- [x] **T028** (P0) Estados con duración. *Criterio:* cada estado tiene test de inicio, efecto y final.
+- [x] **T029** (P0) Intérprete de efectos. *Criterio:* cada tipo de `Efecto` tiene test.
+- [x] **T030** (P0) Formas de puntería. *Criterio:* objetivo, línea, cono, área y cruz devuelven las casillas esperadas.
+- [x] **T031** (P0) Empujones y choques. *Criterio:* chocar daña; caer a una sima elimina.
+- [x] **T032** (P0) Superficies. *Criterio:* el fuego prende el aceite, el agua apaga el fuego.
+- [x] **T033** (P0) Disparadores de objetos y pasivas. *Criterio:* cada momento de disparo tiene test.
+- [x] **T034** (P0) Condiciones. *Criterio:* cada condición tiene test.
+- [x] **T035** (P0) Regla de oscuridad. *Criterio:* +30 % de daño recibido, golpe doble a desprevenidos y mejor botín.
+- [x] **T036** (P1) Botín por rareza y planta. *Criterio:* la rareza media sube a oscuras de forma medible.
+- [x] **T037** (P1) Equipar o fundir. *Criterio:* fundir da luz según rareza.
+- [x] **T038** (P1) Elección de talento al bajar. *Criterio:* siempre 3 opciones válidas y distintas, o renunciar por luz.
+- [x] **T039** (P1) Mejoras de habilidad. *Criterio:* niveles 1 a 3 con números mayores en cada uno.
+- [x] **T040** (P1) Mercader. *Criterio:* compra descuenta perlas y no permite deuda.
+- [x] **T041** (P1) Altar de pactos. *Criterio:* cada pacto muestra coste y beneficio antes de aceptar.
+- [x] **T042** (P1) Forja. *Criterio:* mejora una habilidad a elegir.
+- [x] **T043** (P1) Santuario. *Criterio:* ofrece vida o luz, no ambas.
+- [x] **T044** (P1) Vapor cíclico. *Criterio:* el aviso aparece un turno antes.
+- [x] **T045** (P1) Resucitar con reliquia. *Criterio:* funciona una sola vez.
+- [x] **T046** (P0) Fin de partida y resumen. *Criterio:* victoria y derrota registran causa, turnos y clase.
 
 ## Enemigos
 

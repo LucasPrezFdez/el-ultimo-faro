@@ -24,9 +24,11 @@ export const EQ = {
   vidaAlBajar: 0.1,
   luzFanal: 25,
   ascuas: [2, 3, 5],
-  marea: 120,
-  mareaJefe: 170,
+  marea: 170,
+  mareaJefe: 200,
   mareaRitmo: 3,
+  /** Turnos antes de la marea en que se revela la escalera. */
+  avisoMarea: 40,
   renunciaLuz: 25,
   fundir: { comun: 12, raro: 20, epico: 32, abisal: 40 },
   precio: { comun: 14, raro: 26, epico: 44, abisal: 40 },
