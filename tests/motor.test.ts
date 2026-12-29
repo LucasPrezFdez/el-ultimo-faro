@@ -828,7 +828,12 @@ describe('elecciones', () => {
     const j = sala();
     j.jug.farol = 0;
     j.cambiaVision();
-    j.nivel.rasgos.push({ tipo: 'cofre', p: este, usado: false });
+    j.nivel.rasgos.push({ tipo: 'cofre', p: este, usado: false }, { tipo: 'cofre', p: C - 1, usado: false });
+    // Apagar el farol en el último momento no basta.
+    j.actua({ t: 'mover', a: C - 1 });
+    expect(new Set(j.eleccion!.opciones.map((o) => o.ref?.id).filter(Boolean)).size).toBe(1);
+    j.actua({ t: 'elegir', i: j.eleccion!.opciones.length - 1 });
+    for (let k = 0; k < EQ.turnosVista; k++) j.actua({ t: 'esperar' });
     j.actua({ t: 'mover', a: este });
     expect(new Set(j.eleccion!.opciones.map((o) => o.ref?.id).filter(Boolean)).size).toBe(2);
     j.jug.luz = 10;

@@ -94,6 +94,7 @@ function paseo(j: Juego, azar: Azar, a: Afan, rumbo: Rumbo): Accion {
   const { jug: g, nivel: n } = j;
   const vida = g.vida / j.vidaMax();
   const mareaCerca = n.turnosAqui > n.marea - 25;
+  if (j.tiene(g, 'raices') || (j.tiene(g, 'lento') && g.movido)) return { t: 'esperar' };
   if (vida < a.curarse && g.luz > EQ.cauterizaLuz + a.luzMinima) return { t: 'cauterizar' };
   const explora = (): Accion | null => {
     const f = fronteras(j);
@@ -113,6 +114,8 @@ function paseo(j: Juego, azar: Azar, a: Afan, rumbo: Rumbo): Accion {
     const metas: number[] = [];
     for (const r of n.rasgos) {
       if (r.usado || !n.explorado[r.p]) continue;
+      // Junto al cofre, espera a que la vista se haga a la oscuridad.
+      if (r.tipo === 'cofre' && g.farol === 0 && j.oscuro() && !j.vistaHecha() && distancia(r.p, g.p) === 1) return { t: 'esperar' };
       if (r.tipo === 'cofre' && a.cofres) metas.push(r.p);
       else if (r.tipo === 'fanal' && g.luz < j.luzMax() - 18) metas.push(r.p);
       else if (r.tipo === 'santuario' && (vida < 0.62 || g.luz < j.luzMax() * 0.45)) metas.push(r.p);
@@ -274,6 +277,9 @@ class Pensador implements Bot {
   private farolPaseo(j: Juego): 0 | 1 | 2 {
     const f = j.jug.luz / j.luzMax();
     if (this.nivel === 'medio') return f > 0.25 ? 2 : 1;
+    // Con salud y sin nadie cerca, los cofres se buscan a oscuras.
+    const n = j.nivel;
+    if (j.jug.vida > j.vidaMax() * 0.6 && n.turnosAqui < 110 && n.rasgos.some((r) => r.tipo === 'cofre' && !r.usado && n.explorado[r.p] && distancia(r.p, j.jug.p) <= 9)) return 0;
     return f > 0.6 ? 2 : f > 0.12 ? 1 : 0;
   }
 
@@ -464,20 +470,23 @@ export interface ResultadoPartida {
   invalidas: number;
   causa: string;
   bloqueo: boolean;
+  motivos: string[];
 }
 /** Juega una partida entera y la devuelve terminada. */
 export function juega(j: Juego, bot: Bot): ResultadoPartida {
   let acciones = 0;
   let invalidas = 0;
+  const motivos: string[] = [];
   j.mudo = false;
   while (j.g.estado === 'jugando' && acciones < LIMITE_TURNOS) {
     const a = bot.decide(j);
     const s = j.actua(a);
     acciones++;
-    if (s.length === 1 && s[0]!.t === 'invalida') {
+    if (s[0]?.t === 'invalida') {
       invalidas++;
+      motivos.push(`${a.t}: ${s[0]!.motivo}`);
       j.actua({ t: 'esperar' });
     }
   }
-  return { gana: j.g.estado === 'victoria', piso: j.nivel.piso, turnos: j.g.turno, acciones, invalidas, causa: j.g.causa, bloqueo: j.g.estado === 'jugando' };
+  return { gana: j.g.estado === 'victoria', piso: j.nivel.piso, turnos: j.g.turno, acciones, invalidas, causa: j.g.causa, bloqueo: j.g.estado === 'jugando', motivos };
 }

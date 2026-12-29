@@ -343,6 +343,10 @@ export class Juego {
   oscuro(): boolean {
     return !this.vision().luz[this.jug.p];
   }
+  /** Lleva a oscuras lo bastante como para encontrar lo que la luz esconde. */
+  vistaHecha(): boolean {
+    return this.oscuro() && (this.jug.cont.vista ?? 0) >= EQ.turnosVista;
+  }
   private explora(): void {
     const { ve } = this.vision();
     const ex = this.nivel.explorado;
@@ -570,7 +574,7 @@ export class Juego {
     this.g.seres = this.g.seres.filter((x) => x !== s);
     if (s.estados.some((e) => e.e === 'quemado')) this.vis = null;
     if (s.bando === 'aliado') return;
-    const oscuro = this.oscuro();
+    const oscuro = this.vistaHecha();
     if (autor !== -3) {
       this.g.marcas.bajas++;
       // Las crías no dejan ascuas: dividir enemigos no da luz gratis.
@@ -1175,7 +1179,7 @@ export class Juego {
     const piso = this.g.nivel?.piso ?? 0;
     const jefe = esJefe(def);
     const al = bando === 'aliado' ? 1 + this.fijo('aliados') / 100 : 1;
-    const vida = Math.round(def.vida * (1 + EQ.vidaPorPiso * piso) * (elite ? 1.6 : 1) * (jefe ? EQ.vidaJefe : 1) * al);
+    const vida = Math.round(def.vida * (1 + (jefe ? EQ.vidaJefePorPiso : EQ.vidaPorPiso) * piso) * (elite ? 1.6 : 1) * (jefe ? EQ.vidaJefe : 1) * al);
     return {
       id: this.g.sigId++,
       def: def.id,
@@ -1183,7 +1187,7 @@ export class Juego {
       p,
       vida,
       vidaMax: vida,
-      ataque: Math.max(1, Math.round(def.dano * (1 + EQ.danoPorPiso * piso) * (elite ? 1.25 : 1) * al)),
+      ataque: Math.max(1, Math.round(def.dano * (1 + (jefe ? EQ.danoJefePorPiso : EQ.danoPorPiso) * piso) * (elite ? 1.25 : 1) * al)),
       armadura: (def.armadura ?? 0) + (def.armadura ? Math.floor(piso / 4) : 0),
       escudo: 0,
       estados: [],
@@ -1416,7 +1420,7 @@ export class Juego {
     switch (r.tipo) {
       case 'cofre': {
         r.usado = true;
-        const oscuro = this.oscuro();
+        const oscuro = this.vistaHecha();
         this.g.marcas.cofres++;
         this.emite({ t: 'cofre', p: r.p });
         this.daPerlas(this.azar.entero(2, 4) + Math.floor(this.nivel.piso / 4));
@@ -1534,7 +1538,7 @@ export class Juego {
   }
 
   private ofreceBotin(cuantos: number, buena: boolean): void {
-    const oscuro = this.oscuro() && !buena;
+    const oscuro = this.vistaHecha() && !buena;
     const ids: string[] = [];
     for (let i = 0; i < cuantos; i++) ids.push(this.eligeObjeto(null, oscuro, buena, ids));
     this.g.pendientes.push(this.eleccionBotin(ids));
@@ -1806,7 +1810,10 @@ export class Juego {
     g.turno++;
     this.nivel.turnosAqui++;
     this.enFase = true;
-    if (this.oscuro()) g.marcas.turnosOscuro++;
+    if (this.oscuro()) {
+      g.marcas.turnosOscuro++;
+      j.cont.vista = (j.cont.vista ?? 0) + 1;
+    } else j.cont.vista = 0;
     for (const bando of ['aliado', 'enemigo'] as const) {
       for (const s of [...g.seres]) {
         if (s.bando !== bando || s.vida <= 0) continue;

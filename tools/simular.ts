@@ -39,6 +39,7 @@ interface Ficha extends Encargo {
   turnos: number;
   invalidas: number;
   bloqueo: boolean;
+  motivos: string[];
   causa: string;
   bajas: number;
   luz: number;
@@ -55,7 +56,7 @@ if (!isMainThread) {
     const j = Juego.nueva(e.semilla, e.clase);
     const r = juega(j, creaBot(e.nivel, e.semilla));
     const m = j.g.marcas;
-    const f: Ficha = { ...e, gana: r.gana, piso: r.piso, turnos: r.turnos, invalidas: r.invalidas, bloqueo: r.bloqueo, causa: r.causa, bajas: m.bajas, luz: Math.round(m.luzGastada), oscuro: m.turnosOscuro, objetos: m.objetos, habilidades: j.jug.habilidades.map((h) => h.id), usos: m.usos };
+    const f: Ficha = { ...e, gana: r.gana, piso: r.piso, turnos: r.turnos, invalidas: r.invalidas, bloqueo: r.bloqueo, motivos: r.motivos, causa: r.causa, bajas: m.bajas, luz: Math.round(m.luzGastada), oscuro: m.turnosOscuro, objetos: m.objetos, habilidades: j.jug.habilidades.map((h) => h.id), usos: m.usos };
     parentPort!.postMessage(f);
   }
 } else {
@@ -93,6 +94,9 @@ if (!isMainThread) {
     const l = fichas.filter((f) => f.nivel === nv);
     const g = l.filter((f) => f.gana);
     console.log(`\n${nv}: ${pct(g.length, l.length)} victorias · turnos al ganar ${media(g.map((f) => f.turnos)).toFixed(0)} · bloqueos ${l.filter((f) => f.bloqueo).length} · acciones inválidas ${l.reduce((a, f) => a + f.invalidas, 0)}`);
+    const mot = new Map<string, number>();
+    for (const f of l) for (const x of f.motivos) mot.set(x, (mot.get(x) ?? 0) + 1);
+    if (mot.size) console.log(`  motivos: ${[...mot].map(([x, y]) => `${x} ${y}`).join(', ')}`);
     for (const c of clases) {
       const k = l.filter((f) => f.clase === c);
       const v = k.filter((f) => f.gana).length;
