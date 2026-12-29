@@ -3,7 +3,7 @@ import type { DefClase } from '../nucleo/tipos.ts';
 export const CLASES: DefClase[] = [
   {
     id: 'farero', nombre: 'Farero', sabor: 'Treinta años subiendo aceite. Ahora toca bajarlo.',
-    rasgo: 'Con el farol pleno gana ataque y armadura.',
+    rasgo: 'Con el farol pleno gana +2 de ataque y +1 de armadura.',
     vida: 62, luz: 110, ataque: 7, mods: {}, modsSi: [{ si: 'plena', mods: { ataque: 2, armadura: 1 } }],
     tipoGolpe: 'fisico', habilidades: ['far_destello', 'far_guardia'], arma: 'maza_torrero',
   },
@@ -15,7 +15,7 @@ export const CLASES: DefClase[] = [
   },
   {
     id: 'buzo', nombre: 'Buzo', sabor: 'Bajo la escafandra, solo su respiración.',
-    rasgo: 'Lleva armadura y ni el agua ni la marea le afectan.',
+    rasgo: 'Lleva 2 de armadura. El agua no le moja y, mientras le quede luz, la marea no le hiere.',
     vida: 72, luz: 90, ataque: 6, mods: { armadura: 2 },
     tipoGolpe: 'fisico', habilidades: ['buz_embate', 'buz_presion'], arma: 'llave_escafandra', inmune: ['agua'],
   },
@@ -27,7 +27,7 @@ export const CLASES: DefClase[] = [
   },
   {
     id: 'contrabandista', nombre: 'Contrabandista', sabor: 'Conoce cada escalón que cruje.',
-    rasgo: 'A oscuras no recibe daño extra; más crítico, sigilo y botín.',
+    rasgo: 'A oscuras no recibe daño extra. +12 % de crítico, le detectan a una casilla menos y encuentra mejor botín.',
     vida: 50, luz: 90, ataque: 6, mods: { critico: 12, sigilo: 1, botin: 20 },
     tipoGolpe: 'fisico', habilidades: ['con_punalada', 'con_humo'], arma: 'navaja_muelle', inmune: ['danoOscuro'],
   },

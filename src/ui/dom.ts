@@ -40,11 +40,16 @@ export function rellena(el: HTMLElement, firma: string, hijos: () => Hijo[]): vo
 export function dibujo(tam: number, pinta: (ctx: CanvasRenderingContext2D, tam: number) => void, clase = ''): HTMLCanvasElement {
   const c = h('canvas', { clase: `dibujo ${clase}`, 'aria-hidden': 'true' });
   const d = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
-  c.width = c.height = Math.round(tam * d);
-  c.style.width = c.style.height = `${tam / 16}rem`;
+  // Sombreros, armas y halos sobresalen: el lienzo lleva margen y se compensa en la maqueta.
+  const aire = tam * 0.3;
+  c.width = c.height = Math.round((tam + aire * 2) * d);
+  c.style.width = c.style.height = `${(tam + aire * 2) / 16}rem`;
+  c.style.margin = `${-aire / 16}rem`;
+  c.style.pointerEvents = 'none';
   const ctx = c.getContext('2d');
   if (ctx) {
     ctx.scale(d, d);
+    ctx.translate(aire, aire);
     pinta(ctx, tam);
   }
   return c;
