@@ -590,6 +590,154 @@ try {
     await cj.close();
   }
 
+  // ── Guardias, faro del día, páginas, cámaras y finales ──
+  for (const [n, viewport, escala] of [['escritorio', { width: 1366, height: 768 }, 1], ['escritorio-150', { width: 1366, height: 768 }, 1.5], ['movil', { width: 390, height: 844 }, 1], ['movil-150', { width: 390, height: 844 }, 1.5]] as const) {
+    const cv = await nav.newContext({ viewport, locale: 'es-ES', hasTouch: viewport.width < 500, permissions: ['clipboard-read', 'clipboard-write'] });
+    const f = await cv.newPage();
+    vigila(f, `novedades ${n}`);
+    await f.addInitScript((e) => {
+      localStorage.setItem('faro:ajustes', JSON.stringify({ escalaTexto: e, consejos: false }));
+      if (!localStorage.getItem('faro:progreso')) localStorage.setItem('faro:progreso', JSON.stringify({ clases: { farero: { partidas: 9, victorias: 3, mejorPlanta: 15, guardia: 3, elegida: 2 }, buzo: { partidas: 1, victorias: 0, mejorPlanta: 4 } }, paginas: [0, 5, 6], tutorial: true }));
+    }, escala);
+    await f.goto(url, { waitUntil: 'load' });
+    const cabe = async (que: string, raiz: string) => {
+      await f.waitForTimeout(250);
+      const x = await desbordes(f, raiz);
+      comprueba(x.length === 0, `${n}: ${que} cabe a lo ancho ${x.join('; ')}`);
+      await foto(f, `50-${que.normalize('NFD').replace(/[^a-zA-Z]+/g, '').toLowerCase()}-${n}`);
+    };
+    const guardia = () => f.evaluate(() => window.__faro!.juego()!.g.guardia ?? 0);
+    const progreso = () => f.evaluate(() => JSON.parse(localStorage.getItem('faro:progreso')!));
+    // Quien no ha ganado con una clase no puede elegir guardia.
+    await f.getByRole('button', { name: /Nueva guardia/ }).click();
+    comprueba((await f.locator('#guardia').inputValue()) === '2' && (await f.locator('#guardia option').count()) === 4, `${n}: el selector recuerda el grado y ofrece los abiertos`);
+    await f.locator('#c-buzo').check({ force: true });
+    comprueba((await f.locator('#guardia').count()) === 0, `${n}: sin victoria no hay guardias que elegir`);
+    await f.locator('#c-farero').check({ force: true });
+    await f.locator('#guardia').selectOption('3');
+    comprueba((await f.locator('#guardia-reglas li').count()) === 3, `${n}: la guardia 3 lista sus tres reglas`);
+    await cabe('guardias', '.clases');
+    await f.fill('#semilla', '7');
+    await f.getByRole('button', { name: 'Empezar a bajar' }).click();
+    await f.waitForSelector('.partida');
+    comprueba((await guardia()) === 3 && (await f.locator('.planta-guardia').isVisible()), `${n}: la guardia se aplica y se ve al jugar`);
+    // Página: se lee sin parar la partida.
+    await f.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      j.g.seres = [];
+      const q = [1, -1, 21, -21].map((d) => j.jug.p + d).find((x) => j.libre(x))!;
+      j.nivel.suelo = [{ p: q, tipo: 'pagina', n: 14 }];
+      j.refresca();
+    });
+    await f.waitForTimeout(250);
+    await foto(f, `51-hoja-suelo-${n}`);
+    await f.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      window.__faro!.actua({ t: 'mover', a: j.nivel.suelo[0]!.p });
+    });
+    await f.waitForTimeout(1300);
+    await f.evaluate(() => window.__faro!.actua({ t: 'esperar' }));
+    // Donde la nota cae sobre los botones, seguir jugando sí la quita.
+    const queda = await f.locator('.aviso-pagina').count();
+    comprueba(queda === (n === 'movil-150' ? 0 : 1) && (await f.locator('.dialogo').count()) === 0, `${n}: la página se lee en un aviso que no interrumpe`);
+    comprueba((await f.locator('[role="log"]').textContent())!.split('La almeja grande').length === 2, `${n}: el lector de pantalla recibe la página una vez`);
+    comprueba((await progreso()).paginas.includes(14), `${n}: la página queda guardada`);
+    const fuera = async (que: string, clase: string) => {
+      const a = (await f.locator(clase).boundingBox())!;
+      const o = (await f.locator('.ojo').boundingBox())!;
+      const libre = a.y >= o.y + o.height - 1 || a.x + a.width <= o.x + 1;
+      comprueba(libre && a.y + a.height <= viewport.height && a.x >= 0, `${n}: ${que} no tapa el tablero`);
+    };
+    if (queda) {
+      await foto(f, `51-pagina-${n}`);
+      await fuera('la página', '.aviso-pagina');
+      await f.locator('.aviso-pagina').click();
+    }
+    // Cámara con cofre abisal.
+    await f.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      const l = [1, -1, 21, -21].map((d) => j.jug.p + d).filter((x) => j.libre(x));
+      j.nivel.camara = { tipo: 'relicario', casillas: [l[0]!], vista: false };
+      const q = [1, -1, 21, -21].map((d) => l[0]! + d).find((x) => x !== j.jug.p && j.libre(x));
+      if (q !== undefined) j.nivel.rasgos.push({ tipo: 'cofre', p: q, usado: false, abisal: true });
+      j.refresca();
+      window.__faro!.actua({ t: 'mover', a: l[0]! });
+    });
+    await f.waitForTimeout(400);
+    await foto(f, `52-camara-${n}`);
+    comprueba(((await f.locator('.aviso-camara').textContent()) ?? '').startsWith('Relicario a oscuras'), `${n}: al entrar en una cámara se dice cuál es`);
+    await fuera('el rótulo de la cámara', '.aviso-camara');
+    // La guardia también consta en la pausa.
+    await f.keyboard.press('Escape');
+    await f.locator('.pausa-guardia summary').click();
+    await cabe('pausa', '.dialogo');
+    await f.keyboard.press('Escape');
+    const enciende = (parte: number) =>
+      f.evaluate((parte) => {
+        const j = window.__faro!.juego()!;
+        j.g.seres = [];
+        j.nivel.piso = 14;
+        j.jug.p = j.nivel.salida;
+        j.jug.luz = j.luzMax() * parte;
+        window.__faro!.actua({ t: 'bajar' });
+      }, parte);
+    await enciende(1);
+    await f.waitForSelector('.final', { timeout: 8000 });
+    await cabe('final pleno', '.final-hoja');
+    comprueba((await f.locator('.final h1').textContent()) === 'Se hizo la luz' && (await f.locator('.final-guardia').textContent())!.includes('guardia 4'), `${n}: con el depósito lleno, un final y la guardia siguiente abierta`);
+    comprueba((await progreso()).clases.farero.guardia === 4, `${n}: ganar en la guardia 3 abre la 4`);
+    await f.getByRole('button', { name: 'Repetir la guardia 3' }).click();
+    await f.waitForSelector('.partida');
+    comprueba((await guardia()) === 3, `${n}: repetir conserva el grado`);
+    await enciende(0.2);
+    await f.waitForSelector('.final', { timeout: 8000 });
+    await cabe('final tenue', '.final-hoja');
+    comprueba((await f.locator('.final h1').textContent()) === 'Queda una llama', `${n}: con poca luz, el otro final`);
+    await f.getByRole('button', { name: 'Menú', exact: true }).click();
+    // Códice y hoja de servicio.
+    await f.getByRole('button', { name: 'Códice', exact: true }).click();
+    await f.getByRole('button', { name: 'Cuaderno', exact: true }).click();
+    comprueba((await f.locator('.codice-casilla').count()) === 20 && (await f.locator('.codice-casilla.por-ver').count()) === 16, `${n}: el cuaderno enseña las 20 páginas y cuáles faltan`);
+    comprueba((await f.getByRole('button', { name: 'Página sin encontrar, Fosa Abisal' }).count()) === 4, `${n}: las que faltan dicen de qué zona son`);
+    await f.getByRole('button', { name: 'Diario del ingeniero' }).click();
+    comprueba((await f.locator('.pagina-texto').textContent())!.startsWith('La almeja grande'), `${n}: la página se relee en el códice`);
+    await cabe('cuaderno', '.dialogo');
+    await f.keyboard.press('Escape');
+    await f.getByRole('button', { name: 'Hoja de servicio', exact: true }).click();
+    await cabe('servicio', '.dialogo');
+    await f.keyboard.press('Escape');
+    // Faro del día.
+    await f.getByRole('button', { name: /^Faro del día/ }).click();
+    await cabe('dia', '.dialogo');
+    await f.locator('.dialogo').getByRole('button', { name: 'Empezar a bajar' }).click();
+    await f.waitForSelector('.partida');
+    const primera = await f.evaluate(() => [window.__faro!.juego()!.g.semilla, window.__faro!.juego()!.jug.clase].join());
+    // La marca se guarda aunque se vuelva a cargar la página a media partida.
+    await f.reload({ waitUntil: 'load' });
+    await f.getByRole('button', { name: /^Continuar/ }).click();
+    await f.waitForSelector('.partida');
+    await f.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      while (j.eleccion) window.__faro!.actua({ t: 'elegir', i: j.eleccion.opciones.length - 1 });
+      j.jug.vida = 1;
+      j.jug.estados.push({ e: 'veneno', turnos: 9, pot: 50 });
+      window.__faro!.actua({ t: 'esperar' });
+    });
+    await f.waitForSelector('.final', { timeout: 8000 });
+    await cabe('final del dia', '.final-hoja');
+    await f.getByRole('button', { name: 'Copiar resultado' }).click();
+    await f.waitForTimeout(150);
+    const copiado = await f.evaluate(() => navigator.clipboard.readText());
+    comprueba(copiado.startsWith('El Último Faro, faro del') && copiado.includes('Planta 1 de 15') && !/https?:/.test(copiado), `${n}: el resultado del día se copia`);
+    await f.getByRole('button', { name: 'Repetir este faro' }).click();
+    await f.waitForSelector('.partida');
+    comprueba((await f.evaluate(() => [window.__faro!.juego()!.g.semilla, window.__faro!.juego()!.jug.clase].join())) === primera, `${n}: repetir el faro del día da la misma torre`);
+    await f.reload({ waitUntil: 'load' });
+    comprueba((await f.getByRole('button', { name: /^Faro del día/ }).textContent())!.includes('Planta 1 de 15'), `${n}: el menú enseña la mejor marca del día`);
+    await cabe('menu', '.menu-hoja');
+    await cv.close();
+  }
+
   // ── Ampliación ── Cada clic cae en la casilla que se ve, también en los bordes.
   for (const [n, viewport] of [['escritorio', { width: 1366, height: 768 }], ['móvil', { width: 390, height: 844 }]] as const) {
     const cz = await nav.newContext({ viewport, locale: 'es-ES' });

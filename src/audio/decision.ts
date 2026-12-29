@@ -170,6 +170,13 @@ export function decide(lista: readonly Suceso[], j: Juego, elites: ReadonlySet<n
       case 'objeto':
         pon(`objeto_${objeto(s.id).rareza}`);
         break;
+      case 'camara':
+        pon('camara');
+        subtitulos.add('[Eco de una sala cerrada]');
+        break;
+      case 'pagina':
+        pon('pagina');
+        break;
       case 'reliquia':
         pon('reliquia');
         break;

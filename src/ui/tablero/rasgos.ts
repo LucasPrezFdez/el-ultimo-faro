@@ -18,6 +18,10 @@ export function pintaRasgo(ctx: Ctx, r: Rasgo, c: number, t: number): void {
   switch (r.tipo) {
     case 'cofre': {
       const ab = r.usado;
+      if (r.abisal) {
+        cofreAbisal(ctx, c, t, ab);
+        break;
+      }
       ctx.fillStyle = '#3a2212';
       ctx.fillRect(e(0.12), e(0.4), e(0.76), e(0.46));
       ctx.fillStyle = ab ? '#70451f' : '#a5672d';
@@ -206,6 +210,78 @@ export function pintaRasgo(ctx: Ctx, r: Rasgo, c: number, t: number): void {
   ctx.restore();
 }
 
+/** Concha negra con espinas y un ojo por cerradura: se distingue por la forma, no solo por el color. */
+function cofreAbisal(ctx: Ctx, c: number, t: number, abierto: boolean): void {
+  const e = (x: number) => x * c;
+  if (!abierto) {
+    const g = ctx.createRadialGradient(e(0.5), e(0.52), e(0.1), e(0.5), e(0.52), e(0.62));
+    g.addColorStop(0, `rgba(126,240,214,${0.42 + Math.sin(t * 2) * 0.1})`);
+    g.addColorStop(1, 'rgba(126,240,214,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(e(-0.1), e(-0.1), e(1.2), e(1.2));
+  }
+  ctx.lineWidth = Math.max(1.5, e(0.045));
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = abierto ? '#4f7f7a' : '#7ef0d6';
+  ctx.fillStyle = abierto ? '#1b1830' : '#2a2150';
+  ctx.beginPath();
+  ctx.moveTo(e(0.1), e(0.84));
+  // Cinco espinas; abierto, solo queda la valva de abajo.
+  const alto = abierto ? 0.56 : 0.12;
+  for (const [x, y] of [[0.06, 0.5], [0.2, 0.52], [0.24, 0.22], [0.38, 0.32], [0.5, 0], [0.62, 0.32], [0.76, 0.22], [0.8, 0.52], [0.94, 0.5]] as const) ctx.lineTo(e(x), e(abierto ? Math.max(alto, y + 0.1) : alto + y * 0.8));
+  ctx.lineTo(e(0.9), e(0.84));
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  if (abierto) return;
+  ctx.fillStyle = '#e9fff8';
+  ctx.beginPath();
+  ctx.moveTo(e(0.27), e(0.6));
+  ctx.quadraticCurveTo(e(0.5), e(0.38), e(0.73), e(0.6));
+  ctx.quadraticCurveTo(e(0.5), e(0.8), e(0.27), e(0.6));
+  ctx.fill();
+  ctx.fillStyle = '#140d2b';
+  ctx.beginPath();
+  ctx.ellipse(e(0.5), e(0.595), e(0.05), e(0.095), 0, 0, TAU);
+  ctx.fill();
+}
+/** Hoja suelta con la esquina doblada, en una casilla de lado `c`. */
+export function pintaPagina(ctx: Ctx, c: number): void {
+  const e = (x: number) => x * c;
+  ctx.save();
+  ctx.translate(e(0.5), e(0.5));
+  ctx.rotate(-0.17);
+  ctx.translate(e(-0.5), e(-0.5));
+  ctx.beginPath();
+  ctx.moveTo(e(0.27), e(0.17));
+  ctx.lineTo(e(0.6), e(0.17));
+  ctx.lineTo(e(0.75), e(0.32));
+  ctx.lineTo(e(0.75), e(0.82));
+  ctx.lineTo(e(0.27), e(0.82));
+  ctx.closePath();
+  ctx.fillStyle = '#f2e2b8';
+  ctx.fill();
+  ctx.strokeStyle = '#3f2c12';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(1, e(0.04));
+  ctx.stroke();
+  ctx.fillStyle = '#c3a468';
+  ctx.beginPath();
+  ctx.moveTo(e(0.6), e(0.17));
+  ctx.lineTo(e(0.6), e(0.32));
+  ctx.lineTo(e(0.75), e(0.32));
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  for (const [y, x] of [[0.42, 0.67], [0.52, 0.62], [0.62, 0.67], [0.72, 0.5]] as const) {
+    ctx.moveTo(e(0.35), e(y));
+    ctx.lineTo(e(x), e(y));
+  }
+  ctx.strokeStyle = '#6b4a22';
+  ctx.stroke();
+  ctx.restore();
+}
 export function pintaSuelto(ctx: Ctx, s: EnSuelo, c: number, t: number): void {
   const e = (x: number) => x * c;
   const y = Math.sin(t * 2.4 + s.p) * e(0.03);
@@ -229,6 +305,13 @@ export function pintaSuelto(ctx: Ctx, s: EnSuelo, c: number, t: number): void {
     ctx.beginPath();
     ctx.roundRect(e(0.34), e(0.38), e(0.32), e(0.36), e(0.08));
     ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  if (s.tipo === 'pagina') {
+    ctx.save();
+    ctx.translate(0, y);
+    pintaPagina(ctx, c);
     ctx.restore();
     return;
   }

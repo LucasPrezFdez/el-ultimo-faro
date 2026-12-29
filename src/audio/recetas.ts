@@ -73,6 +73,10 @@ export const RECETAS = {
   objeto_epico: R(3, 0.5, campana(587, 0.5, 0.24, 0, 2), campana(740, 0.5, 0.22, 0.09, 2), campana(880, 0.6, 0.22, 0.18, 2), campana(1175, 1, 0.22, 0.27, 2)),
   objeto_abisal: R(3, 0.65, tono('sawtooth', 73, 69, 1.1, 0.26, { atq: 0.12, filtro: { tipo: 'lowpass', f: [180, 950], q: 6 } }), campana(554, 0.9, 0.17, 0.15, 1.41), campana(784, 0.9, 0.14, 0.35, 1.41)),
   perlas: R(1, 0.3, campana(1568, 0.14, 0.16, 0, 1.5), campana(1976, 0.18, 0.15, 0.06, 1.5), campana(1760, 0.2, 0.12, 0.13, 1.5)),
+  // Una sala grande que responde: el golpe de la puerta y tres ecos graves cada vez más lejos.
+  camara: R(3, 0.85, ruido(420, 130, 0.22, 0.4), campana(147, 1.1, 0.3, 0.06, 1.41), campana(147, 1, 0.17, 0.42, 1.41), campana(147, 0.9, 0.09, 0.78, 1.41), ruido(180, 300, 1.1, 0.16, { en: 0.15, atq: 0.5, q: 4 })),
+  // Papel que se despega del suelo y se desdobla.
+  pagina: R(3, 0.12, ruido(5200, 2600, 0.09, 0.3, { atq: 0.01, q: 0.7 }), ruido(3300, 6400, 0.16, 0.26, { en: 0.13, atq: 0.05, q: 0.9 }), ruido(1500, 700, 0.06, 0.24, { en: 0.33 }), tono('triangle', 494, 440, 0.3, 0.1, { en: 0.3, atq: 0.04 })),
   reliquia: R(0, 0.4, tono('triangle', 1319, 1319, 0.12, 0.15), tono('triangle', 1976, 1976, 0.2, 0.12, { en: 0.05 })),
 
   // Habilidades por familia

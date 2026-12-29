@@ -1,6 +1,8 @@
 // Pantallas fuera del tablero: menú, clase, códice, opciones, ayuda y final.
 import { CLASES, clase, defSer, ENEMIGOS, esJefe, HABILIDADES, habilidad, JEFES, objeto, OBJETOS } from '../datos/catalogo.ts';
+import { PAGINAS } from '../datos/cuaderno.ts';
 import { semillaDeTexto } from '../nucleo/azar.ts';
+import { GUARDIAS, MAX_GUARDIA } from '../nucleo/guardias.ts';
 import { BIOMAS } from '../nucleo/mapa.ts';
 import type { Juego } from '../nucleo/motor.ts';
 import { PLANTAS, type Clase, type Hueco, type Partida } from '../nucleo/tipos.ts';
@@ -9,11 +11,14 @@ import { EQ } from '../nucleo/equilibrio.ts';
 import { AJUSTES_BASE, type Ajustes } from './ajustes.ts';
 import type { App } from './app.ts';
 import { abreDialogo, cedeTeclado, confirma } from './dialogo.ts';
-import { h } from './dom.ts';
+import { diaDe, faroDelDia, fechaLarga, fechaLocal, marcaDe, resumenDia, textoCompartir } from './dia.ts';
+import { dibujo, h } from './dom.ts';
 import { fichaHabilidad, ESTILO, fichaObjeto, iconoHabilidad, iconoObjeto, NOMBRE_HUECO, NOMBRE_RAREZA, resumenClase, retratoClase, retratoSer } from './fichas.ts';
+import { finalDe } from './finales.ts';
 import { cargaPartida, guardaPartida, importa } from './guardado.ts';
 import { ESTADOS, NOMBRE_BIOMA } from './narrador.ts';
-import { LOGROS } from './progreso.ts';
+import { abreGuardia, LOGROS } from './progreso.ts';
+import { pintaPagina } from './tablero/rasgos.ts';
 import { asigna, ORDENES, rotulo, teclaDe, teclaPara } from './teclas.ts';
 import { plural } from './texto.ts';
 import { torre } from './torre.ts';
@@ -21,7 +26,8 @@ import { torre } from './torre.ts';
 export interface Navega {
   menu: () => void;
   clases: () => void;
-  empieza: (c: Clase, semilla: number) => void;
+  /** `dia`: fecha del faro del día, si es uno. */
+  empieza: (c: Clase, semilla: number, guardia?: number, dia?: string) => void;
   continua: (g: Partida) => void;
   tutorial: () => void;
 }
@@ -31,10 +37,10 @@ export function pantallaMenu(app: App, nav: Navega): HTMLElement {
   const { partida, aviso } = cargaPartida(app.almacen);
   if (aviso) setTimeout(() => app.avisa(aviso, 'aviso-malo', 7000), 300);
   const nuevo = !app.progreso.tutorial && !Object.keys(app.progreso.clases).length && !partida;
-  const empezar = async () => {
-    if (partida && !(await confirma('Empezar de cero', `Tienes una partida en la planta ${partida.nivel.piso + 1}. Si empiezas otra, se pierde.`, 'Empezar otra'))) return;
-    nav.clases();
-  };
+  const puedo = async () => !partida || (await confirma('Empezar de cero', `Tienes una partida en la planta ${partida.nivel.piso + 1}. Si empiezas otra, se pierde.`, 'Empezar otra'));
+  const empezar = async () => void ((await puedo()) && nav.clases());
+  const hoy = fechaLocal();
+  const dia = app.progreso.dias[hoy];
   const entrada = (t: string, sub: string, f: () => void, clase = '', inicial = false) => h('li', {}, h('button', { type: 'button', clase: `entrada ${clase}`, 'data-inicial': inicial, onclick: () => (app.sonido.interfaz('elegir'), f()) }, h('span', { texto: t }), sub ? h('small', { texto: sub }) : null));
   return h(
     'main',
@@ -51,6 +57,7 @@ export function pantallaMenu(app: App, nav: Navega): HTMLElement {
         partida ? entrada('Continuar', `${clase(partida.jugador.clase).nombre}, planta ${partida.nivel.piso + 1}`, () => nav.continua(partida), 'entrada-principal', true) : null,
         nuevo ? entrada('Aprender el oficio', 'Una planta guiada, cinco minutos', nav.tutorial, 'entrada-principal', true) : null,
         entrada('Nueva guardia', partida || nuevo ? '' : 'Elegir quién hace la guardia', () => void empezar(), partida || nuevo ? '' : 'entrada-principal', !partida && !nuevo),
+        entrada('Faro del día', dia ? resumenDia(dia) : clase(faroDelDia(hoy).clase).nombre, () => abreDia(app, nav, puedo)),
         nuevo ? null : entrada('Aprender el oficio', '', nav.tutorial),
         entrada('Códice', '', () => abreCodice(app)),
         entrada('Hoja de servicio', '', () => abreEstadisticas(app)),
@@ -62,6 +69,30 @@ export function pantallaMenu(app: App, nav: Navega): HTMLElement {
   );
 }
 
+/** El de hoy, con la mejor marca de este navegador. */
+function abreDia(app: App, nav: Navega, puedo: () => Promise<boolean>): void {
+  const hoy = fechaLocal();
+  const d = faroDelDia(hoy);
+  const m = app.progreso.dias[hoy];
+  const dlg = abreDialogo({
+    titulo: 'Faro del día',
+    clase: 'papel dialogo-corto',
+    contenido: [
+      h('div', { clase: 'dia' }, retratoClase(d.clase, 84), h('div', {}, h('p', { clase: 'dia-fecha', texto: fechaLarga(hoy) }), h('h3', { texto: clase(d.clase).nombre }), h('p', { texto: resumenDia(m) }))),
+      h('p', { texto: 'La misma torre y la misma clase para quien juegue hoy, sin reglas de guardia. Puedes repetirlo; se guarda tu mejor marca.' }),
+    ],
+    pie: [
+      m ? boton('Copiar resultado', () => void copiaTexto(app, textoCompartir(hoy, m), 'Resultado copiado.'), 'boton-tinta') : null,
+      boton(m ? 'Repetirlo' : 'Empezar a bajar', () => void puedo().then((si) => {
+        if (!si) return;
+        dlg.cierra();
+        nav.empieza(d.clase, d.semilla, 0, hoy);
+      }), 'boton-tinta-principal', { 'data-inicial': true }),
+    ],
+  });
+}
+const nombreGuardia = (n: number): string => (n ? `Guardia ${n}: ${GUARDIAS[n - 1]!.nombre}` : 'Guardia ordinaria');
+
 export function pantallaClases(app: App, nav: Navega): HTMLElement {
   let elegida: Clase = (Object.entries(app.progreso.clases).sort((a, b) => b[1].partidas - a[1].partidas)[0]?.[0] as Clase) ?? 'farero';
   const detalle = h('div', { clase: 'clases-detalle', 'aria-live': 'polite' });
@@ -71,8 +102,31 @@ export function pantallaClases(app: App, nav: Navega): HTMLElement {
     const m = app.progreso.clases[c.id];
     return h('div', { clase: 'clase' }, r, h('label', { for: `c-${c.id}` }, retratoClase(c.id, 84), h('span', { clase: 'clase-nombre', texto: c.nombre }), h('small', { clase: 'clase-dificultad', texto: ESTILO[c.id].dificultad }), h('small', { texto: m ? `${plural(m.victorias, 'victoria')} de ${m.partidas}` : 'Sin estrenar' })));
   });
+  let guardia = 0;
+  const reglas = h('div', { id: 'guardia-reglas', 'aria-live': 'polite' });
+  const zona = h('section', { clase: 'clases-guardia' });
+  const pintaReglas = (abiertas: number) => {
+    const sigue = GUARDIAS[abiertas];
+    reglas.replaceChildren(
+      h('ul', { clase: 'reglas' }, ...(guardia ? GUARDIAS.slice(0, guardia).map((x) => h('li', {}, x.texto)) : [h('li', { texto: 'La torre tal como es, sin reglas añadidas.' })])),
+      h('p', { clase: 'pista', texto: sigue ? `${app.ajustes.ayuda < 1 ? 'En modo sereno no se abren guardias. ' : ''}Gana en ${abiertas ? `la guardia ${abiertas}` : 'la ordinaria'} para abrir «${sigue.nombre}».` : 'Tienes todas las guardias abiertas.' }),
+    );
+  };
+  const pintaGuardia = (c: Clase) => {
+    const m = app.progreso.clases[c];
+    const abiertas = m?.guardia ?? 0;
+    guardia = m?.elegida ?? 0;
+    const s = h('select', { id: 'guardia', 'aria-describedby': 'guardia-reglas', onchange: () => ((guardia = s.selectedIndex), pintaReglas(abiertas)) }, ...Array.from({ length: abiertas + 1 }, (_, i) => h('option', { value: String(i), selected: i === guardia }, nombreGuardia(i))));
+    zona.replaceChildren(
+      ...(abiertas
+        ? [h('label', { for: 'guardia', texto: 'Guardia con esta clase' }), s, reglas]
+        : [h('p', { clase: 'pista', texto: app.ajustes.ayuda < 1 ? 'En modo sereno no se abren guardias más duras.' : `Gana una vez con esta clase y se abre la primera de ${MAX_GUARDIA} guardias, cada una con una regla más dura.` })]),
+    );
+    pintaReglas(abiertas);
+  };
   const pon = (c: Clase) => {
     elegida = c;
+    pintaGuardia(c);
     detalle.replaceChildren(h('h2', { texto: clase(c).nombre }), h('p', { clase: 'sabor', texto: clase(c).sabor }), resumenClase(c));
   };
   pon(elegida);
@@ -80,7 +134,7 @@ export function pantallaClases(app: App, nav: Navega): HTMLElement {
     const t = semilla.value.trim();
     const n = t === '' ? Math.floor(Math.random() * 1e9) : /^\d{1,10}$/.test(t) ? Number(t) >>> 0 : semillaDeTexto(t.toLowerCase());
     app.sonido.interfaz('elegir');
-    nav.empieza(elegida, n);
+    nav.empieza(elegida, n, guardia);
   };
   return h(
     'main',
@@ -88,6 +142,7 @@ export function pantallaClases(app: App, nav: Navega): HTMLElement {
     h('header', { clase: 'pantalla-cabeza' }, boton('Volver', nav.menu, 'boton-menor'), h('h1', { texto: '¿Quién hace la guardia?' }), boton('Ayuda', () => abreAyuda(app), 'boton-menor')),
     h('form', { clase: 'clases-cuerpo', onsubmit: (e: Event) => (e.preventDefault(), baja()) },
       h('fieldset', { clase: 'clases-lista' }, h('legend', { clase: 'solo-lector', texto: 'Clase' }), ...radios),
+      zona,
       detalle,
       h('div', { clase: 'clases-pie' }, h('label', { for: 'semilla' }, 'Semilla ', semilla), app.ajustes.ayuda < 1 ? h('p', { clase: 'pista', texto: `Modo sereno: recibes el ${app.ajustes.ayuda * 100} % del daño.` }) : null, h('button', { clase: 'boton boton-principal', type: 'submit' }, 'Empezar a bajar')),
     ),
@@ -98,6 +153,10 @@ export function pantallaFinal(app: App, j: Juego, nav: Navega): HTMLElement {
   const g = j.g;
   const m = g.marcas;
   const gana = g.estado === 'victoria';
+  const final = gana ? finalDe(j) : null;
+  const guardia = g.guardia ?? 0;
+  const dia = diaDe(g, Object.keys(app.progreso.dias));
+  const repite = dia ? () => nav.empieza(g.jugador.clase, g.semilla, 0, dia) : () => nav.empieza(g.jugador.clase, Math.floor(Math.random() * 1e9), guardia);
   const favorita = Object.entries(m.usos).sort((a, b) => b[1] - a[1])[0];
   const nombre = (id: string) => (HABILIDADES.some((x) => x.id === id) ? habilidad(id).nombre : objeto(id).nombre);
   const datos: [string, string][] = [
@@ -111,22 +170,24 @@ export function pantallaFinal(app: App, j: Juego, nav: Navega): HTMLElement {
     ['Luz gastada', String(Math.round(m.luzGastada))],
     ['Turnos a oscuras', String(m.turnosOscuro)],
     ...(favorita ? ([['Lo más usado', `${nombre(favorita[0])} (${favorita[1]})`]] as [string, string][]) : []),
-    ['Semilla', String(g.semilla)],
+    ...(guardia ? ([['Guardia', `${guardia}, ${GUARDIAS[guardia - 1]!.nombre}`]] as [string, string][]) : []),
+    ...(dia ? ([['Faro del día', fechaLarga(dia)], ['Mejor marca del día', resumenDia(app.progreso.dias[dia])]] as [string, string][]) : ([['Semilla', String(g.semilla)]] as [string, string][])),
     ...(g.ayuda < 1 ? ([['Modo sereno', `daño recibido al ${g.ayuda * 100} %`]] as [string, string][]) : []),
   ];
   return h(
     'main',
     { clase: `final ${gana ? 'final-victoria' : 'final-derrota'}` },
-    h('div', { clase: 'menu-torre' }, torre(g.nivel.piso, gana)),
+    h('div', { clase: 'menu-torre' }, torre(final?.id === 'tenue' ? -1 : g.nivel.piso, final?.id)),
     h(
       'div',
       { clase: 'final-hoja papel' },
       h('p', { clase: 'final-clase', texto: clase(g.jugador.clase).nombre }),
-      h('h1', { texto: gana ? 'Se hizo la luz' : 'Se apagó el farol' }),
-      h('p', { clase: 'final-texto', texto: gana ? 'La lámpara del fondo prende. Arriba, en la superficie, alguien ve por primera vez en años un resplandor bajo el agua y cambia el rumbo.' : 'La torre sigue hundiéndose. Mañana habrá otra guardia.' }),
+      h('h1', { texto: final?.titulo ?? 'Se apagó el farol' }),
+      h('p', { clase: 'final-texto', texto: final?.texto ?? 'La torre sigue hundiéndose. Mañana habrá otra guardia.' }),
+      abreGuardia(g) && h('p', { clase: 'final-guardia' }, h('b', { texto: `Tienes abierta la guardia ${guardia + 1}, «${GUARDIAS[guardia]!.nombre}». ` }), GUARDIAS[guardia]!.texto),
       h('dl', { clase: 'final-datos' }, ...datos.map(([k, v]) => h('div', {}, h('dt', { texto: k }), h('dd', { texto: v })))),
       h('div', { clase: 'final-equipo' }, ...[g.jugador.arma, g.jugador.abrigo, g.jugador.farolObj, ...g.jugador.reliquias].filter((x): x is string => !!x).map((id) => h('span', { clase: `hueco rareza-${objeto(id).rareza}`, title: objeto(id).nombre, role: 'img', 'aria-label': objeto(id).nombre }, iconoObjeto(id, 30))), ...g.jugador.habilidades.map((x) => h('span', { clase: 'hueco', title: `${habilidad(x.id).nombre}, nivel ${x.nivel}`, role: 'img', 'aria-label': habilidad(x.id).nombre }, iconoHabilidad(x.id, 30)))),
-      h('div', { clase: 'final-botones' }, boton('Repetir con la misma clase', () => nav.empieza(g.jugador.clase, Math.floor(Math.random() * 1e9)), 'boton-tinta-principal', { 'data-inicial': true }), boton('Otra clase', nav.clases, 'boton-tinta'), boton('Menú', nav.menu, 'boton-tinta'), boton('Ayuda', () => abreAyuda(app), 'boton-tinta')),
+      h('div', { clase: 'final-botones' }, boton(dia ? 'Repetir este faro' : guardia ? `Repetir la guardia ${guardia}` : 'Repetir con la misma clase', repite, 'boton-tinta-principal', { 'data-inicial': true }), dia && boton('Copiar resultado', () => void copiaTexto(app, textoCompartir(dia, marcaDe(g)), 'Resultado copiado.'), 'boton-tinta'), boton('Otra clase', nav.clases, 'boton-tinta'), boton('Menú', nav.menu, 'boton-tinta'), boton('Ayuda', () => abreAyuda(app), 'boton-tinta')),
     ),
   );
 }
@@ -137,8 +198,8 @@ export function abreCodice(app: App): void {
   const p = app.progreso;
   const detalle = h('div', { clase: 'codice-detalle', 'aria-live': 'polite' }, h('p', { clase: 'pista', texto: 'Elige una entrada. Las que faltan se completan jugando.' }));
   const lista = h('div', { clase: 'codice-lista' });
-  const casilla = (visto: boolean, etiqueta: string, dib: () => HTMLElement, ficha: () => HTMLElement) =>
-    h('button', { type: 'button', clase: `codice-casilla ${visto ? '' : 'por-ver'}`, 'aria-label': visto ? etiqueta : 'Sin descubrir', title: visto ? etiqueta : 'Sin descubrir', onclick: () => detalle.replaceChildren(ficha()) }, dib());
+  const casilla = (visto: boolean, etiqueta: string, dib: () => HTMLElement, ficha: () => HTMLElement, falta = 'Sin descubrir') =>
+    h('button', { type: 'button', clase: `codice-casilla ${visto ? '' : 'por-ver'}`, 'aria-label': visto ? etiqueta : falta, title: visto ? etiqueta : falta, onclick: () => detalle.replaceChildren(ficha()) }, dib());
   const SOMBRA = '#8f7a4c';
   /** Se conoce por etapas: verlo, vencerlo y vencerlo cinco veces (a un jefe basta con una). */
   const fichaSer = (id: string) => {
@@ -174,6 +235,11 @@ export function abreCodice(app: App): void {
         return grupo(t, l.filter((x) => p.habilidades.includes(x.id)).length, l.length, l.map((x) => casilla(p.habilidades.includes(x.id), x.nombre, () => iconoHabilidad(x.id, 36), () => (p.habilidades.includes(x.id) ? fichaHabilidad(x.id, 1) : oculto('Por aprender', `Talento ${x.tipo === 'activa' ? 'activo' : 'pasivo'}`, 'Se ofrece al bajar de planta.')))));
       }),
   };
+  vistas.Cuaderno = () =>
+    BIOMAS.map((b) => {
+      const l = PAGINAS.map((x, n) => ({ ...x, n, si: p.paginas.includes(n) })).filter((x) => x.bioma === b);
+      return grupo(NOMBRE_BIOMA[b], l.filter((x) => x.si).length, l.length, l.map((x) => casilla(x.si, x.firma, () => dibujo(44, pintaPagina), () => (x.si ? h('article', { clase: 'ficha-cosa' }, h('h3', { texto: x.firma }), h('p', { clase: 'ficha-tipo', texto: NOMBRE_BIOMA[b] }), h('p', { clase: 'pagina-texto', texto: x.texto })) : oculto('Una página perdida', NOMBRE_BIOMA[b], 'Está en el suelo de alguna planta de esta zona.')), `Página sin encontrar, ${NOMBRE_BIOMA[b]}`)));
+    });
   const pestanas = Object.keys(vistas).map((t, i) => h('button', { type: 'button', clase: 'pestana', 'aria-pressed': String(i === 0), 'data-inicial': i === 0, onclick: () => pon(t) }, t));
   const pon = (t: string) => {
     for (const b of pestanas) b.setAttribute('aria-pressed', String(b.textContent === t));
@@ -192,7 +258,7 @@ export function abreEstadisticas(app: App): void {
     titulo: 'Hoja de servicio',
     clase: 'papel dialogo-ancho',
     contenido: [
-      h('table', { clase: 'tabla' }, h('thead', {}, h('tr', {}, ...['Clase', 'Partidas', 'Victorias', 'Mejor planta'].map((t) => h('th', { scope: 'col', texto: t })))), h('tbody', {}, ...CLASES.map((c) => { const m = p.clases[c.id]; return h('tr', {}, h('th', { scope: 'row', texto: c.nombre }), ...[m?.partidas ?? 0, m?.victorias ?? 0, m?.mejorPlanta ?? '—'].map((v) => h('td', { texto: String(v) }))); }))),
+      h('table', { clase: 'tabla' }, h('thead', {}, h('tr', {}, ...['Clase', 'Partidas', 'Victorias', 'Mejor planta'].map((t) => h('th', { scope: 'col', texto: t })))), h('tbody', {}, ...CLASES.map((c) => { const m = p.clases[c.id]; return h('tr', {}, h('th', { scope: 'row' }, c.nombre, m?.guardia ? h('small', { texto: `Guardia ${m.guardia} abierta` }) : null), ...[m?.partidas ?? 0, m?.victorias ?? 0, m?.mejorPlanta ?? '—'].map((v) => h('td', { texto: String(v) }))); }))),
       h('p', { clase: 'totales', texto: `En total: ${n(p.totales.bajas)} enemigos vencidos, ${n(p.totales.cofres)} cofres abiertos, ${n(p.totales.turnos)} turnos y ${n(p.totales.luz)} de luz gastada.${p.totales.victoriaRapida ? ` Victoria más rápida: ${n(p.totales.victoriaRapida)} turnos.` : ''}` }),
       h('h3', { clase: 'grupo-titulo' }, 'Logros ', h('small', { texto: `${hechos} de ${LOGROS.length}` })),
       h('ul', { clase: 'logros', tabindex: '0', 'aria-label': 'Logros' }, ...LOGROS.map((l) => { const [v, meta] = l.mide(p, null); const si = !!p.logros[l.id]; return h('li', { clase: si ? 'logro logro-hecho' : 'logro' }, h('strong', { texto: l.nombre }), h('span', { texto: l.texto }), h('small', { texto: si ? 'Conseguido' : meta > 1 && v > 0 ? `${n(Math.min(v, meta))} de ${n(meta)}` : 'Pendiente' })); })),
@@ -319,6 +385,7 @@ export function abreAyuda(app: App): void {
         bloque('La luz', 'Ver, golpear, usar talentos y curarte gastan el mismo depósito. Golpear cuesta 1. Sin luz puedes seguir golpeando, con la mitad de fuerza.', `Farol pleno: alcance ${EQ.farolRadio[2]}, gasta ${gasto(2)} por turno. Tenue: alcance ${EQ.farolRadio[1]}, gasta ${gasto(1)}. Apagado: no gasta. Subir el farol cuesta 1; bajarlo es gratis, y ninguna de las dos cosas consume turno.`, 'La recuperas con ascuas de enemigos, aceite, fanales, al bajar de planta y fundiendo objetos.'),
         bloque('Las intenciones', 'Un enemigo iluminado enseña lo que hará en su próximo turno. Los golpes seguidos aciertan si sigues a su alcance. Los golpes fijados caen en las casillas marcadas, estés o no, y también hieren a otros enemigos.'),
         bloque('A oscuras', `Estás a oscuras si ninguna luz toca tu casilla. No ves intenciones y recibes un ${Math.round((EQ.danoOscuro - 1) * 100)} % más, y si te quedas mucho acuden enemigos. A cambio te detectan más tarde, tu golpe a un desprevenido hace el doble y, tras ${EQ.turnosVista} turnos a oscuras, los cofres dan a elegir entre dos objetos mejores.`),
+        bloque('Cámaras, páginas y guardias', 'Algunas plantas esconden una cámara: una sala pequeña con premio y con su propio peligro. Al entrar se dice cuál es. El cofre con espinas y un ojo da a elegir como si llevaras rato a oscuras.', 'En el suelo puede haber páginas del cuaderno de guardia. Se leen al pasar y quedan en el códice.', 'Al ganar con una clase se le abre una guardia más dura, que se elige antes de empezar.'),
         bloque('La marea', 'Pasado un tiempo el agua cubre la planta, de lo más lejano hacia la escalera. Hiere cada turno.'),
         h('section', {}, h('h3', { texto: 'Estados' }), h('dl', { clase: 'ayuda-estados' }, ...Object.values(ESTADOS).map((e) => h('div', {}, h('dt', { texto: e.nombre }), h('dd', { texto: e.texto(0).replace(/Pierde 0 de vida/, 'Pierde vida').replace(/Recupera 0 de vida/, 'Recupera vida').replace(/\+0 de/, 'Más').replace(/un 0 % más/, 'más') }))))),
         h('section', {}, h('h3', { texto: 'Teclas' }), h('dl', { clase: 'ayuda-teclas' }, ...ORDENES.filter((o) => !/^(hab|con)[2-6]$/.test(o.id)).map((o) => h('div', {}, h('dt', {}, h('kbd', { texto: o.id === 'hab1' ? `${t('hab1')} a ${t('hab6')}` : o.id === 'con1' ? `${t('con1')} a ${t('con6')}` : t(o.id) })), h('dd', { texto: o.id === 'hab1' ? 'Talentos; repite para confirmar' : o.id === 'con1' ? 'Consumibles' : o.nombre }))))),
@@ -352,12 +419,12 @@ function abreImportar(app: App, nav: Navega): void {
     ],
   });
 }
-/** Copia al portapapeles; si no se puede, enseña el texto para copiarlo a mano. */
-export async function copiaTexto(app: App, t: string): Promise<void> {
+/** Copia al portapapeles y lo avisa con `hecho`; si no se puede, enseña el texto para copiarlo a mano. */
+export async function copiaTexto(app: App, t: string, hecho: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(t);
-    app.avisa('Partida copiada. Pégala en «Traer una partida» en otro equipo.');
+    app.avisa(hecho);
   } catch {
-    abreDialogo({ titulo: 'Copia este texto', contenido: [h('textarea', { rows: '8', readonly: true, 'data-inicial': true, 'aria-label': 'Texto de la partida' }, t)] });
+    abreDialogo({ titulo: 'Copia este texto', contenido: [h('textarea', { rows: '8', readonly: true, 'data-inicial': true, 'aria-label': 'Texto para copiar' }, t)] });
   }
 }

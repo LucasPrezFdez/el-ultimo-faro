@@ -6,6 +6,7 @@ import { hayDialogo, teclaAyuda } from './ui/dialogo.ts';
 import { guardaPartida } from './ui/guardado.ts';
 import { abreAyuda, pantallaClases, pantallaFinal, pantallaMenu, type Navega } from './ui/menus.ts';
 import { PantallaPartida } from './ui/partida.ts';
+import { estrena } from './ui/progreso.ts';
 import { ordenDe, teclaDe } from './ui/teclas.ts';
 import { creaTutorial } from './ui/tutorial.ts';
 
@@ -42,8 +43,10 @@ const nav: Navega = {
     app.sonido.ambiente(null, false, 0.7);
   },
   clases: () => app.muestra(pantallaClases(app, nav), salir),
-  empieza: (c, semilla) => {
-    const j = Juego.nueva(semilla, c, app.ajustes.ayuda);
+  empieza: (c, semilla, guardia = 0, dia) => {
+    const j = Juego.nueva(semilla, c, app.ajustes.ayuda, guardia);
+    estrena(app.progreso, c, guardia, dia);
+    app.guardaProgreso();
     guardaPartida(app.almacen, j.g);
     juega(j);
   },

@@ -6,8 +6,10 @@ function s(t: string, a: Record<string, string | number>, ...hijos: Element[]): 
   e.append(...hijos);
   return e;
 }
-/** `planta` 0..14 marca dónde estás; −1 = ninguna. `encendida` prende la lámpara del fondo. */
-export function torre(planta: number, encendida = false): SVGElement {
+/** `planta` 0..14 marca dónde estás; −1 = ninguna. `lampara` prende la del fondo, del todo o apenas. */
+export function torre(planta: number, lampara?: 'plena' | 'tenue'): SVGElement {
+  const encendida = lampara === 'plena';
+  const tenue = lampara === 'tenue';
   const W = 420;
   const arriba = 150;
   const alto = 42;
@@ -56,13 +58,26 @@ export function torre(planta: number, encendida = false): SVGElement {
   // La lámpara, abajo del todo
   svg.append(
     s('path', { d: `M${cx - 62} ${fondo} h124 l-10 14 h-104 Z`, fill: '#b98b3e' }),
-    s('rect', { x: cx - 40, y: fondo + 14, width: 80, height: 50, fill: encendida ? '#ffe2a0' : '#14313a', stroke: '#b98b3e', 'stroke-width': 3 }),
+    s('rect', { x: cx - 40, y: fondo + 14, width: 80, height: 50, fill: encendida ? '#ffe2a0' : tenue ? '#3a2c1c' : '#14313a', stroke: '#b98b3e', 'stroke-width': 3 }),
     s('path', { d: `M${cx - 13} ${fondo + 14} v50 M${cx + 13} ${fondo + 14} v50`, stroke: '#b98b3e', 'stroke-width': 2 }),
     s('path', { d: `M${cx - 46} ${fondo + 64} h92 l-46 34 Z`, fill: '#8a6529' }),
     s('rect', { x: -900, y: arriba, width: 2220, height: 1400 - arriba, fill: 'url(#tHondo)' }),
   );
+  if (tenue) {
+    // Una llama, la escalera que sube desde debajo y, muy al fondo, la otra luz.
+    let d = `M${cx - 78} ${fondo + 170}`;
+    for (let i = 0; i < 6; i++) d += ' v-11 h26';
+    svg.append(
+      s('circle', { cx, cy: fondo + 42, r: 96, fill: 'url(#tHalo)', opacity: 0.55, class: 'torre-aqui' }),
+      s('path', { d: `M${cx} ${fondo + 22} q13 17 0 32 q-13 -15 0 -32 Z`, fill: '#ffd27a' }),
+      s('path', { d, fill: 'none', stroke: '#c79a55', 'stroke-width': 3, opacity: 0.75 }),
+      s('circle', { cx: cx - 118, cy: fondo + 158, r: 30, fill: 'url(#tHalo)', opacity: 0.5 }),
+      s('circle', { cx: cx - 118, cy: fondo + 158, r: 2.5, fill: '#fff3d2' }),
+    );
+  }
   if (encendida) {
     svg.append(
+      s('path', { d: `M${cx - 24} ${fondo + 70} L${cx - 330} ${fondo + 620} H${cx + 330} L${cx + 24} ${fondo + 70} Z`, fill: '#ffd27a', opacity: 0.2 }),
       s('path', { d: `M${cx + 30} ${fondo + 38} L900 ${fondo - 190} V${fondo + 300} Z`, fill: 'url(#tHaz)' }),
       s('path', { d: `M${cx - 30} ${fondo + 38} L-480 ${fondo - 190} V${fondo + 300} Z`, fill: '#ffd27a', opacity: 0.16 }),
       s('circle', { cx, cy: fondo + 38, r: 170, fill: 'url(#tHalo)' }),

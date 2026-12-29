@@ -1,13 +1,20 @@
 // Lo que queda entre partidas: códice, estadísticas, logros y consejos vistos.
 import { CLASES, ENEMIGOS, HABILIDADES, JEFES, OBJETOS } from '../datos/catalogo.ts';
+import { PAGINAS } from '../datos/cuaderno.ts';
+import { MAX_GUARDIA } from '../nucleo/guardias.ts';
 import type { Clase, Partida, Suceso } from '../nucleo/tipos.ts';
 import { PLANTAS } from '../nucleo/tipos.ts';
+import { diaDe, esFecha, marcaDe, mejor, type MarcaDia } from './dia.ts';
 import { CLAVES, type Almacen } from './guardado.ts';
 
 export interface MarcaClase {
   partidas: number;
   victorias: number;
   mejorPlanta: number; // 1..15
+  /** Grado más alto que se puede elegir, 0..8. */
+  guardia: number;
+  /** El último que se eligió. */
+  elegida: number;
 }
 export interface Progreso {
   enemigos: Record<string, number>; // id → veces derrotado (0 = solo visto)
@@ -18,12 +25,20 @@ export interface Progreso {
   logros: Record<string, string>; // id → fecha
   consejos: string[];
   tutorial: boolean;
+  /** Páginas del cuaderno encontradas, por su número. */
+  paginas: number[];
+  /** Faros del día empezados: fecha → mejor marca, o null si no se ha acabado ninguno. */
+  dias: Record<string, MarcaDia | null>;
 }
 export const progresoNuevo = (): Progreso => ({
   enemigos: {}, objetos: [], habilidades: [], clases: {},
   totales: { bajas: 0, turnos: 0, cofres: 0, luz: 0, victoriaRapida: 0 },
-  logros: {}, consejos: [], tutorial: false,
+  logros: {}, consejos: [], tutorial: false, paginas: [], dias: {},
 });
+/** Días que se recuerdan: basta para acabar uno empezado ayer. */
+const DIAS = 7;
+/** Un grado de guardia legible, o el de por defecto. */
+const grado = (v: unknown, d: number): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= MAX_GUARDIA ? (v as number) : d);
 
 export function cargaProgreso(a: Almacen): Progreso {
   const p = progresoNuevo();
@@ -37,7 +52,11 @@ export function cargaProgreso(a: Almacen): Progreso {
     p.habilidades = textos(x.habilidades);
     for (const c of CLASES) {
       const m = (obj(x.clases) as Progreso['clases'])[c.id];
-      if (m && [m.partidas, m.victorias, m.mejorPlanta].every(Number.isFinite)) p.clases[c.id] = m;
+      if (m && [m.partidas, m.victorias, m.mejorPlanta].every(Number.isFinite)) {
+        // Guardado de antes de las guardias: quien ya había ganado abre la primera.
+        const guardia = grado(m.guardia, m.victorias > 0 ? 1 : 0);
+        p.clases[c.id] = { partidas: m.partidas, victorias: m.victorias, mejorPlanta: m.mejorPlanta, guardia, elegida: Math.min(guardia, grado(m.elegida, 0)) };
+      }
     }
     for (const k of Object.keys(p.totales) as (keyof Progreso['totales'])[]) {
       const v = (obj(x.totales) as Progreso['totales'])[k];
@@ -46,6 +65,12 @@ export function cargaProgreso(a: Almacen): Progreso {
     for (const [k, v] of Object.entries(obj(x.logros))) if (typeof v === 'string') p.logros[k] = v;
     p.consejos = textos(x.consejos);
     p.tutorial = x.tutorial === true;
+    if (Array.isArray(x.paginas)) p.paginas = [...new Set(x.paginas)].filter((n) => Number.isInteger(n) && n >= 0 && n < PAGINAS.length);
+    for (const [k, v] of Object.entries(obj(x.dias) as Progreso['dias'])) {
+      if (!esFecha(k)) continue;
+      const vale = v && Number.isInteger(v.planta) && v.planta >= 1 && v.planta <= PLANTAS && Number.isInteger(v.turnos) && v.turnos >= 0;
+      p.dias[k] = vale ? { planta: v.planta, turnos: v.turnos, victoria: v.victoria === true, sereno: v.sereno === true } : null;
+    }
   } catch {
     /* progreso ilegible: se empieza de cero */
   }
@@ -141,6 +166,9 @@ export function anota(p: Progreso, g: Partida, sucesos: readonly Suceso[], fecha
       p.enemigos[s.def] = (p.enemigos[s.def] ?? 0) + 1;
       p.totales.bajas++;
     } else if (s.t === 'cofre') p.totales.cofres++;
+    else if (s.t === 'pagina') {
+      if (!p.paginas.includes(s.n)) p.paginas.push(s.n);
+    }
     else if (s.t === 'fin') cierra(p, g);
   }
   return nuevosLogros(p, g, fecha);
@@ -155,15 +183,28 @@ export function nuevosLogros(p: Progreso, g: Partida | null, fecha: string): Log
   return nuevos;
 }
 function cierra(p: Progreso, g: Partida): void {
-  const c = (p.clases[g.jugador.clase] ??= { partidas: 0, victorias: 0, mejorPlanta: 0 });
+  const c = (p.clases[g.jugador.clase] ??= { partidas: 0, victorias: 0, mejorPlanta: 0, guardia: 0, elegida: 0 });
   c.partidas++;
   c.mejorPlanta = Math.max(c.mejorPlanta, Math.min(PLANTAS, g.nivel.piso + 1));
   p.totales.turnos += g.turno;
   p.totales.luz += Math.round(g.marcas.luzGastada);
+  const dia = diaDe(g, Object.keys(p.dias));
+  if (dia) p.dias[dia] = mejor(p.dias[dia] ?? null, marcaDe(g));
+  if (abreGuardia(g)) c.guardia = Math.max(c.guardia, (g.guardia ?? 0) + 1);
   if (g.estado === 'victoria') {
     c.victorias++;
     p.totales.victoriaRapida = p.totales.victoriaRapida ? Math.min(p.totales.victoriaRapida, g.turno) : g.turno;
   }
+}
+/** Ganar en un grado abre el siguiente, salvo en modo sereno. */
+export const abreGuardia = (g: Partida): boolean => g.estado === 'victoria' && g.ayuda >= 1 && (g.guardia ?? 0) < MAX_GUARDIA;
+/** Al empezar se recuerda el grado elegido para esa clase o, si es un faro del día, su fecha. */
+export function estrena(p: Progreso, c: Clase, guardia: number, dia?: string): void {
+  const m = p.clases[c];
+  if (dia) {
+    p.dias[dia] ??= null;
+    for (const f of Object.keys(p.dias).sort().slice(0, -DIAS)) delete p.dias[f];
+  } else if (m) m.elegida = guardia;
 }
 /** Abandonar cuenta como partida, no como derrota en combate. */
 export function abandona(p: Progreso, g: Partida): void {

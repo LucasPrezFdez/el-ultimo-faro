@@ -13,6 +13,8 @@ interface Nota {
   ms: number;
 }
 const LOGRO = 'aviso-logro';
+/** Hay que leerlas con calma: seguir jugando no las quita. */
+const DURAN = new Set([LOGRO, 'aviso-pagina']);
 
 export class App {
   almacen: Almacen = almacenDelNavegador();
@@ -99,6 +101,10 @@ export class App {
   /** Nota visible unos segundos; también se anuncia. Solo hay una a la vez. */
   avisa(texto: string, clase = '', ms = 2600): void {
     this.anuncia(texto);
+    this.rotula(texto, clase, ms);
+  }
+  /** Como `avisa`, para lo que el lector de pantalla ya recibe por otro lado. */
+  rotula(texto: string, clase = '', ms = 2600): void {
     const n = { texto, clase, ms };
     if (clase === LOGRO && (this.nota || hayDialogo())) this.cola.push(n);
     else {
@@ -106,9 +112,9 @@ export class App {
       this.poneNota(n);
     }
   }
-  /** Al jugar se retira la nota, salvo que acabe de salir o sea un logro. */
-  cierraNota(): void {
-    if (this.nota && this.nota.de.clase !== LOGRO && performance.now() - this.nota.desde > 1200) {
+  /** Al jugar se retira la nota, salvo que acabe de salir o sea de las que duran. `estorba`: tapa los botones y solo se quedan los logros. */
+  cierraNota(estorba = false): void {
+    if (this.nota && (estorba ? this.nota.de.clase !== LOGRO : !DURAN.has(this.nota.de.clase)) && performance.now() - this.nota.desde > 1200) {
       this.quitaNota();
       this.siguienteNota();
     }
