@@ -239,8 +239,14 @@ button.hueco:hover, button.con:hover { background: var(--noche3); }
 .aviso { background: #050f13f2; border: 1px solid var(--linea); border-radius: 3px; padding: 0.45rem 0.95rem; animation: cae 0.18s ease-out; text-align: center; }
 /* En partida los avisos van a la esquina libre que deja el círculo. */
 @media (min-width: 861px) { body:has(.partida) .avisos { left: 17.1rem; top: 0.6rem; translate: none; width: 13.5rem; justify-items: start; } body:has(.partida-tutorial) .avisos { top: 6.4rem; } body:has(.partida) .aviso { text-align: left; font-size: 0.94rem; } }
-@media (max-width: 860px) { body:has(.partida) .avisos { top: 9.4rem; } body:has(.partida-tutorial) .avisos { top: auto; bottom: 14.5rem; } }
-.aviso-consejo { background: var(--papel); color: var(--tinta); border-color: var(--laton2); text-align: left; }
+/* En vertical, bajo el tablero si hay hueco. Si no, el consejo tapa las órdenes antes que el tablero; se quita tocándolo. */
+@media (max-width: 860px) {
+  body:has(.partida) .avisos { top: 9.4rem; }
+  body:has(.partida[data-hueco='si']) .avisos { top: auto; bottom: var(--sobre-mando, 12rem); }
+  body:has(.partida[data-hueco='no']) .avisos:has(.aviso-consejo) { top: auto; bottom: 0.4rem; }
+  body:has(.partida-tutorial) .avisos { top: auto; bottom: 14.5rem; }
+}
+.aviso-consejo { background: var(--papel); color: var(--tinta); border-color: var(--laton2); text-align: left; pointer-events: auto; cursor: pointer; }
 .aviso-logro { background: var(--laton); color: #1f1403; border-color: #ffe0a0; font-weight: 600; }
 .aviso-malo { border-color: var(--sangre); }
 @keyframes cae { from { transform: translateY(-0.7rem); opacity: 0; } }
@@ -381,7 +387,7 @@ summary { cursor: pointer; font-family: var(--titulos); font-size: 1.12rem; }
   .farol-modos { grid-area: modos; } .farol-modo { min-height: 2.5rem; font-size: 0.86rem; }
   .zona-cauterizar { grid-area: caut; display: flex; } .boton-cauterizar { flex-direction: column; width: 5.9rem; height: 100%; gap: 0.1rem; padding: 0.2rem; font-size: 0.92rem; } .boton-cauterizar kbd { display: none; } .boton-cauterizar small { margin: 0; font-size: 0.72rem; line-height: 1.15; }
   .zona-estados { grid-area: est; } .zona-estados .estados { flex-wrap: nowrap; overflow: auto hidden; } .estado { white-space: nowrap; }
-  .centro { padding: 0.2rem 0; }
+  .centro { padding: 0.2rem 0; } .hueco-tablero { place-items: start center; }
   .guia { padding: 0.5rem 0.8rem; font-size: 0.92rem; line-height: 1.3; }
   .mando { gap: 0.4rem; padding: 0.1rem 0.45rem 0.5rem; }
   .habs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.28rem; } .hab { min-height: 4.4rem; padding-top: 0.55rem; } .hab kbd, .orden kbd { display: none; } .hab-nombre { font-size: 0.66rem; }

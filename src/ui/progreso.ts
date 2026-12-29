@@ -51,11 +51,38 @@ export function cargaProgreso(a: Almacen): Progreso {
   }
   return p;
 }
-export function guardaProgreso(a: Almacen, p: Progreso): void {
+export function guardaProgreso(a: Almacen, p: Progreso): boolean {
   try {
     a.setItem(CLAVES.progreso, JSON.stringify(p));
+    return true;
   } catch {
-    /* sin almacén */
+    return false;
+  }
+}
+/**
+ * El progreso compartido entre pestañas. Antes de cada lectura mira si otra lo ha
+ * cambiado; como se modifica y se guarda sin pausas, ninguna pisa a la otra.
+ */
+export class LibroProgreso {
+  private a: Almacen;
+  private datos: Progreso;
+  private texto: string | null;
+  constructor(a: Almacen) {
+    this.a = a;
+    this.texto = a.getItem(CLAVES.progreso);
+    this.datos = cargaProgreso(a);
+  }
+  lee(): Progreso {
+    const t = this.a.getItem(CLAVES.progreso);
+    if (t !== this.texto) {
+      this.texto = t;
+      this.datos = cargaProgreso(this.a);
+    }
+    return this.datos;
+  }
+  guarda(): void {
+    // Si no hay sitio, lo nuevo sigue en memoria y se reintenta la próxima vez.
+    if (guardaProgreso(this.a, this.datos)) this.texto = this.a.getItem(CLAVES.progreso);
   }
 }
 

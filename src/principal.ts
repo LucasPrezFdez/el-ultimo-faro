@@ -49,6 +49,7 @@ const nav: Navega = {
   tutorial: () => juega(creaTutorial(), true),
 };
 nav.menu();
+if (app.almacen.temporal) app.avisa('Este navegador no deja guardar: la partida y el progreso se perderán al cerrar la pestaña.', 'aviso-malo', 9000);
 
 // Solo para las pruebas automáticas: se activa con ?prueba en la dirección.
 if (new URLSearchParams(location.search).has('prueba')) {

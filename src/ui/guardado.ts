@@ -1,27 +1,31 @@
 // Persistencia. Recibe el almacén para poder probarse sin navegador.
-import { existe } from '../datos/catalogo.ts';
-import { Juego, VERSION } from '../nucleo/motor.ts';
-import { CASILLAS, PLANTAS, type Partida } from '../nucleo/tipos.ts';
+import { ALIADOS, CLASES, ENEMIGOS, HABILIDADES, JEFES, objeto, OBJETOS, PACTOS } from '../datos/catalogo.ts';
+import { Juego, MAX_CONSUMIBLES, MAX_RELIQUIAS, VERSION } from '../nucleo/motor.ts';
+import { CASILLAS, PLANTAS, S, T, type AccionOpcion, type Hueco, type Partida } from '../nucleo/tipos.ts';
 import { AJUSTES_BASE, type Ajustes } from './ajustes.ts';
+import { ESTADOS, NOMBRE_BIOMA, RASGOS } from './narrador.ts';
 import { sanea } from './teclas.ts';
 
 export interface Almacen {
   getItem(k: string): string | null;
   setItem(k: string, v: string): void;
   removeItem(k: string): void;
+  /** Solo dura lo que la pestaña. */
+  temporal?: true;
 }
 export const CLAVES = { partida: 'faro:partida', copia: 'faro:partida:copia', danada: 'faro:partida:danada', ajustes: 'faro:ajustes', progreso: 'faro:progreso' } as const;
 
 /** Almacén en memoria: si el navegador bloquea localStorage el juego sigue. */
 export function almacenMemoria(): Almacen {
   const m = new Map<string, string>();
-  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
+  return { temporal: true, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
 }
-export function almacenDelNavegador(): Almacen {
+/** Basta con poder leer: aunque esté lleno, lo ya guardado sigue ahí. */
+export function almacenDelNavegador(dame: () => Almacen = () => localStorage): Almacen {
   try {
-    localStorage.setItem('faro:prueba', '1');
-    localStorage.removeItem('faro:prueba');
-    return localStorage;
+    const a = dame();
+    a.getItem(CLAVES.partida);
+    return a;
   } catch {
     return almacenMemoria();
   }
@@ -32,7 +36,70 @@ export const MIGRACIONES: Record<number, (g: Record<string, unknown>) => Record<
 
 const esObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const entero = (x: unknown, min: number, max: number) => typeof x === 'number' && Number.isInteger(x) && x >= min && x <= max;
-const finito = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
+const finito = (x: unknown, min = -1e9): x is number => typeof x === 'number' && Number.isFinite(x) && x >= min;
+const casilla = (x: unknown) => entero(x, 0, CASILLAS - 1);
+const lista = (x: unknown, vale: (y: unknown) => boolean): x is unknown[] => Array.isArray(x) && x.every(vale);
+const de = (l: readonly { id: string }[]) => {
+  const ids = new Set(l.map((x) => x.id));
+  return (x: unknown) => typeof x === 'string' && ids.has(x);
+};
+const esHabilidad = de(HABILIDADES);
+const esObjeto = de(OBJETOS);
+const esPacto = de(PACTOS);
+const esSer = de([...ENEMIGOS, ...JEFES, ...ALIADOS]);
+const esClase = de(CLASES);
+const enHueco = (x: unknown, ...huecos: Hueco[]) => esObjeto(x) && huecos.includes(objeto(x as string).hueco);
+const TERRENO_MAX = Math.max(...Object.values(T));
+const SUPERFICIE_MAX = Math.max(...Object.values(S));
+
+const esEstado = (x: unknown) => esObj(x) && Object.hasOwn(ESTADOS, x.e as string) && finito(x.turnos) && finito(x.pot);
+const esVenta = (x: unknown) => esObj(x) && esObjeto(x.objeto) && finito(x.precio, 0);
+const esRasgo = (x: unknown) => esObj(x) && Object.hasOwn(RASGOS, x.tipo as string) && casilla(x.p) && typeof x.usado === 'boolean' && (x.venta === undefined || lista(x.venta, esVenta));
+const enSuelo = (x: unknown) => esObj(x) && casilla(x.p) && (x.tipo === 'objeto' ? esObjeto(x.id) : (x.tipo === 'perlas' || x.tipo === 'aceite') && finito(x.n, 0));
+const esIntencion = (x: unknown) => esObj(x) && ['nada', 'mover', 'habilidad'].includes(x.tipo as string) && entero(x.hab, -1, 99) && lista(x.casillas, casilla) && finito(x.en) && finito(x.objetivo);
+const serEntero = (x: unknown): boolean =>
+  esObj(x) &&
+  (x.bando === 'enemigo' || x.bando === 'aliado') &&
+  casilla(x.p) &&
+  finito(x.vida, 1) &&
+  finito(x.vidaMax, 1) &&
+  [x.id, x.visto, x.turnos].every((n) => finito(n)) &&
+  [x.ataque, x.armadura, x.escudo].every((n) => finito(n, 0)) &&
+  entero(x.alerta, 0, 2) &&
+  entero(x.fase, 0, 9) &&
+  lista(x.estados, esEstado) &&
+  lista(x.recargas, (n) => finito(n)) &&
+  esIntencion(x.intencion);
+
+const ACCIONES: Record<AccionOpcion['t'], (a: Record<string, unknown>, venta: number) => boolean> = {
+  aprender: (a) => esHabilidad(a.id),
+  mejorar: (a) => esHabilidad(a.id),
+  equipar: (a) => esObjeto(a.id) && (a.sustituye === undefined || entero(a.sustituye, 0, MAX_RELIQUIAS - 1)),
+  fundir: (a) => esObjeto(a.id),
+  comprar: (a, venta) => entero(a.i, 0, venta - 1),
+  pacto: (a) => esPacto(a.id),
+  cura: (a) => finito(a.n),
+  luz: (a) => finito(a.n),
+  nada: () => true,
+};
+const REFERENCIAS: Record<string, (id: unknown) => boolean> = { habilidad: esHabilidad, objeto: esObjeto, pacto: esPacto };
+function esEleccion(x: unknown, rasgos: readonly unknown[]): boolean {
+  if (!esObj(x) || typeof x.titulo !== 'string' || typeof x.texto !== 'string') return false;
+  if (!['talento', 'botin', 'mercader', 'altar', 'forja', 'santuario'].includes(x.tipo as string)) return false;
+  if (x.rasgo !== undefined && !entero(x.rasgo, 0, rasgos.length - 1)) return false;
+  const venta = x.rasgo === undefined ? undefined : (rasgos[x.rasgo as number] as { venta?: unknown[] }).venta;
+  const opcion = (o: unknown) =>
+    esObj(o) &&
+    typeof o.texto === 'string' &&
+    typeof o.detalle === 'string' &&
+    typeof o.disponible === 'boolean' &&
+    esObj(o.accion) &&
+    Object.hasOwn(ACCIONES, o.accion.t as string) &&
+    ACCIONES[o.accion.t as AccionOpcion['t']](o.accion, venta?.length ?? 0) &&
+    (o.ref === undefined || (esObj(o.ref) && Object.hasOwn(REFERENCIAS, o.ref.tipo as string) && REFERENCIAS[o.ref.tipo as string]!(o.ref.id)));
+  // Sin nada que se pueda elegir, la partida se quedaría parada.
+  return lista(x.opciones, opcion) && x.opciones.some((o) => (o as { disponible: boolean }).disponible);
+}
 
 /** Devuelve una partida utilizable o el motivo por el que no lo es. */
 export function valida(x: unknown): { partida: Partida } | { error: string } {
@@ -42,27 +109,54 @@ export function valida(x: unknown): { partida: Partida } | { error: string } {
   if (g.version !== VERSION) return { error: 'es de una versión incompatible' };
   const n = g.nivel;
   const j = g.jugador;
-  if (!esObj(n) || !esObj(j) || !esObj(g.marcas) || !Array.isArray(g.seres) || !Array.isArray(g.pendientes)) return { error: 'está incompleta' };
+  const m = g.marcas;
+  if (!esObj(n) || !esObj(j) || !esObj(m) || !Array.isArray(g.seres) || !Array.isArray(g.pendientes)) return { error: 'está incompleta' };
   if (!['jugando', 'victoria', 'derrota'].includes(g.estado as string)) return { error: 'tiene un estado desconocido' };
+
+  // Planta
   if (!entero(n.piso, 0, PLANTAS - 1)) return { error: 'tiene una planta imposible' };
-  for (const k of ['terreno', 'superficie', 'supTurnos', 'explorado']) {
-    const l = n[k];
-    if (!Array.isArray(l) || l.length !== CASILLAS || !l.every(finito)) return { error: 'tiene el mapa dañado' };
-  }
-  if (!Array.isArray(n.rasgos) || !Array.isArray(n.suelo) || !Array.isArray(n.ordenMarea)) return { error: 'tiene el mapa dañado' };
-  if (!entero(j.p, 0, CASILLAS - 1) || !finito(j.vida) || !finito(j.luz) || !finito(g.azar) || !entero(j.farol, 0, 2)) return { error: 'tiene datos imposibles' };
-  const listas = [j.reliquias, j.consumibles, j.pactos, j.habilidades, j.estados];
-  if (!listas.every(Array.isArray)) return { error: 'está incompleta' };
-  const ids = [
-    ...(j.reliquias as string[]),
-    ...(j.consumibles as string[]),
-    ...(j.pactos as string[]),
-    ...(j.habilidades as { id: string }[]).map((h) => h?.id),
-    ...[j.arma, j.abrigo, j.farolObj].filter((i) => i !== null),
-    ...(g.seres as { def: string }[]).map((s) => s?.def),
-    ...(n.suelo as { tipo: string; id?: string }[]).filter((s) => s?.tipo === 'objeto').map((s) => s.id),
-  ];
-  if (!ids.every((i) => typeof i === 'string' && existe(i))) return { error: 'usa contenido que ya no existe' };
+  const capas: [unknown, number][] = [[n.terreno, TERRENO_MAX], [n.superficie, SUPERFICIE_MAX], [n.supTurnos, 1e6], [n.explorado, 1]];
+  if (!capas.every(([l, max]) => lista(l, (v) => entero(v, 0, max)) && l.length === CASILLAS)) return { error: 'tiene el mapa dañado' };
+  if (!Object.hasOwn(NOMBRE_BIOMA, n.bioma as string) || !casilla(n.entrada) || !casilla(n.salida) || !lista(n.ordenMarea, casilla)) return { error: 'tiene el mapa dañado' };
+  if (![n.turnosAqui, n.marea, n.inundadas].every((v) => finito(v, 0))) return { error: 'tiene el mapa dañado' };
+
+  // Contenido: cada id se busca en su propio catálogo.
+  if (![j.reliquias, j.consumibles, j.pactos, j.habilidades, j.estados, n.rasgos, n.suelo].every(Array.isArray) || !esObj(j.cont)) return { error: 'está incompleta' };
+  const contenido =
+    esClase(j.clase) &&
+    (j.arma === null || enHueco(j.arma, 'arma')) &&
+    (j.abrigo === null || enHueco(j.abrigo, 'abrigo')) &&
+    (j.farolObj === null || enHueco(j.farolObj, 'farol')) &&
+    lista(j.reliquias, (i) => enHueco(i, 'reliquia')) &&
+    lista(j.consumibles, (i) => enHueco(i, 'consumible')) &&
+    lista(j.pactos, esPacto) &&
+    lista(j.habilidades, (h) => esObj(h) && esHabilidad(h.id)) &&
+    lista(g.seres, (s) => esObj(s) && esSer(s.def));
+  if (!contenido) return { error: 'usa contenido que ya no existe' };
+  if (!lista(n.rasgos, esRasgo) || !lista(n.suelo, enSuelo)) return { error: 'tiene el mapa dañado' };
+
+  // Cifras
+  const jugando = g.estado === 'jugando';
+  const cifras =
+    casilla(j.p) &&
+    entero(j.farol, 0, 2) &&
+    finito(j.vida, jugando ? 1 : -1e9) &&
+    [j.luz, j.escudo, j.perlas, j.mejoraGolpe].every((v) => finito(v, 0)) &&
+    (j.reliquias as unknown[]).length <= MAX_RELIQUIAS &&
+    (j.consumibles as unknown[]).length <= MAX_CONSUMIBLES &&
+    lista(j.habilidades, (h) => esObj(h) && entero(h.nivel, 1, 3) && finito(h.recarga, 0)) &&
+    lista(j.estados, esEstado) &&
+    lista(Object.values(j.cont as object), (v) => finito(v)) &&
+    [g.semilla, g.azar, g.sigId].every((v) => finito(v)) &&
+    entero(g.turno, 0, 1e9) &&
+    finito(g.ayuda, 0) &&
+    [m.bajas, m.danoHecho, m.danoRecibido, m.luzGastada, m.turnosOscuro, m.cofres].every((v) => finito(v, 0)) &&
+    [m.jefes, m.vistos, m.objetos].every((l) => lista(l, (i) => typeof i === 'string')) &&
+    esObj(m.usos) &&
+    g.seres.every(serEntero);
+  if (!cifras) return { error: 'tiene datos imposibles' };
+  if (!g.pendientes.every((e) => esEleccion(e, n.rasgos as unknown[]))) return { error: 'tiene una elección dañada' };
+
   const partida = g as unknown as Partida;
   try {
     const c = new Juego(structuredClone(partida));
@@ -85,16 +179,22 @@ function lee(a: Almacen, clave: string): unknown {
   }
 }
 
-/** Guarda. La copia de seguridad se renueva al estrenar planta. */
-export function guardaPartida(a: Almacen, g: Partida): boolean {
+/** Guarda. La copia de seguridad se renueva al estrenar planta y al traer una partida. */
+export function guardaPartida(a: Almacen, g: Partida, conCopia = g.nivel.turnosAqui === 0): boolean {
+  const t = JSON.stringify(g);
   try {
-    const t = JSON.stringify(g);
     a.setItem(CLAVES.partida, t);
-    if (g.nivel.turnosAqui === 0) a.setItem(CLAVES.copia, t);
-    return true;
   } catch {
     return false;
   }
+  if (conCopia)
+    try {
+      a.setItem(CLAVES.copia, t);
+    } catch {
+      // Mejor sin copia que con la de otra partida.
+      a.removeItem(CLAVES.copia);
+    }
+  return true;
 }
 export function cargaPartida(a: Almacen): { partida: Partida | null; aviso?: string } {
   const x = lee(a, CLAVES.partida);
@@ -145,7 +245,8 @@ export async function importa(texto: string): Promise<{ partida: Partida } | { e
   try {
     const b = await pasa(Uint8Array.from(atob(c), (x) => x.charCodeAt(0)), new DecompressionStream('deflate-raw'));
     const v = valida(JSON.parse(new TextDecoder().decode(b)));
-    return 'partida' in v ? v : { error: `La partida ${v.error}.` };
+    if ('error' in v) return { error: `La partida ${v.error}.` };
+    return v.partida.estado === 'jugando' ? v : { error: 'Esa partida ya había terminado.' };
   } catch {
     return { error: 'No se ha podido leer el texto.' };
   }
@@ -162,6 +263,7 @@ export function cargaAjustes(a: Almacen, prefiereQuieto = false): Ajustes {
   return {
     volumenEfectos: pct(x.volumenEfectos, base.volumenEfectos),
     volumenMusica: pct(x.volumenMusica, base.volumenMusica),
+    volumenPrevio: Array.isArray(x.volumenPrevio) && x.volumenPrevio.length === 2 ? [pct(x.volumenPrevio[0], base.volumenEfectos), pct(x.volumenPrevio[1], base.volumenMusica)] : null,
     altoContraste: bool(x.altoContraste, base.altoContraste),
     paleta: uno(x.paleta, ['normal', 'rojoverde', 'azulamarillo'] as const, base.paleta),
     movimientoReducido: bool(x.movimientoReducido, base.movimientoReducido),

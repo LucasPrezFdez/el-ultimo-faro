@@ -2,9 +2,10 @@
 import { clase, defSer, esJefe, habilidad, objeto, pacto } from '../datos/catalogo.ts';
 import { describeEnemigo, describeHabilidad, describeIntencion, describeObjeto, describePacto } from '../datos/textos.ts';
 import { habilidadNivel, type Juego } from '../nucleo/motor.ts';
-import type { Clase, Hueco, Opcion, Rareza, Ser } from '../nucleo/tipos.ts';
+import type { Clase, Habilidad, Hueco, Opcion, Rareza, Ser } from '../nucleo/tipos.ts';
 import { dibujo, h, mete } from './dom.ts';
 import { ALERTA, ESTADOS, type FichaCasilla } from './narrador.ts';
+import type { Cifras } from './prevision.ts';
 import { pintaClase, pintaIcono, pintaSer } from './sprites/indice.ts';
 import { plural } from './texto.ts';
 
@@ -23,14 +24,14 @@ export const retratoClase = (id: Clase, tam = 96) => dibujo(tam, (c, t) => pinta
 const sinTipo = (l: readonly string[]) => l.filter((x) => !/^(Pasiva|Pasivo|Un solo uso)\.$/.test(x));
 const reglas = (l: readonly string[]) => sinTipo(l).map((x) => h('li', { texto: x }));
 
-export function fichaHabilidad(id: string, nivel: number, extra?: string): HTMLElement {
+export function fichaHabilidad(id: string, nivel: number, extra?: string, real?: Cifras): HTMLElement {
   const d = habilidadNivel(id, nivel);
   const b = habilidad(id);
   return h(
     'article',
     { clase: 'ficha-cosa' },
     h('div', { clase: 'ficha-titulo' }, iconoHabilidad(id, 36), h('div', {}, h('h3', { texto: b.nombre }), h('p', { clase: 'ficha-tipo', texto: `Talento ${d.tipo === 'activa' ? 'activo' : 'pasivo'}, nivel ${nivel}` }))),
-    h('ul', { clase: 'reglas' }, ...reglas(describeHabilidad(id, nivel))),
+    h('ul', { clase: 'reglas' }, ...reglas(describeHabilidad(id, nivel, real))),
     extra ? h('p', { clase: 'ficha-extra', texto: extra }) : null,
     b.sabor ? h('p', { clase: 'sabor', texto: b.sabor }) : null,
   );
@@ -83,12 +84,12 @@ export function fichaDeCasilla(j: Juego, f: FichaCasilla): HTMLElement {
   return el;
 }
 /** Botón de una elección (talento, botín, compra…). */
-export function botonOpcion(o: Opcion, i: number, alElegir: () => void): HTMLButtonElement {
+export function botonOpcion(o: Opcion, i: number, alElegir: () => void, real?: (h: Habilidad) => Cifras): HTMLButtonElement {
   const r = o.ref;
-  const lineas = r?.tipo === 'habilidad' ? describeHabilidad(r.id, r.nivel ?? 1) : r?.tipo === 'objeto' ? describeObjeto(r.id) : r?.tipo === 'pacto' ? describePacto(r.id) : [];
+  const hab = r?.tipo === 'habilidad' ? habilidadNivel(r.id, r.nivel ?? 1) : null;
+  const lineas = r && hab ? describeHabilidad(r.id, r.nivel ?? 1, real?.(hab)) : r?.tipo === 'objeto' ? describeObjeto(r.id) : r?.tipo === 'pacto' ? describePacto(r.id) : [];
   const sabor = r?.tipo === 'habilidad' ? habilidad(r.id).sabor : r?.tipo === 'objeto' ? objeto(r.id).sabor : '';
   const icono = r?.tipo === 'habilidad' ? iconoHabilidad(r.id, 44) : r?.tipo === 'objeto' ? iconoObjeto(r.id, 44) : null;
-  const hab = r?.tipo === 'habilidad' ? habilidadNivel(r.id, r.nivel ?? 1) : null;
   const obj = r?.tipo === 'objeto' ? objeto(r.id) : null;
   const datos = hab ? `${o.detalle ? `${o.detalle} · ` : ''}${hab.tipo === 'activa' ? 'talento activo' : 'talento pasivo'}` : obj ? `${NOMBRE_HUECO[obj.hueco]}, ${NOMBRE_RAREZA[obj.rareza]}` : '';
   return h(

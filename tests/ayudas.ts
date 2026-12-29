@@ -1,6 +1,7 @@
+import type { Azar } from '../src/nucleo/azar.ts';
 import { Juego } from '../src/nucleo/motor.ts';
 import { enP } from '../src/nucleo/rejilla.ts';
-import { CASILLAS, T, type Clase, type Ser } from '../src/nucleo/tipos.ts';
+import { CASILLAS, T, type Accion, type Clase, type Ser } from '../src/nucleo/tipos.ts';
 
 export const C = enP(10, 10);
 
@@ -33,4 +34,25 @@ export function pon(j: Juego, def: string, p: number, o: Partial<Ser> & { quieto
   if (o.vida && !o.vidaMax) s.vidaMax = o.vida;
   if (quieto) s.estados.push({ e: 'aturdido', turnos: 99, pot: 0 });
   return s;
+}
+
+/** Una acción cualquiera, casi siempre con sentido pero a veces absurda. */
+export function accionAlAzar(j: Juego, a: Azar): Accion {
+  if (j.eleccion) return { t: 'elegir', i: a.entero(0, j.eleccion.opciones.length - 1) };
+  const g = j.golpeables();
+  const r = a.real();
+  if (r < 0.03) return { t: 'mover', a: a.entero(0, 440) };
+  if (g.length && r < 0.4) return { t: 'golpear', a: a.elige(g).p };
+  if (r < 0.55) {
+    const i = a.entero(0, j.jug.habilidades.length - 1);
+    const h = j.hab(i);
+    const l = h.tipo === 'activa' ? j.apuntables(h) : [];
+    if (l.length) return { t: 'habilidad', i, a: a.elige(l) };
+  }
+  if (r < 0.6 && j.jug.consumibles.length) return { t: 'consumir', i: a.entero(0, j.jug.consumibles.length - 1), a: j.jug.p };
+  if (r < 0.63) return { t: 'farol', modo: a.elige([0, 1, 2] as const) };
+  if (r < 0.68) return { t: 'cauterizar' };
+  if (r < 0.7) return { t: 'esperar' };
+  if (j.jug.p === j.nivel.salida) return { t: 'bajar' };
+  return { t: 'mover', a: j.jug.p + a.elige([-21, 1, 21, -1]) };
 }

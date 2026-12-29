@@ -5,7 +5,7 @@ import { BIOMAS } from '../nucleo/mapa.ts';
 import type { Juego } from '../nucleo/motor.ts';
 import { PLANTAS, type Clase, type Hueco, type Partida } from '../nucleo/tipos.ts';
 import { describeEnemigo } from '../datos/textos.ts';
-import { AJUSTES_BASE } from './ajustes.ts';
+import { AJUSTES_BASE, type Ajustes } from './ajustes.ts';
 import type { App } from './app.ts';
 import { abreDialogo, cedeTeclado, confirma } from './dialogo.ts';
 import { h } from './dom.ts';
@@ -188,7 +188,14 @@ export function abreEstadisticas(app: App): void {
 
 // ───────────── Opciones ─────────────
 
-export function abreOpciones(app: App, alCambiar?: () => void): void {
+export interface EnPartida {
+  alCambiar?: () => void;
+  /** Daño que se recibe en la partida abierta. */
+  ayuda?: number;
+  /** Se llama solo al tocar ese selector; false = se deja como estaba. */
+  alAyuda?: (v: Ajustes['ayuda']) => Promise<boolean>;
+}
+export function abreOpciones(app: App, { alCambiar, ayuda, alAyuda }: EnPartida = {}): void {
   const a = app.ajustes;
   const guarda = () => {
     app.guardaAjustes();
@@ -204,9 +211,15 @@ export function abreOpciones(app: App, alCambiar?: () => void): void {
     const i = `op${++id}`;
     return h('div', { clase: 'opcion-fila opcion-casilla' }, h('input', { id: i, type: 'checkbox', checked: a[k], onchange: (e: Event) => { a[k] = (e.target as HTMLInputElement).checked; guarda(); } }), h('label', { for: i }, t, nota ? h('small', { texto: nota }) : null));
   };
-  const lista = <V extends string | number>(t: string, valor: V, ops: [V, string][], pon: (v: V) => void, nota = '') => {
+  const lista = <V extends string | number>(t: string, valor: V, ops: [V, string][], pon: (v: V) => void, nota = '', permite?: (v: V) => Promise<boolean>) => {
     const i = `op${++id}`;
-    const s = h('select', { id: i, onchange: () => { pon(ops[s.selectedIndex]![0]); guarda(); } }, ...ops.map(([v, x]) => h('option', { value: String(v), selected: v === valor }, x)));
+    const s = h('select', { id: i, onchange: async () => {
+      const v = ops[s.selectedIndex]![0];
+      if (permite && !(await permite(v))) return void (s.value = String(valor));
+      valor = v;
+      pon(v);
+      guarda();
+    } }, ...ops.map(([v, x]) => h('option', { value: String(v), selected: v === valor }, x)));
     return h('div', { clase: `opcion-fila ${nota ? 'opcion-ancha' : ''}` }, h('label', { for: i }, t, nota ? h('small', { texto: nota }) : null), s);
   };
   const teclas = h('div', { clase: 'teclas' });
@@ -247,7 +260,7 @@ export function abreOpciones(app: App, alCambiar?: () => void): void {
       h('div', { clase: 'opciones-cols' },
         h('fieldset', {}, h('legend', { texto: 'Sonido' }), rango('Efectos', 'volumenEfectos', 0, 1, 0.05), rango('Música', 'volumenMusica', 0, 1, 0.05), casilla('Subtítulos de sonido', 'subtitulos', 'Escribe en el tablero los sonidos importantes.')),
         h('fieldset', {}, h('legend', { texto: 'Vista' }), rango('Tamaño del texto', 'escalaTexto', 0.85, 1.5, 0.05), casilla('Alto contraste', 'altoContraste'), lista('Colores de aviso', a.paleta, [['normal', 'De fábrica'], ['rojoverde', 'Para rojo y verde'], ['azulamarillo', 'Para azul y amarillo']], (v) => (a.paleta = v)), casilla('Reducir movimiento', 'movimientoReducido', 'Quita desplazamientos, vaivenes y destellos.'), lista('Velocidad de animación', a.velocidad, [[1, 'Normal'], [2, 'Doble'], [4, 'Cuádruple']], (v) => (a.velocidad = v))),
-        h('fieldset', {}, h('legend', { texto: 'Juego' }), casilla('Consejos durante la partida', 'consejos'), lista('Daño que recibes', a.ayuda, [[1, 'Normal'], [0.75, 'Sereno: tres cuartos'], [0.5, 'Muy sereno: la mitad']], (v) => (a.ayuda = v), 'El modo sereno consta en el resumen final. Dentro de una partida solo puede bajarse.'), boton('Volver a enseñar los consejos', () => { app.progreso.consejos = []; app.guardaProgreso(); app.avisa('Los consejos volverán a salir.'); }, 'boton-menor')),
+        h('fieldset', {}, h('legend', { texto: 'Juego' }), casilla('Consejos durante la partida', 'consejos'), lista<Ajustes['ayuda']>('Daño que recibes', (ayuda as Ajustes['ayuda'] | undefined) ?? a.ayuda, [[1, 'Normal'], [0.75, 'Sereno: tres cuartos'], [0.5, 'Muy sereno: la mitad']], (v) => (a.ayuda = v), 'El modo sereno consta en el resumen final. Dentro de una partida solo puede bajarse.', alAyuda), boton('Volver a enseñar los consejos', () => { app.progreso.consejos = []; app.guardaProgreso(); app.avisa('Los consejos volverán a salir.'); }, 'boton-menor')),
       ),
       h('details', { clase: 'bloque-teclas' }, h('summary', { texto: 'Teclas' }), h('p', { clase: 'pista', texto: 'Las flechas siempre mueven. Si eliges una tecla ocupada, las dos órdenes la intercambian.' }), teclas, boton('Restaurar teclas', () => { a.teclas = {}; guarda(); pintaTeclas(); app.avisa('Teclas restauradas.'); }, 'boton-menor')),
     ],
@@ -291,8 +304,11 @@ function abreImportar(app: App, nav: Navega): void {
           error.textContent = r.error;
           return;
         }
+        if (!guardaPartida(app.almacen, r.partida, true)) {
+          error.textContent = 'No hay sitio en el navegador para guardarla. La partida de antes sigue como estaba.';
+          return;
+        }
         d.cierra();
-        guardaPartida(app.almacen, r.partida);
         nav.menu();
         app.avisa('Partida recuperada.');
       }), 'boton-principal'),

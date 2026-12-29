@@ -1,5 +1,5 @@
 // Prueba en navegador real: menús, partida por teclado, guardado y móvil.
-// Uso: node tools/navegador.ts [--url=https://…] [--turnos=60]
+// Uso: node tools/navegador.ts [--url=https://…] [--turnos=60] [--puerto=5183]
 // Usa el Chrome instalado (no descarga nada) y deja capturas en capturas-tmp/.
 import { mkdirSync } from 'node:fs';
 import { chromium, type Browser, type Page } from 'playwright-core';
@@ -8,6 +8,7 @@ import type { Juego } from '../src/nucleo/motor.ts';
 
 const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
 const TURNOS = Number(arg('turnos') ?? 60);
+const PUERTO = Number(arg('puerto') ?? 5183);
 const DIR = 'capturas-tmp';
 mkdirSync(DIR, { recursive: true });
 
@@ -75,9 +76,9 @@ let nav: Browser | null = null;
 try {
   let url = arg('url');
   if (!url) {
-    servidor = await createServer({ server: { port: 5183, strictPort: true }, logLevel: 'error' });
+    servidor = await createServer({ server: { port: PUERTO, strictPort: true }, logLevel: 'error' });
     await servidor.listen();
-    url = 'http://localhost:5183/';
+    url = `http://localhost:${PUERTO}/`;
   }
   url += `${url.includes('?') ? '&' : '?'}prueba`;
   nav = await chromium.launch({ channel: 'chrome', headless: true });
@@ -187,6 +188,64 @@ try {
   comprueba(await p.getByText('Se apagó el farol').isVisible(), 'la derrota lleva al resumen');
   await ctx.close();
 
+  // ── Paneles, pausa y opciones en plena partida ──
+  const co = await nav.newContext({ viewport: { width: 1366, height: 768 }, locale: 'es-ES' });
+  const o = await co.newPage();
+  vigila(o, 'opciones');
+  await o.goto(url, { waitUntil: 'load' });
+  await o.getByRole('button', { name: /Nueva guardia/ }).click();
+  await o.getByRole('button', { name: 'Empezar a bajar' }).click();
+  await o.waitForSelector('.partida');
+  // Abre un cofre y, antes de que salga el botín, el panel de equipo.
+  await o.evaluate(() => {
+    const F = window.__faro!;
+    const j = F.juego()!;
+    j.g.seres = [];
+    const q = [1, -1, 21, -21].map((d) => j.jug.p + d).find((x) => j.libre(x))!;
+    j.nivel.rasgos.push({ tipo: 'cofre', p: q, usado: false });
+    j.refresca();
+    F.actua({ t: 'mover', a: q });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', code: 'KeyI' }));
+  });
+  await o.waitForTimeout(1200);
+  comprueba((await o.locator('.dialogo').count()) === 1 && (await o.locator('.dialogo h2').textContent()) === 'Equipo y talentos', 'el botín espera a que se cierre Equipo');
+  await o.keyboard.press('Escape');
+  await o.waitForTimeout(100);
+  comprueba((await o.locator('.dialogo-eleccion').count()) === 1, 'al cerrar Equipo vuelve la elección pendiente');
+  await o.keyboard.press('1');
+  await o.waitForTimeout(1100);
+  comprueba(!(await estado(o))!.eleccion && (await o.locator('.dialogo').count()) === 0, 'la elección se resuelve y se sigue jugando');
+  comprueba((await o.locator('[data-foco="explorar"] span').textContent()) === 'Explorar', 'tras elegir no queda un paseo fantasma');
+  await o.keyboard.press('Escape');
+  comprueba((await o.locator('.dialogo h2').allTextContents()).join() === 'Pausa', 'tras elegir, el primer Escape abre la pausa');
+  const desliza = (n: string, v: number) =>
+    o.getByLabel(n, { exact: true }).evaluate((e, x) => {
+      (e as HTMLInputElement).value = String(x);
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+    }, v);
+  const ayuda = () => o.evaluate(() => window.__faro!.juego()!.g.ayuda);
+  const dano = o.getByLabel(/^Daño que recibes/);
+  await o.getByRole('button', { name: 'Opciones', exact: true }).click();
+  await dano.selectOption('0.5');
+  await o.getByRole('button', { name: 'Dejarlo como está' }).click();
+  comprueba((await ayuda()) === 1 && (await dano.inputValue()) === '1', 'el modo sereno pide confirmación y se puede rechazar');
+  await dano.selectOption('0.5');
+  await o.getByRole('button', { name: 'Activar', exact: true }).click();
+  comprueba((await ayuda()) === 0.5, 'al confirmar se activa el modo sereno');
+  // Como una partida empezada en normal con el ajuste ya en sereno.
+  await o.evaluate(() => void (window.__faro!.juego()!.g.ayuda = 1));
+  await desliza('Efectos', 0.2);
+  await desliza('Música', 0);
+  comprueba((await ayuda()) === 1, 'mover el volumen no cambia la dificultad');
+  await o.keyboard.press('Escape');
+  await o.keyboard.press('Escape');
+  const volumen = () => o.evaluate(() => { const a = JSON.parse(localStorage.getItem('faro:ajustes')!); return [a.volumenEfectos, a.volumenMusica].join(); });
+  await o.keyboard.press('m');
+  comprueba((await volumen()) === '0,0', 'M silencia');
+  await o.keyboard.press('m');
+  comprueba((await volumen()) === '0.2,0', 'M otra vez devuelve los volúmenes de antes');
+  await co.close();
+
   // ── Móvil ──
   const cm = await nav.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-ES' });
   const m = await cm.newPage();
@@ -214,6 +273,17 @@ try {
   await m.touchscreen.tap(toque.x, toque.y);
   await m.waitForTimeout(300);
   comprueba((await estado(m))!.turno === t0 + 1, 'móvil: tocar una casilla mueve');
+  await m.evaluate(() => {
+    const j = window.__faro!.juego()!;
+    j.jug.luz = 10;
+    window.__faro!.actua({ t: 'esperar' });
+  });
+  const consejo = await m.locator('.aviso-consejo').boundingBox({ timeout: 2000 });
+  const tablero = (await m.locator('.ojo').boundingBox())!;
+  comprueba(!!consejo && consejo.y >= tablero.y + tablero.height, 'móvil: el consejo no tapa el tablero');
+  await foto(m, '22b-movil-consejo');
+  await m.locator('.aviso-consejo').tap();
+  comprueba((await m.locator('.aviso-consejo').count()) === 0, 'móvil: el consejo se quita al tocarlo');
   await m.getByRole('button', { name: /^Explorar/ }).tap();
   await m.waitForTimeout(2500);
   await foto(m, '23-movil-explora');
