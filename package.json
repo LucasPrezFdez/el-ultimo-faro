@@ -1,0 +1,25 @@
+{
+  "name": "el-ultimo-faro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Roguelike táctico por turnos: desciende por un faro invertido que se hunde en el mar.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "vitest run",
+    "tipos": "tsc --noEmit",
+    "simular": "node tools/simular.ts",
+    "navegador": "node tools/navegador.ts",
+    "privacidad": "node tools/privacidad.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
