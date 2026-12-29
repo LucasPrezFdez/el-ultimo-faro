@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 46 · Pendientes: 110 · Total: 156
+Hechas: 89 · Pendientes: 67 · Total: 156
 
 ## Cimientos
 
@@ -61,60 +61,60 @@ Hechas: 46 · Pendientes: 110 · Total: 156
 
 ## Enemigos
 
-- [ ] **T047** (P0) Detección y estados de alerta. *Criterio:* dormido, patrulla y alerta según la luz.
-- [ ] **T048** (P0) Planificar y ejecutar intenciones. *Criterio:* siempre hay un turno del jugador entre plan y golpe.
-- [ ] **T049** (P0) Golpe fijado frente a seguido. *Criterio:* el fijado falla si te apartas; el seguido no.
-- [ ] **T050** (P0) Comportamiento cuerpo a cuerpo. *Criterio:* se acerca por el camino más corto.
-- [ ] **T051** (P0) Comportamiento a distancia. *Criterio:* guarda la distancia y busca línea.
-- [ ] **T052** (P1) Comportamiento de emboscada. *Criterio:* se oculta hasta que te acercas.
-- [ ] **T053** (P1) Comportamiento de apoyo. *Criterio:* cura o escuda a aliados heridos.
-- [ ] **T054** (P1) Comportamiento cobarde y errático. *Criterio:* huye con poca vida; se mueve al azar.
-- [ ] **T055** (P1) Rasgos ligados a la luz. *Criterio:* unos la temen, otros la persiguen, otros la devoran.
-- [ ] **T056** (P0) 12 enemigos de la Galería. *Criterio:* válidos, con intención legible y presentes en simulación.
-- [ ] **T057** (P0) 12 enemigos de las Viviendas. *Criterio:* igual que la anterior.
-- [ ] **T058** (P0) 12 enemigos de las Máquinas. *Criterio:* igual que la anterior.
-- [ ] **T059** (P0) 12 enemigos del Coral. *Criterio:* igual que la anterior.
-- [ ] **T060** (P0) 12 enemigos de la Fosa. *Criterio:* igual que la anterior.
-- [ ] **T061** (P0) 2 jefes de la Galería. *Criterio:* dos fases y al menos un golpe fijado cada uno.
-- [ ] **T062** (P0) 2 jefes de las Viviendas. *Criterio:* igual que la anterior.
-- [ ] **T063** (P0) 2 jefes de las Máquinas. *Criterio:* igual que la anterior.
-- [ ] **T064** (P0) 2 jefes del Coral. *Criterio:* igual que la anterior.
-- [ ] **T065** (P0) 2 jefes de la Fosa. *Criterio:* igual que la anterior.
+- [x] **T047** (P0) Detección y estados de alerta. *Criterio:* dormido, patrulla y alerta según la luz.
+- [x] **T048** (P0) Planificar y ejecutar intenciones. *Criterio:* siempre hay un turno del jugador entre plan y golpe.
+- [x] **T049** (P0) Golpe fijado frente a seguido. *Criterio:* el fijado falla si te apartas; el seguido no.
+- [x] **T050** (P0) Comportamiento cuerpo a cuerpo. *Criterio:* se acerca por el camino más corto.
+- [x] **T051** (P0) Comportamiento a distancia. *Criterio:* guarda la distancia y busca línea.
+- [x] **T052** (P1) Comportamiento de emboscada. *Criterio:* se oculta hasta que te acercas.
+- [x] **T053** (P1) Comportamiento de apoyo. *Criterio:* cura o escuda a aliados heridos.
+- [x] **T054** (P1) Comportamiento cobarde y errático. *Criterio:* huye con poca vida; se mueve al azar.
+- [x] **T055** (P1) Rasgos ligados a la luz. *Criterio:* unos la temen, otros la persiguen, otros la devoran.
+- [x] **T056** (P0) 12 enemigos de la Galería. *Criterio:* válidos, con intención legible y presentes en simulación.
+- [x] **T057** (P0) 12 enemigos de las Viviendas. *Criterio:* igual que la anterior.
+- [x] **T058** (P0) 12 enemigos de las Máquinas. *Criterio:* igual que la anterior.
+- [x] **T059** (P0) 12 enemigos del Coral. *Criterio:* igual que la anterior.
+- [x] **T060** (P0) 12 enemigos de la Fosa. *Criterio:* igual que la anterior.
+- [x] **T061** (P0) 2 jefes de la Galería. *Criterio:* dos fases y al menos un golpe fijado cada uno.
+- [x] **T062** (P0) 2 jefes de las Viviendas. *Criterio:* igual que la anterior.
+- [x] **T063** (P0) 2 jefes de las Máquinas. *Criterio:* igual que la anterior.
+- [x] **T064** (P0) 2 jefes del Coral. *Criterio:* igual que la anterior.
+- [x] **T065** (P0) 2 jefes de la Fosa. *Criterio:* igual que la anterior.
 - [ ] **T066** (P2) Enemigos de élite. *Criterio:* variantes con un rasgo extra y mejor botín.
 
 ## Clases y habilidades
 
-- [ ] **T067** (P0) Definición de 6 clases. *Criterio:* cada una inicia con equipo y habilidades propias.
-- [ ] **T068** (P0) 10 habilidades del Farero. *Criterio:* todas usables en test.
-- [ ] **T069** (P0) 10 habilidades de la Arponera. *Criterio:* igual que la anterior.
-- [ ] **T070** (P0) 10 habilidades del Buzo. *Criterio:* igual que la anterior.
-- [ ] **T071** (P0) 10 habilidades de la Pirotécnica. *Criterio:* igual que la anterior.
-- [ ] **T072** (P0) 10 habilidades de la Contrabandista. *Criterio:* igual que la anterior.
-- [ ] **T073** (P0) 10 habilidades de la Médium. *Criterio:* igual que la anterior.
-- [ ] **T074** (P0) 20 habilidades comunes. *Criterio:* igual que la anterior.
-- [ ] **T075** (P1) Aliados invocados. *Criterio:* actúan, reciben golpes y desaparecen al acabar.
-- [ ] **T076** (P1) Descripciones generadas. *Criterio:* cada habilidad y objeto produce texto sin huecos.
+- [x] **T067** (P0) Definición de 6 clases. *Criterio:* cada una inicia con equipo y habilidades propias.
+- [x] **T068** (P0) 10 habilidades del Farero. *Criterio:* todas usables en test.
+- [x] **T069** (P0) 10 habilidades de la Arponera. *Criterio:* igual que la anterior.
+- [x] **T070** (P0) 10 habilidades del Buzo. *Criterio:* igual que la anterior.
+- [x] **T071** (P0) 10 habilidades de la Pirotécnica. *Criterio:* igual que la anterior.
+- [x] **T072** (P0) 10 habilidades de la Contrabandista. *Criterio:* igual que la anterior.
+- [x] **T073** (P0) 10 habilidades de la Médium. *Criterio:* igual que la anterior.
+- [x] **T074** (P0) 20 habilidades comunes. *Criterio:* igual que la anterior.
+- [x] **T075** (P1) Aliados invocados. *Criterio:* actúan, reciben golpes y desaparecen al acabar.
+- [x] **T076** (P1) Descripciones generadas. *Criterio:* cada habilidad y objeto produce texto sin huecos.
 
 ## Objetos
 
-- [ ] **T077** (P0) 20 armas. *Criterio:* cada una cambia la forma de jugar, no solo números.
-- [ ] **T078** (P0) 16 abrigos. *Criterio:* igual que la anterior.
-- [ ] **T079** (P0) 14 faroles. *Criterio:* cada uno altera la economía de la luz.
-- [ ] **T080** (P0) 40 reliquias. *Criterio:* cada una con disparador o condición propia.
-- [ ] **T081** (P0) 30 consumibles. *Criterio:* cada uno usable en test.
-- [ ] **T082** (P1) Objetos abisales. *Criterio:* solo salen a oscuras y tienen contrapartida.
-- [ ] **T083** (P1) Prueba de unicidad. *Criterio:* no hay dos objetos con los mismos datos.
+- [x] **T077** (P0) 20 armas. *Criterio:* cada una cambia la forma de jugar, no solo números.
+- [x] **T078** (P0) 16 abrigos. *Criterio:* igual que la anterior.
+- [x] **T079** (P0) 14 faroles. *Criterio:* cada uno altera la economía de la luz.
+- [x] **T080** (P0) 40 reliquias. *Criterio:* cada una con disparador o condición propia.
+- [x] **T081** (P0) 30 consumibles. *Criterio:* cada uno usable en test.
+- [x] **T082** (P1) Objetos abisales. *Criterio:* solo salen a oscuras y tienen contrapartida.
+- [x] **T083** (P1) Prueba de unicidad. *Criterio:* no hay dos objetos con los mismos datos.
 
 ## Bots y equilibrio
 
-- [ ] **T084** (P0) Bot novato. *Criterio:* termina partidas sin acciones inválidas.
-- [ ] **T085** (P0) Bot medio. *Criterio:* gana más que el novato.
-- [ ] **T086** (P0) Bot experto con anticipación. *Criterio:* gana más que el medio.
-- [ ] **T087** (P0) Simulador en hilos. *Criterio:* 2.000 partidas en menos de 15 minutos con informe por clase.
-- [ ] **T088** (P0) Sin bloqueos. *Criterio:* ninguna partida supera el límite de turnos.
+- [x] **T084** (P0) Bot novato. *Criterio:* termina partidas sin acciones inválidas.
+- [x] **T085** (P0) Bot medio. *Criterio:* gana más que el novato.
+- [x] **T086** (P0) Bot experto con anticipación. *Criterio:* gana más que el medio.
+- [x] **T087** (P0) Simulador en hilos. *Criterio:* 2.000 partidas en menos de 15 minutos con informe por clase.
+- [x] **T088** (P0) Sin bloqueos. *Criterio:* ninguna partida supera el límite de turnos.
 - [ ] **T089** (P0) Equilibrio inicial de clases. *Criterio:* experto entre 40 % y 60 % en todas.
-- [ ] **T090** (P1) Informe de uso de habilidades y objetos. *Criterio:* lista las que nadie elige y las que siempre ganan.
-- [ ] **T091** (P1) Informe de muertes por enemigo y planta. *Criterio:* detecta picos de dificultad.
+- [x] **T090** (P1) Informe de uso de habilidades y objetos. *Criterio:* lista las que nadie elige y las que siempre ganan.
+- [x] **T091** (P1) Informe de muertes por enemigo y planta. *Criterio:* detecta picos de dificultad.
 - [ ] **T092** (P1) Ajuste de curva por planta. *Criterio:* ninguna planta concentra más del 20 % de las muertes.
 - [ ] **T093** (P1) Duración media. *Criterio:* 900-1.600 turnos en partidas ganadas.
 - [ ] **T094** (P2) Test de equilibrio reducido en CI. *Criterio:* muestra pequeña con márgenes amplios y semilla fija.

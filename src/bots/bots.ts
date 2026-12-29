@@ -196,19 +196,19 @@ class Novato implements Bot {
 
 /** Pesos de la evaluación; se ajustan con el simulador (--pb clave=valor). */
 export const PESOS = {
-  vidaRaiz: 120,
+  vidaRaiz: 70,
   vida: 0.8,
   luz: 0.45,
   luzRaiz: 18,
   amenaza: 1.6,
   herir: 1.1,
-  herirJefe: 2.2,
-  fijado: 0.45,
-  seguido: 0.6,
+  herirJefe: 5,
+  fijado: 0.25,
+  seguido: 0.35,
   acoso: 0.9,
-  acosoJefe: 2,
+  acosoJefe: 4,
   apuro: 40,
-  futuro: 0.65,
+  futuro: 0.85,
 };
 
 interface Perfil {
