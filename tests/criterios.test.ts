@@ -4,6 +4,7 @@ import { decide as decideSonido } from '../src/audio/decision.ts';
 import { creaBot } from '../src/bots/bots.ts';
 import { CLASES, ENEMIGOS, JEFES } from '../src/datos/catalogo.ts';
 import { Juego } from '../src/nucleo/motor.ts';
+import { cifrasClase } from '../src/ui/fichas.ts';
 import { T } from '../src/nucleo/tipos.ts';
 
 /** Juega con el bot hasta el final o hasta `tope` acciones. */
@@ -68,5 +69,14 @@ describe('criterios de aceptación', () => {
       for (const q of decideSonido(s, j).toques) oidos.add(q.id);
     }));
     expect(oidos.size).toBeGreaterThanOrEqual(25);
+  });
+});
+
+describe('la selección de clase no promete de más', () => {
+  it('las cifras son las de una partida recién empezada', () => {
+    for (const { id } of CLASES) {
+      const j = Juego.nueva(99, id);
+      expect(Object.fromEntries(cifrasClase(id))).toEqual({ Vida: j.jug.vida, Luz: j.luzMax(), Ataque: j.ataque(), Armadura: j.armadura() });
+    }
   });
 });

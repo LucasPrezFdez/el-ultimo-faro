@@ -1,7 +1,7 @@
 // Fragmentos visuales reutilizados: fichas de objeto, talento y enemigo.
 import { clase, defSer, esJefe, habilidad, objeto, pacto } from '../datos/catalogo.ts';
 import { comparaLineas, describeAtaques, describeCaracter, textoRasgo, describeHabilidad, describeIntencion, describeObjeto, describePacto, type CifraDano } from '../datos/textos.ts';
-import { habilidadNivel, type Juego } from '../nucleo/motor.ts';
+import { habilidadNivel, Juego } from '../nucleo/motor.ts';
 import type { Clase, Habilidad, Hueco, Opcion, Rareza, Ser } from '../nucleo/tipos.ts';
 import { dibujo, h, mete } from './dom.ts';
 import { ALERTA, ESTADOS, type FichaCasilla } from './narrador.ts';
@@ -132,9 +132,15 @@ export function resumenClase(id: Clase): HTMLElement {
   return h(
     'div',
     { clase: 'clase-detalle' },
-    h('dl', { clase: 'clase-datos' }, ...([['Vida', c.vida], ['Luz', c.luz], ['Ataque', c.ataque]] as const).map(([k, v]) => h('div', {}, h('dt', { texto: k }), h('dd', { texto: String(v) })))),
+    h('dl', { clase: 'clase-datos' }, ...cifrasClase(c.id).map(([k, v]) => h('div', {}, h('dt', { texto: k }), h('dd', { texto: String(v) })))),
     h('p', { clase: 'clase-estilo' }, h('b', { texto: ESTILO[id].dificultad }), ` ${ESTILO[id].estilo}`),
     h('p', { clase: 'clase-rasgo', texto: c.rasgo }),
     ...c.habilidades.map((x) => fichaHabilidad(x, 1)),
   );
+}
+
+/** Lo que se verá al empezar: sale de una partida de verdad, con arma y ajustes incluidos. */
+export function cifrasClase(id: Clase): [string, number][] {
+  const j = Juego.nueva(1, id);
+  return [['Vida', j.vidaMax()], ['Luz', j.luzMax()], ['Ataque', j.ataque()], ['Armadura', j.armadura()]];
 }
