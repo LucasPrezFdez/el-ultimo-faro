@@ -5,6 +5,7 @@ import { distancia, xDe, yDe } from '../nucleo/rejilla.ts';
 import { CASILLAS, LADO, S, T, type Estado, type Ser, type Suceso } from '../nucleo/tipos.ts';
 import type { Ajustes } from './ajustes.ts';
 import { pintaClase, pintaSer } from './sprites/indice.ts';
+import { aumento, casillaDe, encuadra, type Encuadre } from './tablero/encuadre.ts';
 import { Efectos, Secuencia, suave, vaiven } from './tablero/efectos.ts';
 import { MapaLuz } from './tablero/mapaLuz.ts';
 import { COLOR_ESTADO, pintaAnimo, pintaEstados, pintaFijadas, pintaFijadasNumeros, pintaIntencion, pintaPunteria, pintaVida, texto } from './tablero/marcas.ts';
@@ -60,6 +61,8 @@ export class Lienzo {
   private capa: CapaPunteria | undefined;
   private c = 40; // lado de casilla en píxeles de lienzo
   private margen = 20;
+  private enc: Encuadre = encuadra(868, 1);
+  private dpr = 1;
   private fondo = document.createElement('canvas');
   private fuera = document.createElement('canvas');
   /** Aumento de las cifras: ver `escalaCifras`. */
@@ -100,10 +103,17 @@ export class Lienzo {
     const tam = Math.round(lado * dpr);
     this.canvas.style.width = this.canvas.style.height = `${lado}px`;
     if (this.canvas.width !== tam) this.canvas.width = this.canvas.height = tam;
-    this.c = Math.max(8, Math.floor(tam / 21.7));
-    this.cCss = this.c / dpr;
-    this.margen = Math.floor((tam - this.c * LADO) / 2);
+    this.dpr = dpr;
     this.firma = this.firmaFuera = '';
+    this.encaja();
+  }
+
+  /** El marco no cambia; el contenido se acerca hasta llenarlo. */
+  private encaja(): void {
+    this.enc = encuadra(this.canvas.width, this.j ? aumento(this.j.nivel) : 1);
+    this.c = this.enc.c;
+    this.margen = this.enc.margen;
+    this.cCss = this.c / this.dpr;
     this.sucio = true;
   }
 
@@ -112,11 +122,8 @@ export class Lienzo {
     const r = this.canvas.getBoundingClientRect();
     if (!r.width) return -1;
     const k = this.canvas.width / r.width;
-    const cx = Math.floor(((x - r.left) * k - this.margen) / this.c);
-    const cy = Math.floor(((y - r.top) * k - this.margen) / this.c);
-    if (cx < 0 || cy < 0 || cx >= LADO || cy >= LADO) return -1;
-    const p = cy * LADO + cx;
-    return this.j && this.j.nivel.terreno[p] === T.vacio ? -1 : p;
+    const p = casillaDe(this.enc, (x - r.left) * k, (y - r.top) * k);
+    return p < 0 || this.j?.nivel.terreno[p] === T.vacio ? -1 : p;
   }
 
   /** Fija el estado que se dibuja (sin animar). */
@@ -184,6 +191,7 @@ export class Lienzo {
 
   private fija(j: Juego): void {
     this.j = j;
+    this.encaja();
     this.luz.calcula(j, this.ajustes.altoContraste);
     const vistos = new Set<number>([-1]);
     this.actualiza(this.actorDe(-1, j.jug.p, null), j);
@@ -499,11 +507,12 @@ export class Lienzo {
       this.fondo.width = this.fondo.height = LADO * c;
       pintaTerreno(this.fondo.getContext('2d')!, j.nivel, c);
     }
-    const g = `${j.nivel.bioma}:${c}:${this.canvas.width}`;
+    const { marco, margenMarco } = this.enc;
+    const g = `${j.nivel.bioma}:${marco}:${this.canvas.width}`;
     if (g !== this.firmaFuera) {
       this.firmaFuera = g;
       this.fuera.width = this.fuera.height = this.canvas.width;
-      pintaExterior(this.fuera.getContext('2d')!, j.nivel, c, this.margen, this.canvas.width);
+      pintaExterior(this.fuera.getContext('2d')!, j.nivel, marco, margenMarco, this.canvas.width);
     }
   }
 
@@ -849,7 +858,8 @@ export class Lienzo {
 
   /** Burbujas y peces lejanos en el agua que rodea la torre. */
   private mar(t: number): void {
-    const { ctx, c } = this;
+    const { ctx } = this;
+    const c = this.enc.marco;
     const tam = this.canvas.width;
     const m = tam / 2;
     const R = 10.75 * c;

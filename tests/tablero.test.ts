@@ -3,6 +3,11 @@ import { Secuencia } from '../src/ui/tablero/efectos.ts';
 import { escalaCifras, etiquetasZona, lugarCifra, tapa, type Golpe } from '../src/ui/tablero/cifras.ts';
 import { rombo } from '../src/nucleo/rejilla.ts';
 import { avisos, ruido } from '../src/ui/tablero/paleta.ts';
+import { Azar } from '../src/nucleo/azar.ts';
+import { esPisoJefe, generaPlanta } from '../src/nucleo/mapa.ts';
+import { esSolido, xDe, yDe } from '../src/nucleo/rejilla.ts';
+import { CASILLAS, LADO, T } from '../src/nucleo/tipos.ts';
+import { aumento, casillaDe, encuadra, RADIO_MARCO } from '../src/ui/tablero/encuadre.ts';
 import { AJUSTES_BASE } from '../src/ui/ajustes.ts';
 
 describe('animación del tablero', () => {
@@ -85,5 +90,37 @@ describe('cifras del tablero', () => {
     expect(tapa(C, C - 23, 2.2)).toBe(false);
     expect(tapa(C, C + 1, 2.2)).toBe(false);
     expect(tapa(C, C + 21, 2.2)).toBe(false);
+  });
+});
+
+describe('encuadre', () => {
+  it('las plantas sin jefe se acercan al menos un 15 %; las de jefe, no', () => {
+    for (let piso = 0; piso < 15; piso++) {
+      const k = aumento(generaPlanta(new Azar(piso + 3), piso).nivel);
+      if (esPisoJefe(piso)) expect(k).toBe(1);
+      else expect(k).toBeGreaterThanOrEqual(1.15);
+    }
+  });
+  it('todo el suelo cabe dentro del marco y el centro de cada casilla la señala', () => {
+    for (let piso = 0; piso < 15; piso++)
+      for (const tam of [390, 700, 1500]) {
+        const { nivel: n } = generaPlanta(new Azar(piso * 7 + 1), piso);
+        const e = encuadra(tam, aumento(n));
+        const m = tam / 2;
+        for (let p = 0; p < CASILLAS; p++) {
+          if (esSolido(n.terreno[p]!)) continue;
+          const x = e.margen + xDe(p) * e.c;
+          const y = e.margen + yDe(p) * e.c;
+          for (const [u, v] of [[0.02, 0.02], [0.98, 0.02], [0.5, 0.5], [0.98, 0.98]] as const) expect(casillaDe(e, x + u * e.c, y + v * e.c)).toBe(p);
+          if (!n.esJefe) expect(Math.hypot(Math.abs(x + e.c / 2 - m) + e.c / 2, Math.abs(y + e.c / 2 - m) + e.c / 2)).toBeLessThan((RADIO_MARCO + 0.1) * e.marco);
+        }
+        expect(casillaDe(e, 2, 2)).toBe(-1);
+      }
+  });
+  it('un guardado con suelo hasta el borde se ve entero', () => {
+    const terreno = new Array<number>(CASILLAS).fill(T.muro);
+    terreno[10 * LADO + 1] = T.suelo;
+    const k = aumento({ terreno, esJefe: false });
+    expect(9.5 * k).toBeLessThan(RADIO_MARCO);
   });
 });
