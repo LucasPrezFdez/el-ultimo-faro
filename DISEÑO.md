@@ -39,7 +39,9 @@ Planta circular en una rejilla de 21×21. Movimiento y distancias ortogonales (M
 | Tenue | 3 | 0,25 | 5 |
 | Pleno | 6 | 0,65 | 8 |
 
-Estás **a oscuras** si tu casilla no recibe luz: farol apagado y sin fanales, fuego ni resplandor cerca. A oscuras los enemigos hacen +45 % de daño, tus golpes a enemigos desprevenidos hacen el doble, y el botín sube de rareza.
+Estás **a oscuras** si tu casilla no recibe luz: farol apagado y sin fanales, fuego ni resplandor cerca. A oscuras los enemigos hacen +45 % de daño, tu golpe a un enemigo desprevenido hace el doble y, con la vista acostumbrada, el botín sube de rareza.
+
+La sorpresa pide llevar al menos un turno a oscuras y alcanzar a un solo enemigo: ni encender para mirar y apagar para golpear, ni barrer una sala dormida con un ataque de área.
 
 ### Luz
 - Golpe básico: 1. Sin luz se puede golpear igual, pero con la mitad de fuerza: nunca hay bloqueo.
@@ -56,10 +58,19 @@ Al acabar su fase cada enemigo **planifica** lo siguiente y lo ejecuta en la fas
 Habilidades, objetos y ataques enemigos comparten un único lenguaje de efectos (`Efecto`), condiciones (`Condicion`) y disparadores (`Gatillo`). Los textos se generan de esos datos, así que la descripción no puede contradecir a la regla.
 
 ### Superficies
-Fuego (daña, ilumina, prende el aceite), aceite, resplandor (luz sin gasto), tinta (tapa la vista), esporas (veneno), sal (daña a no muertos y criaturas blandas).
+Fuego (daña, ilumina, prende el aceite), aceite, resplandor (luz sin gasto), tinta (tapa la vista), esporas (veneno), sal (daña a los enemigos, que no la pisan).
 
 ### Quien duerme y quien patrulla
-Los dormidos pueden seguir dormidos aunque te acerques a oscuras; con luz despiertan. Cada 22 turnos sin pelea, la patrulla más cercana hace una ronda hacia ti. A oscuras no se sabe quién es un bulto, pero sí si está a punto de golpear.
+Los dormidos pueden seguir dormidos aunque te acerques a oscuras; con luz despiertan. Cada 22 turnos sin pelea, la patrulla más cercana hace una ronda hacia ti; a oscuras, cada 14. A oscuras no se sabe quién es un bulto, pero sí si está a punto de golpear.
+
+### Zonas anunciadas
+Las que caen al turno siguiente se centran a un lado de la víctima: si hay un hueco libre, un paso basta para salir. Las que tardan dos turnos caen encima.
+
+### Dónde se gasta y dónde se recupera
+En la segunda planta de cada bioma siempre hay buhonero. El santuario obliga a elegir entre media vida y algo de luz. Con los huecos llenos, lo nuevo se elige en un paso y lo que se deja, en otro.
+
+### Veneno y sangrado
+Se acumulan e ignoran la armadura, con un tope de 6 por turno sobre el jugador y de 12 sobre los enemigos.
 
 ### Vista acostumbrada
 El botín mejora solo tras 6 turnos seguidos a oscuras: la recompensa es por arriesgarse, no por apagar el farol un instante.
