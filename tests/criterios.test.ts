@@ -1,0 +1,72 @@
+// Criterios de aceptación del BACKLOG que se pueden comprobar sin navegador.
+import { describe, expect, it } from 'vitest';
+import { decide as decideSonido } from '../src/audio/decision.ts';
+import { creaBot } from '../src/bots/bots.ts';
+import { CLASES, ENEMIGOS, JEFES } from '../src/datos/catalogo.ts';
+import { Juego } from '../src/nucleo/motor.ts';
+import { T } from '../src/nucleo/tipos.ts';
+
+/** Juega con el bot hasta el final o hasta `tope` acciones. */
+function juega(j: Juego, semillaBot: number, tope: number, mira: (j: Juego, s: ReturnType<Juego['actua']>) => void): void {
+  const bot = creaBot('medio', semillaBot);
+  for (let i = 0; i < tope && j.g.estado === 'jugando'; i++) mira(j, j.actua(bot.decide(j)));
+}
+
+describe('criterios de aceptación', () => {
+  it('T098/T099: ningún enemigo ni jefe repite la combinación de cuerpo, tonos y detalles', () => {
+    const l = [...ENEMIGOS, ...JEFES].map((e) => JSON.stringify([e.aspecto.cuerpo, e.aspecto.tono, e.aspecto.tono2, e.aspecto.detalle ?? []]));
+    expect(ENEMIGOS).toHaveLength(60);
+    expect(JEFES).toHaveLength(10);
+    expect(new Set(l).size).toBe(l.length);
+  });
+
+  it('T106: el agua sube justo en las casillas que siguen en el orden de marea, de tres en tres', () => {
+    // Es la misma cuenta que pinta el lienzo (avisoMarea).
+    for (let semilla = 1; semilla <= 20; semilla++) {
+      const j = Juego.nueva(semilla, 'farero');
+      const n = j.nivel;
+      n.turnosAqui = n.marea - 4;
+      let vistas = 0;
+      for (let k = 0; k < 15; k++) {
+        const sube = n.turnosAqui + 1 >= n.marea;
+        const previstas = sube ? n.ordenMarea.slice(n.inundadas, n.inundadas + 3) : [];
+        const antes = n.inundadas;
+        j.g.seres = [];
+        j.jug.p = n.salida;
+        j.jug.vida = j.vidaMax();
+        j.actua({ t: 'esperar' });
+        expect(n.inundadas - antes).toBe(previstas.length);
+        for (const p of previstas) expect(n.terreno[p]).toBe(T.profunda);
+        vistas += previstas.length;
+      }
+      expect(vistas).toBeGreaterThan(20);
+    }
+  });
+
+  it('T123: la misma semilla con las mismas decisiones da el mismo faro', () => {
+    // Ojo: con otras decisiones solo coincide la primera planta.
+    const huella = (semilla: number) => {
+      const j = Juego.nueva(semilla, 'farero');
+      const r: string[] = [];
+      let piso = -1;
+      juega(j, 5, 600, () => {
+        if (j.nivel.piso === piso) return;
+        piso = j.nivel.piso;
+        r.push(JSON.stringify([j.nivel.terreno, j.nivel.salida, j.nivel.rasgos]));
+      });
+      return r;
+    };
+    const a = huella(77);
+    expect(a.length).toBeGreaterThan(2);
+    expect(huella(77)).toEqual(a);
+    expect(huella(78)[0]).not.toBe(a[0]);
+  });
+
+  it('T133: en partidas de verdad se oyen al menos 25 sonidos distintos', () => {
+    const oidos = new Set<string>();
+    CLASES.forEach(({ id: clase }, i) => juega(Juego.nueva(i + 1, clase, 0.5), i, 1200, (j, s) => {
+      for (const q of decideSonido(s, j).toques) oidos.add(q.id);
+    }));
+    expect(oidos.size).toBeGreaterThanOrEqual(25);
+  });
+});
