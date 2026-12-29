@@ -34,3 +34,7 @@ Decisiones tomadas sin consultar, con su motivo.
 | D28 | Las zonas que caen al turno siguiente se centran a un lado | Centradas en la víctima no se podía salir con un paso, y el juego decía que sí |
 | D29 | Sustituir una reliquia o un consumible va en dos pasos | Hasta nueve tarjetas para tres objetos |
 | D30 | El veneno acumulado sobre el jugador tiene un tope de 6 por turno | Con 12, que ignoran la armadura, era la primera causa de muerte y apenas se veía venir |
+| D31 | Abrir un cofre a oscuras atrae a un enemigo, y basta un turno a oscuras | Esperar seis turnos ante cada cofre era un trámite, no una decisión |
+| D32 | Un farol recién avivado no se apaga hasta el turno siguiente | Encender, leer las intenciones y apagar en el mismo turno anulaba el precio de no ver |
+| D33 | El farol pleno gasta 0,8 por turno | Con 0,65, llevarlo siempre encendido ganaba solo 8 puntos menos que gestionarlo; con 0,85, 13 menos |
+| D34 | El ánima de la Médium se retira herida, se recupera y vuelve en cada planta | Caía en el primer combate y no pintaba nada |

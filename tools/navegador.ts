@@ -521,8 +521,11 @@ try {
         relleno.style.height = '2000px';
         f.append(relleno);
         f.dispatchEvent(new Event('scroll'));
-        await new Promise((s) => setTimeout(s, 100));
-        const si = [f, ...document.querySelectorAll('.lado')].some((x) => x.classList.contains('hay-mas'));
+        let si = false;
+        for (let k = 0; k < 20 && !si; k++) {
+          await new Promise((s) => setTimeout(s, 100));
+          si = [f, ...document.querySelectorAll('.lado')].some((x) => x.classList.contains('hay-mas'));
+        }
         relleno.remove();
         f.dispatchEvent(new Event('scroll'));
         await new Promise((s) => setTimeout(s, 100));

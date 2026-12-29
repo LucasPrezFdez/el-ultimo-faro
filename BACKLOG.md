@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 272 · Pendientes: 3 · Total: 275
+Hechas: 296 · Pendientes: 3 · Total: 299
 
 ## Cimientos
 
@@ -338,27 +338,27 @@ Hechas: 272 · Pendientes: 3 · Total: 275
 
 ## Revisión 4: Arponera, Buzo, Contrabandista y Médium
 
-- [ ] **T276** (P0) Abrir un cofre a oscuras cuesta algo que no es esperar. *Criterio:* basta un turno a oscuras, pero lo que lo guardaba acude; test.
-- [ ] **T277** (P0) El farol se cambia una vez por turno. *Criterio:* no se puede encender, leer y apagar en el mismo turno.
-- [ ] **T278** (P0) Matar a oscuras no devuelve más luz. *Criterio:* mismas ascuas; el bot «siempre a oscuras» gana al menos 10 puntos menos que el que gestiona.
-- [ ] **T279** (P0) Vencido el jefe, se conoce el camino a la escalera. *Criterio:* E lleva hasta ella en las 10 arenas.
-- [ ] **T280** (P1) La vida máxima anunciada es la real. *Criterio:* cada objeto con vida máxima cambia exactamente lo que dice en las seis clases.
-- [ ] **T281** (P1) El ánima vuelve entera y aguanta un combate. *Criterio:* sobrevive a la planta 1 en más de la mitad de las partidas del bot.
-- [ ] **T282** (P1) Mejorar Llamada mejora al aliado. *Criterio:* nivel 2 y 3 suben vida y daño.
-- [ ] **T283** (P1) Los aliados no «dejan de alcanzarte». *Criterio:* `falla` solo para enemigos.
-- [ ] **T284** (P1) Los cofres guardados dan al menos un raro. *Criterio:* tesoro y relicario, 200 semillas.
-- [ ] **T285** (P1) El buhonero vende aceite. *Criterio:* perlas por luz, cada vez más caro en la misma visita.
-- [ ] **T286** (P2) Los jefes dicen cuándo resisten un control. *Criterio:* suceso y texto.
-- [ ] **T287** (P0) Explorar no abandona cofres. *Criterio:* al acabar dice lo que queda.
-- [ ] **T288** (P0) Explorar no oscila. *Criterio:* nunca deshace el paso anterior sin motivo nuevo; el motivo de parar se ve.
-- [ ] **T289** (P0) Los diálogos ignoran la pulsación que venía de antes. *Criterio:* 300 ms sin aceptar elecciones permanentes.
-- [ ] **T290** (P1) La previsión incluye los gatillos seguros y avisa del crítico. *Criterio:* Lengua de ahogado, Plomada y Máscara de cobre.
-- [ ] **T291** (P1) El apuntado propone a quien amenaza antes que a los dormidos. *Criterio:* test de orden.
-- [ ] **T292** (P1) El tablero no salta en móvil al cambiar los estados. *Criterio:* misma posición con cero y con tres estados.
-- [ ] **T293** (P1) Móvil: avisos fuera de los mandos, daño del golpe, bitácora y textos sin teclas. *Criterio:* capturas a 390 px.
-- [ ] **T294** (P1) Las zonas fijadas de los jefes se ven siempre con luz. *Criterio:* aunque el jefe quede fuera de la vista.
-- [ ] **T295** (P1) Ficha propia de los aliados. *Criterio:* daño en cifras, qué hace y cuándo vuelve el ánima.
-- [ ] **T296** (P2) Tienda: Esc cierra y «¿qué dejas?» enseña el objeto nuevo. *Criterio:* navegador.
-- [ ] **T297** (P2) Las crías se explican. *Criterio:* «Se parte en dos» y ficha sin el rasgo.
-- [ ] **T298** (P2) Duraciones que cuentan el turno en curso. *Criterio:* el texto coincide con los turnos que quedan.
-- [ ] **T299** (P1) Lista de textos de la cuarta revisión. *Criterio:* todos corregidos, con prueba de que ningún identificador sale en pantalla.
+- [x] **T276** (P0) Abrir un cofre a oscuras cuesta algo que no es esperar. *Criterio:* basta un turno a oscuras, pero lo que lo guardaba acude; test.
+- [x] **T277** (P0) El farol se cambia una vez por turno. *Criterio:* no se puede encender, leer y apagar en el mismo turno.
+- [x] **T278** (P0) Matar a oscuras no devuelve más luz. *Criterio:* mismas ascuas; el bot «siempre a oscuras» gana al menos 10 puntos menos que el que gestiona.
+- [x] **T279** (P0) Vencido el jefe, se conoce el camino a la escalera. *Criterio:* E lleva hasta ella en las 10 arenas.
+- [x] **T280** (P1) La vida máxima anunciada es la real. *Criterio:* cada objeto con vida máxima cambia exactamente lo que dice en las seis clases.
+- [x] **T281** (P1) El ánima vuelve entera y aguanta un combate. *Criterio:* sobrevive a la planta 1 en más de la mitad de las partidas del bot.
+- [x] **T282** (P1) Mejorar Llamada mejora al aliado. *Criterio:* nivel 2 y 3 suben vida y daño.
+- [x] **T283** (P1) Los aliados no «dejan de alcanzarte». *Criterio:* `falla` solo para enemigos.
+- [x] **T284** (P1) Los cofres guardados dan al menos un raro. *Criterio:* tesoro y relicario, 200 semillas.
+- [x] **T285** (P1) El buhonero vende aceite. *Criterio:* perlas por luz, cada vez más caro en la misma visita.
+- [x] **T286** (P2) Los jefes dicen cuándo resisten un control. *Criterio:* suceso y texto.
+- [x] **T287** (P0) Explorar no abandona cofres. *Criterio:* al acabar dice lo que queda.
+- [x] **T288** (P0) Explorar no oscila. *Criterio:* nunca deshace el paso anterior sin motivo nuevo; el motivo de parar se ve.
+- [x] **T289** (P0) Los diálogos ignoran la pulsación que venía de antes. *Criterio:* 300 ms sin aceptar elecciones permanentes.
+- [x] **T290** (P1) La previsión incluye los gatillos seguros y avisa del crítico. *Criterio:* Lengua de ahogado, Plomada y Máscara de cobre.
+- [x] **T291** (P1) El apuntado propone a quien amenaza antes que a los dormidos. *Criterio:* test de orden.
+- [x] **T292** (P1) El tablero no salta en móvil al cambiar los estados. *Criterio:* misma posición con cero y con tres estados.
+- [x] **T293** (P1) Móvil: avisos fuera de los mandos, daño del golpe, bitácora y textos sin teclas. *Criterio:* capturas a 390 px.
+- [x] **T294** (P1) Las zonas fijadas de los jefes se ven siempre con luz. *Criterio:* aunque el jefe quede fuera de la vista.
+- [x] **T295** (P1) Ficha propia de los aliados. *Criterio:* daño en cifras, qué hace y cuándo vuelve el ánima.
+- [x] **T296** (P2) Tienda: Esc cierra y «¿qué dejas?» enseña el objeto nuevo. *Criterio:* navegador.
+- [x] **T297** (P2) Las crías se explican. *Criterio:* «Se parte en dos» y ficha sin el rasgo.
+- [x] **T298** (P2) Duraciones que cuentan el turno en curso. *Criterio:* el texto coincide con los turnos que quedan.
+- [x] **T299** (P1) Lista de textos de la cuarta revisión. *Criterio:* todos corregidos, con prueba de que ningún identificador sale en pantalla.
