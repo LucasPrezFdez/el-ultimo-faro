@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 109 · Pendientes: 106 · Total: 215
+Hechas: 118 · Pendientes: 97 · Total: 215
 
 ## Cimientos
 
@@ -204,9 +204,9 @@ Hechas: 109 · Pendientes: 106 · Total: 215
 
 ## Revisión 1: código
 
-- [ ] **T157** (P0) Las elecciones pendientes reaparecen al cerrar un panel. *Criterio:* abrir Equipo tras un cofre no bloquea la partida.
-- [ ] **T158** (P0) Almacenamiento lleno o bloqueado. *Criterio:* se sigue leyendo la partida y se avisa si no se guarda.
-- [ ] **T159** (P0) Estado de paseo tras una elección. *Criterio:* el primer clic y el primer Escape funcionan.
+- [x] **T157** (P0) Las elecciones pendientes reaparecen al cerrar un panel. *Criterio:* abrir Equipo tras un cofre no bloquea la partida.
+- [x] **T158** (P0) Almacenamiento lleno o bloqueado. *Criterio:* se sigue leyendo la partida y se avisa si no se guarda.
+- [x] **T159** (P0) Estado de paseo tras una elección. *Criterio:* el primer clic y el primer Escape funcionan.
 - [x] **T160** (P0) Superficies y marea hieren a quien se queda quieto. *Criterio:* test con fuego, sal y marea.
 - [x] **T161** (P0) Tope a la reducción de daño del terreno. *Criterio:* nadie sobrevive para siempre a la marea.
 - [x] **T162** (P1) Farol alquímico sin bucle de luz. *Criterio:* el ciclo con espinas pierde recursos.
@@ -219,18 +219,18 @@ Hechas: 109 · Pendientes: 106 · Total: 215
 - [x] **T169** (P1) Raíces en pesados y en el jugador duran lo anunciado. *Criterio:* tests en ambos casos.
 - [x] **T170** (P1) Esquivar y Espejo evitan también los efectos. *Criterio:* test con cepo y robo de luz.
 - [x] **T171** (P1) Cambiazo sobre simas. *Criterio:* se rechaza y las superficies afectan a ambos.
-- [ ] **T172** (P0) El modo sereno solo cambia desde su selector. *Criterio:* tocar el volumen no lo altera.
+- [x] **T172** (P0) El modo sereno solo cambia desde su selector. *Criterio:* tocar el volumen no lo altera.
 - [x] **T173** (P1) Entrar en terreno dañino hiere una vez por turno. *Criterio:* test con coral y marea.
 - [x] **T174** (P1) Resistencia al veneno efectiva. *Criterio:* los inmunes no pierden vida.
 - [x] **T175** (P1) Oculto se rompe con consumibles ofensivos. *Criterio:* test.
 - [x] **T176** (P1) Cegar cancela golpes fijados a distancia. *Criterio:* la marca desaparece.
 - [x] **T177** (P2) El santuario anuncia la curación real. *Criterio:* coincide con la aplicada.
-- [ ] **T178** (P1) Progreso con dos pestañas. *Criterio:* se fusiona, no se pisa.
-- [ ] **T179** (P1) Validación estricta de partidas importadas. *Criterio:* rechaza datos imposibles con un aviso.
-- [ ] **T180** (P2) Copia de seguridad al importar. *Criterio:* se renueva y se rechazan las terminadas.
-- [ ] **T181** (P2) Silenciar conserva los volúmenes. *Criterio:* dos pulsaciones dejan todo igual.
+- [x] **T178** (P1) Progreso con dos pestañas. *Criterio:* se fusiona, no se pisa.
+- [x] **T179** (P1) Validación estricta de partidas importadas. *Criterio:* rechaza datos imposibles con un aviso.
+- [x] **T180** (P2) Copia de seguridad al importar. *Criterio:* se renueva y se rechazan las terminadas.
+- [x] **T181** (P2) Silenciar conserva los volúmenes. *Criterio:* dos pulsaciones dejan todo igual.
 - [x] **T182** (P2) Encender con 1 de luz se rechaza con motivo. *Criterio:* no gasta.
-- [ ] **T183** (P1) Previsión de daño, coste y recarga exactos en las fichas. *Criterio:* coinciden con lo que ocurre.
+- [x] **T183** (P1) Previsión de daño, coste y recarga exactos en las fichas. *Criterio:* coinciden con lo que ocurre.
 - [x] **T184** (P1) Halos y sombreros sin recortar en retratos. *Criterio:* captura de la selección de clase.
 
 ## Revisión 1: jugando

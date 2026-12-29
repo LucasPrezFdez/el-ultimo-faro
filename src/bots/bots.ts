@@ -199,6 +199,8 @@ class Novato implements Bot {
 
 /** Pesos de la evaluación; se ajustan con el simulador (--pb clave=valor). */
 export const PESOS = {
+  /** Política de farol forzada para medir la economía de luz: −1 libre; 0, 1 o 2 fija. */
+  farolFijo: -1,
   vidaRaiz: 70,
   vida: 0.8,
   luz: 0.45,
@@ -268,7 +270,8 @@ class Pensador implements Bot {
       if (farol !== g.farol && (farol < g.farol || g.luz > 3)) return { t: 'farol', modo: farol };
       return paseo(j, this.azar, this.nivel === 'experto' ? { prisa: 105, cofres: true, curarse: g.luz > j.luzMax() * 0.6 ? 0.75 : 0.45, luzMinima: 12 } : { prisa: 125, cofres: true, curarse: 0.4, luzMinima: 5 }, this.rumbo);
     }
-    if (g.farol < 2 && g.luz > 8 && amenazas(j).length) return { t: 'farol', modo: 2 };
+    const lucha = PESOS.farolFijo >= 0 ? (PESOS.farolFijo as 0 | 1 | 2) : 2;
+    if (g.farol < lucha && g.luz > 8 && amenazas(j).length) return { t: 'farol', modo: lucha };
     if (this.p.descuido && this.azar.prob(this.p.descuido)) {
       const l = j.golpeables();
       if (l.length) return { t: 'golpear', a: this.azar.elige(l).p };
@@ -277,6 +280,7 @@ class Pensador implements Bot {
   }
 
   private farolPaseo(j: Juego): 0 | 1 | 2 {
+    if (PESOS.farolFijo >= 0) return PESOS.farolFijo as 0 | 1 | 2;
     const f = j.jug.luz / j.luzMax();
     if (this.nivel === 'medio') return f > 0.25 ? 2 : 1;
     // Con salud y sin nadie cerca, los cofres se buscan a oscuras.

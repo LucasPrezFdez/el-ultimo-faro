@@ -18,8 +18,11 @@ function ajusta(eq: string, aj: string, pb: string): void {
   }
   for (const x of eq.split(',').filter(Boolean)) {
     const [k, v] = x.split('=');
-    if (!(k! in EQ)) throw new Error('No existe EQ.' + k);
-    (EQ as unknown as Record<string, number>)[k!] = Number(v);
+    // Las listas se tocan por posición: farolGasto.2=1
+    const [c, i] = k!.split('.') as [string, string | undefined];
+    if (!(c in EQ)) throw new Error('No existe EQ.' + c);
+    if (i !== undefined) (EQ as unknown as Record<string, number[]>)[c]![Number(i)] = Number(v);
+    else (EQ as unknown as Record<string, number>)[c] = Number(v);
   }
   for (const x of aj.split(',').filter(Boolean)) {
     const [k, v] = x.split('=');
