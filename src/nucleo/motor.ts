@@ -481,9 +481,9 @@ export class Juego {
   /** Motivo por el que no se puede usar la habilidad i, o null. */
   impedimento(i: number): string | null {
     const h = this.jug.habilidades[i];
-    if (!h) return 'No hay habilidad en ese hueco';
+    if (!h) return 'No hay ningún talento en ese hueco';
     const d = this.hab(i);
-    if (d.tipo === 'pasiva') return 'Es una habilidad pasiva';
+    if (d.tipo === 'pasiva') return 'Es un talento pasivo: actúa solo';
     if (d.porPlanta !== undefined && (this.jug.cont[`${h.id}@`] ?? 0) >= d.porPlanta) return 'Agotada hasta la próxima planta';
     if (h.recarga > 0) return `Recargando: ${h.recarga} ${h.recarga === 1 ? 'turno' : 'turnos'}`;
     if (this.costeHab(d) > this.jug.luz) return `Falta luz: cuesta ${this.costeHab(d)}`;
@@ -1606,7 +1606,7 @@ export class Juego {
     const luz = consumible ? 6 : EQ.fundir[objeto(mejor).rareza];
     ops.push(this.opcionLuz(ids.length > 1 ? 'Fundirlo todo' : `Fundir ${objeto(mejor).nombre}`, luz));
     if (suelo) ops.push({ texto: 'Dejarlo en el suelo', detalle: 'Puedes volver a por él.', accion: { t: 'dejar', id: ids[0]! }, disponible: true });
-    return { tipo: 'botin', titulo: ids.length > 1 ? 'Elige uno' : objeto(ids[0]!).nombre, texto: ids.length > 1 ? 'Solo puedes quedarte con uno.' : 'Póntelo o fúndelo para alimentar el farol.', opciones: ops };
+    return { tipo: 'botin', titulo: ids.length > 1 ? 'Elige uno' : objeto(ids[0]!).nombre, texto: ids.length > 1 ? 'Solo puedes quedarte con uno.' : 'Quédatelo o fúndelo para alimentar el farol.', opciones: ops };
   }
   /** ¿Está lleno el sitio donde iría este objeto? */
   private sinHueco(id: string): boolean {

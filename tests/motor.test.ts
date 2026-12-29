@@ -546,7 +546,7 @@ describe('habilidades', () => {
         const s = pon(j, SIMPLE, este, { vida: 300 });
         if (h.tipo === 'pasiva') {
           expect(!!(d.mods || d.modsSi || d.gatillos)).toBe(true);
-          expect(j.impedimento(0)).toBe('Es una habilidad pasiva');
+          expect(j.impedimento(0)).toBe('Es un talento pasivo: actúa solo');
           continue;
         }
         const l = j.apuntables(d);
