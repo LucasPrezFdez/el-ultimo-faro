@@ -63,6 +63,7 @@ function puedePisar(J: Juego, s: Ser, def: DefEnemigo, p: number): boolean {
   const n = J.nivel;
   const t = n.terreno[p]!;
   if (esSolido(t) || J.rasgoEn(p) >= 0) return false;
+  if (def.rasgos?.includes('temeLuz') && J.jug.farol === 2 && s.bando === 'enemigo' && J.vision().luz[p] && !J.vision().luz[s.p]) return false;
   if (def.rasgos?.includes('vuela')) return true;
   if (t === T.sima) return false;
   if (t === T.profunda && !def.rasgos?.includes('nada')) return n.terreno[s.p] === T.profunda;
@@ -71,7 +72,6 @@ function puedePisar(J: Juego, s: Ser, def: DefEnemigo, p: number): boolean {
   if (sup === S.fuego && (def.resiste?.fuego ?? 0) < 100) return false;
   if (sup === S.sal && s.bando === 'enemigo') return false;
   if (sup === S.esporas && def.bioma !== 'coral') return false;
-  if (def.rasgos?.includes('temeLuz') && J.jug.farol === 2 && s.bando === 'enemigo' && J.vision().luz[p] && !J.vision().luz[s.p]) return false;
   return true;
 }
 
@@ -204,10 +204,6 @@ function ejecuta(J: Juego, s: Ser, def: DefEnemigo): void {
     if (it.tipo === 'mover') mueve(J, s, def);
     return;
   }
-  if (it.en > 1) {
-    it.en--;
-    return;
-  }
   let casillas = it.casillas;
   if (h.uso === 'propia') casillas = [s.p];
   else if (h.uso === 'ayudar') {
@@ -286,6 +282,11 @@ export function turnoSer(J: Juego, s: Ser): void {
     s.alerta = 1;
     s.visto = -1;
     s.intencion = nada();
+    return;
+  }
+  // Una carga larga sigue su cuenta: replanificar la reiniciaría para siempre.
+  if (s.intencion.tipo === 'habilidad' && s.intencion.en > 1) {
+    s.intencion.en--;
     return;
   }
   ejecuta(J, s, def);
