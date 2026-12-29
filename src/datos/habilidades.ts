@@ -21,9 +21,9 @@ export const HABILIDADES: Habilidad[] = [
   { id: 'arp_clavar', nombre: 'Clavar al suelo', clase: 'arponera', sabor: 'Quieta, fiera.', icono: 'clavo', tipo: 'activa', luz: 5, recarga: 5, forma: 'ser', alcance: 5, efectos: [{ t: 'dano', base: 3, esc: 0.7 }, { t: 'estado', e: 'raices', turnos: 3 }] },
   { id: 'arp_atravesar', nombre: 'Tiro que atraviesa', clase: 'arponera', sabor: 'Dos por el precio de uno.', icono: 'lanza', tipo: 'activa', luz: 7, recarga: 5, forma: 'linea', alcance: 6, efectos: [{ t: 'dano', base: 4, esc: 1.3, perfora: true }] },
   { id: 'arp_culatazo', nombre: 'Culatazo', clase: 'arponera', sabor: 'Para cuando se acercan demasiado.', icono: 'culata', tipo: 'activa', luz: 3, recarga: 4, forma: 'ser', alcance: 1, efectos: [{ t: 'dano', base: 2, esc: 0.6 }, { t: 'empuja', n: 3 }, { t: 'estado', e: 'lento', turnos: 3 }] },
-  { id: 'arp_pulso', nombre: 'Pulso firme', clase: 'arponera', sabor: 'Respira. Ahora.', icono: 'diana', tipo: 'pasiva', modsSi: [{ si: 'quieto', mods: { critico: 15, ataque: 1 } }] },
+  { id: 'arp_pulso', nombre: 'Pulso firme', clase: 'arponera', sabor: 'Respira. Ahora.', icono: 'mira', tipo: 'pasiva', modsSi: [{ si: 'quieto', mods: { critico: 15, ataque: 1 } }] },
   { id: 'arp_lejos', nombre: 'Ojo de cofa', clase: 'arponera', sabor: 'Desde arriba todo parece pequeño.', icono: 'catalejo', tipo: 'pasiva', gatillos: [{ cuando: 'golpear', si: 'objLejos', efectos: [{ t: 'dano', base: 3, esc: 0.2 }] }] },
-  { id: 'arp_cebo', nombre: 'Sangre en el agua', clase: 'arponera', sabor: 'Lo demás viene solo.', icono: 'gota', tipo: 'pasiva', gatillos: [{ cuando: 'critico', efectos: [{ t: 'estado', e: 'sangrado', turnos: 4, pot: 4 }] }, { cuando: 'matar', efectos: [{ t: 'recarga', n: 1 }] }] },
+  { id: 'arp_cebo', nombre: 'Sangre en el agua', clase: 'arponera', sabor: 'Lo demás viene solo.', icono: 'cebo', tipo: 'pasiva', gatillos: [{ cuando: 'critico', efectos: [{ t: 'estado', e: 'sangrado', turnos: 4, pot: 4 }] }, { cuando: 'matar', efectos: [{ t: 'recarga', n: 1 }] }] },
   { id: 'arp_pasos', nombre: 'Pies de marea', clase: 'arponera', sabor: 'Nunca donde la esperaban.', icono: 'pies', tipo: 'pasiva', modsSi: [{ si: 'acabaDeMoverse', mods: { esquiva: 16 } }] },
 
   // ───────── Buzo: aguante, armadura, agua ─────────
@@ -52,14 +52,14 @@ export const HABILIDADES: Habilidad[] = [
 
   // ───────── Contrabandista: sigilo, crítico, botín ─────────
   { id: 'con_punalada', nombre: 'Puñalada', clase: 'contrabandista', sabor: 'Nada personal.', icono: 'punal', tipo: 'activa', luz: 4, recarga: 4, forma: 'ser', alcance: 1, efectos: [{ t: 'dano', base: 3, esc: 1.2 }, { t: 'dano', base: 4, esc: 0.6, si: 'objDesprevenido' }, { t: 'dano', base: 3, esc: 0.5, si: 'objControlado' }] },
-  { id: 'con_humo', nombre: 'Bomba de humo', clase: 'contrabandista', sabor: 'Y cuando se disipó, no había nadie.', icono: 'humo', tipo: 'activa', luz: 5, recarga: 8, forma: 'yo', efectos: [{ t: 'estado', e: 'oculto', turnos: 4, a: 'yo' }, { t: 'estado', e: 'cegado', turnos: 2, a: 'adyacentes' }] },
+  { id: 'con_humo', nombre: 'Bomba de humo', clase: 'contrabandista', sabor: 'Y cuando se disipó, no había nadie.', icono: 'bombahumo', tipo: 'activa', luz: 5, recarga: 8, forma: 'yo', efectos: [{ t: 'estado', e: 'oculto', turnos: 4, a: 'yo' }, { t: 'estado', e: 'cegado', turnos: 2, a: 'adyacentes' }] },
   { id: 'con_sombra', nombre: 'Paso de sombra', clase: 'contrabandista', sabor: 'Entre un latido y otro.', icono: 'sombra', tipo: 'activa', luz: 5, recarga: 6, forma: 'casilla', alcance: 5, efectos: [{ t: 'teleporta' }, { t: 'turnoExtra' }] },
   { id: 'con_cuchillos', nombre: 'Abanico de cuchillos', clase: 'contrabandista', sabor: 'Siempre lleva uno más.', icono: 'cuchillos', tipo: 'activa', luz: 6, recarga: 5, forma: 'nova', radio: 2, efectos: [{ t: 'dano', base: 3, esc: 0.8 }, { t: 'estado', e: 'veneno', turnos: 3, pot: 2 }] },
   { id: 'con_cambiazo', nombre: 'Cambiazo', clase: 'contrabandista', sabor: 'Estabas aquí, yo estaba allí.', icono: 'cambio', tipo: 'activa', luz: 4, recarga: 6, forma: 'ser', alcance: 5, efectos: [{ t: 'intercambia' }, { t: 'estado', e: 'aturdido', turnos: 1 }] },
   { id: 'con_marcar', nombre: 'Poner precio', clase: 'contrabandista', sabor: 'Todo el mundo vale algo.', icono: 'moneda', tipo: 'activa', luz: 3, recarga: 6, forma: 'ser', alcance: 6, efectos: [{ t: 'estado', e: 'marcado', turnos: 5, pot: 40 }, { t: 'perlas', n: 1 }, { t: 'turnoExtra' }] },
   { id: 'con_acecho', nombre: 'Acecho', clase: 'contrabandista', sabor: 'La paciencia es un arma blanca.', icono: 'luna', tipo: 'pasiva', modsSi: [{ si: 'oscuro', mods: { ataque: 2, critico: 10 } }] },
   { id: 'con_veneno', nombre: 'Filo untado', clase: 'contrabandista', sabor: 'Receta de la abuela.', icono: 'vial', tipo: 'pasiva', gatillos: [{ cuando: 'golpear', prob: 0.5, efectos: [{ t: 'estado', e: 'veneno', turnos: 4, pot: 2 }] }] },
-  { id: 'con_escurrir', nombre: 'Escurridiza', clase: 'contrabandista', sabor: 'Ninguna aduana la retuvo.', icono: 'pies', tipo: 'pasiva', mods: { esquiva: 10 }, gatillos: [{ cuando: 'esquivar', efectos: [{ t: 'mejoraGolpe', pct: 50 }] }] },
+  { id: 'con_escurrir', nombre: 'Escurridiza', clase: 'contrabandista', sabor: 'Ninguna aduana la retuvo.', icono: 'grilletes', tipo: 'pasiva', mods: { esquiva: 10 }, gatillos: [{ cuando: 'esquivar', efectos: [{ t: 'mejoraGolpe', pct: 50 }] }] },
   { id: 'con_botin', nombre: 'Doble fondo', clase: 'contrabandista', sabor: 'Siempre hay otro cajón.', icono: 'cofre', tipo: 'pasiva', mods: { botin: 30, perlas: 25 }, gatillos: [{ cuando: 'cofre', efectos: [{ t: 'luz', n: 6 }, { t: 'cura', n: 4 }] }] },
 
   // ───────── Médium: invocación, maldición, drenaje ─────────
@@ -71,7 +71,7 @@ export const HABILIDADES: Habilidad[] = [
   { id: 'med_velo', nombre: 'Rasgar el velo', clase: 'medium', sabor: 'Un paso por el otro lado.', icono: 'velo', tipo: 'activa', luz: 5, recarga: 7, forma: 'casilla', alcance: 4, efectos: [{ t: 'dano', base: 3, esc: 0.5, tipo: 'sombra', a: 'adyacentes' }, { t: 'teleporta' }, { t: 'escudo', n: 5 }] },
   { id: 'med_vinculo', nombre: 'Vínculo', clase: 'medium', sabor: 'Lo que te pase a ti me pasa a mí.', icono: 'vinculo', tipo: 'pasiva', mods: { aliados: 35 }, modsSi: [{ si: 'conAliado', mods: { armadura: 1 } }] },
   { id: 'med_cosecha', nombre: 'Cosecha', clase: 'medium', sabor: 'Cada final deja algo.', icono: 'hoz', tipo: 'pasiva', gatillos: [{ cuando: 'matar', efectos: [{ t: 'cura', n: 3 }] }] },
-  { id: 'med_maldicion', nombre: 'Mal de ojo', clase: 'medium', sabor: 'Solo tuvo que mirarlo.', icono: 'ojo', tipo: 'pasiva', gatillos: [{ cuando: 'golpear', efectos: [{ t: 'estado', e: 'marcado', turnos: 3, pot: 20 }] }, { cuando: 'recibir', prob: 0.5, efectos: [{ t: 'estado', e: 'debil', turnos: 2 }] }] },
+  { id: 'med_maldicion', nombre: 'Mal de ojo', clase: 'medium', sabor: 'Solo tuvo que mirarlo.', icono: 'maldeojo', tipo: 'pasiva', gatillos: [{ cuando: 'golpear', efectos: [{ t: 'estado', e: 'marcado', turnos: 3, pot: 20 }] }, { cuando: 'recibir', prob: 0.5, efectos: [{ t: 'estado', e: 'debil', turnos: 2 }] }] },
   { id: 'med_umbral', nombre: 'Entre dos aguas', clase: 'medium', sabor: 'Más allá que aquí.', icono: 'puerta', tipo: 'pasiva', mods: { resElemental: 12 }, gatillos: [{ cuando: 'morir', usos: 1, efectos: [{ t: 'cura', n: 18 }, { t: 'estado', e: 'miedo', turnos: 3, a: 'adyacentes' }] }] },
 
   // ───────── Comunes: oficios del mar ─────────
@@ -88,8 +88,8 @@ export const HABILIDADES: Habilidad[] = [
   { id: 'com_corazon', nombre: 'Corazón terco', clase: 'comun', sabor: 'Late por llevar la contraria.', icono: 'corazon', tipo: 'pasiva', mods: { vidaMax: 12 } },
   { id: 'com_deposito', nombre: 'Depósito doble', clase: 'comun', sabor: 'Pesa, pero compensa.', icono: 'tonel', tipo: 'pasiva', mods: { luzMax: 25 }, gatillos: [{ cuando: 'bajar', efectos: [{ t: 'luz', n: 6 }] }] },
   { id: 'com_brazo', nombre: 'Brazo de remero', clase: 'comun', sabor: 'Mil millas a la espalda.', icono: 'brazo', tipo: 'pasiva', mods: { ataque: 2 } },
-  { id: 'com_piel', nombre: 'Piel curtida', clase: 'comun', sabor: 'Sol, sal y viento.', icono: 'placa', tipo: 'pasiva', mods: { armadura: 1, resElemental: 8 } },
-  { id: 'com_ahorro', nombre: 'Buena mecha', clase: 'comun', sabor: 'Recortada en ángulo, como debe ser.', icono: 'mecha', tipo: 'pasiva', mods: { costeLuz: -15, consumo: -15 } },
+  { id: 'com_piel', nombre: 'Piel curtida', clase: 'comun', sabor: 'Sol, sal y viento.', icono: 'bastidor', tipo: 'pasiva', mods: { armadura: 1, resElemental: 8 } },
+  { id: 'com_ahorro', nombre: 'Buena mecha', clase: 'comun', sabor: 'Recortada en ángulo, como debe ser.', icono: 'despabiladera', tipo: 'pasiva', mods: { costeLuz: -15, consumo: -15 } },
   { id: 'com_sangre', nombre: 'Sangre caliente', clase: 'comun', sabor: 'Duele, luego empuja.', icono: 'gota', tipo: 'pasiva', modsSi: [{ si: 'vidaBaja', mods: { ataque: 4, esquiva: 12 } }] },
   { id: 'com_vampiro', nombre: 'Cuchara de plata', clase: 'comun', sabor: 'De cada plato, una cucharada.', icono: 'cuchara', tipo: 'pasiva', gatillos: [{ cuando: 'golpear', cada: 4, efectos: [{ t: 'cura', n: 4 }] }] },
   { id: 'com_aliento', nombre: 'Segundo aliento', clase: 'comun', sabor: 'El que no se espera.', icono: 'aliento', tipo: 'pasiva', gatillos: [{ cuando: 'recibir', si: 'vidaBaja', porPlanta: 1, efectos: [{ t: 'cura', n: 10 }, { t: 'escudo', n: 8 }] }] },
