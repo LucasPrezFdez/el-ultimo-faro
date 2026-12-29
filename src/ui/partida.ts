@@ -1,0 +1,993 @@
+// Pantalla de juego: une motor, lienzo, sonido, entrada y paneles.
+import { defSer, habilidad, objeto } from '../datos/catalogo.ts';
+import { describeHabilidad, describeIntencion, describeObjeto } from '../datos/textos.ts';
+import { EQ } from '../nucleo/equilibrio.ts';
+import { esPisoJefe } from '../nucleo/mapa.ts';
+import { MAX_CONSUMIBLES, MAX_RELIQUIAS, type Juego } from '../nucleo/motor.ts';
+import { dirDominante, distancia, paso, VECINOS, xDe, yDe } from '../nucleo/rejilla.ts';
+import { PLANTAS, T, type Accion, type Forma, type Habilidad, type Objeto, type Suceso } from '../nucleo/tipos.ts';
+import type { App } from './app.ts';
+import { abreAyuda, abreOpciones, copiaTexto } from './menus.ts';
+import { consejoPara } from './consejos.ts';
+import { abreDialogo, confirma, hayDialogo, type Dialogo } from './dialogo.ts';
+import { h, rellena } from './dom.ts';
+import { caminoHasta, enemigosALaVista, exploraPaso } from './exploracion.ts';
+import { botonOpcion, estadosEl, fichaDeCasilla, fichaHabilidad, fichaObjeto, fichaPacto, iconoHabilidad, iconoObjeto, NOMBRE_HUECO } from './fichas.ts';
+import { borraPartida, exporta, guardaPartida } from './guardado.ts';
+import { Lienzo, type CapaPunteria } from './lienzo.ts';
+import { fichaCasilla, leeEntorno, narra, NOMBRE_BIOMA, NOMBRE_FAROL, type Linea } from './narrador.ts';
+import { previsionDano, previsionGolpe, type Apuntable } from './prevision.ts';
+import { abandona, anota, nuevosLogros } from './progreso.ts';
+import { ordenDe, teclaDe, type Orden } from './teclas.ts';
+import { num, plural } from './texto.ts';
+import { avanza, memoriaNueva, PASOS, recuerda } from './tutorial.ts';
+
+type Punteria = { que: 'habilidad' | 'consumible'; i: number; def: Apuntable; nombre: string; validas: number[]; cursor: number };
+type Modo = { t: 'normal' } | { t: 'punteria'; p: Punteria } | { t: 'examinar'; cursor: number };
+const DIR: Partial<Record<Orden, number>> = { arriba: -21, derecha: 1, abajo: 21, izquierda: -1 };
+const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export interface Salidas {
+  menu: () => void;
+  fin: (j: Juego) => void;
+  finTutorial: () => void;
+}
+
+export class PantallaPartida {
+  el: HTMLElement;
+  j: Juego;
+  private app: App;
+  private salidas: Salidas;
+  private lienzo: Lienzo;
+  private modo: Modo = { t: 'normal' };
+  private encima = -1;
+  private bitacora: Linea[] = [];
+  private auto = 0; // cambia para cancelar un paseo automático
+  private dialogo: Dialogo | null = null;
+  private limpieza: (() => void)[] = [];
+  private nombres = new Map<number, string>();
+  private cerrada = false;
+  private tutorial: { i: number; m: ReturnType<typeof memoriaNueva> } | null;
+  private ultimoMov = 0;
+  private abierta = false;
+
+  private canvas = h('canvas', { clase: 'tablero-lienzo', tabindex: '0', role: 'application', 'aria-label': 'Tablero. Usa las flechas para moverte y L para leer el entorno.', 'data-inicial': true });
+  private z = {
+    luz: h('div', { clase: 'luz' }),
+    tanque: h('i', { clase: 'tanque-aceite' }),
+    luzN: h('b', { clase: 'luz-numero' }),
+    luzMax: h('span', { clase: 'luz-max' }),
+    llama: h('span', { clase: 'llama' }),
+    farol: h('div', { clase: 'farol-modos', role: 'group', 'aria-label': 'Farol' }),
+    vida: h('div', { clase: 'vida' }),
+    estados: h('div', { clase: 'zona-estados' }),
+    cauterizar: h('div', { clase: 'zona-cauterizar' }),
+    equipo: h('div', { clase: 'equipo' }),
+    planta: h('div', { clase: 'planta' }),
+    ficha: h('div', { clase: 'ficha' }),
+    bitacora: h('div', { clase: 'bitacora' }),
+    habs: h('div', { clase: 'habs', role: 'toolbar', 'aria-label': 'Talentos activos' }),
+    cons: h('div', { clase: 'cons', role: 'toolbar', 'aria-label': 'Consumibles' }),
+    ordenes: h('div', { clase: 'ordenes', role: 'toolbar', 'aria-label': 'Órdenes' }),
+    guia: h('div', { clase: 'guia' }),
+    subtitulos: h('div', { clase: 'subtitulos', 'aria-hidden': 'true' }),
+    marco: h('div', { clase: 'ojo' }),
+  };
+
+  constructor(app: App, j: Juego, salidas: Salidas, esTutorial = false) {
+    this.app = app;
+    this.j = j;
+    this.salidas = salidas;
+    this.tutorial = esTutorial ? { i: 0, m: memoriaNueva() } : null;
+    const z = this.z;
+    z.luz.append(
+      h('div', { clase: 'tanque', 'aria-hidden': 'true' }, h('span', { clase: 'tanque-asa' }), h('span', { clase: 'tanque-tapa' }), h('div', { clase: 'tanque-vidrio' }, z.tanque, z.llama), h('span', { clase: 'tanque-base' })),
+      h('div', { clase: 'luz-cifra' }, z.luzN, z.luzMax),
+    );
+    z.marco.append(this.canvas, z.subtitulos);
+    this.el = h(
+      'main',
+      { clase: `partida ${esTutorial ? 'partida-tutorial' : ''}` },
+      h('h1', { clase: 'solo-lector', texto: 'Partida' }),
+      h('section', { clase: 'lado lado-izq', 'aria-label': 'Farol y estado' }, z.luz, z.farol, z.vida, z.cauterizar, z.estados, z.equipo),
+      h('section', { clase: 'centro', 'aria-label': 'Planta' }, z.guia, h('div', { clase: 'hueco-tablero' }, z.marco)),
+      h('section', { clase: 'mando', 'aria-label': 'Acciones' }, z.habs, z.cons, z.ordenes),
+      h('section', { clase: 'lado lado-der', 'aria-label': 'Planta y bitácora' }, z.planta, z.ficha, z.bitacora),
+    );
+    this.lienzo = new Lienzo(this.canvas, app.ajustes);
+    this.entrada();
+  }
+
+  /** Se llama cuando el elemento ya está en el documento. */
+  empieza(): void {
+    this.lienzo.redimensiona();
+    let marco = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(marco);
+      marco = requestAnimationFrame(() => {
+        this.lienzo.redimensiona();
+        this.pinta();
+      });
+    });
+    ro.observe(this.z.marco);
+    this.limpieza.push(() => {
+      ro.disconnect();
+      cancelAnimationFrame(marco);
+    });
+    this.recuerdaNombres();
+    this.apunta([{ texto: `Planta ${this.j.nivel.piso + 1}. ${NOMBRE_BIOMA[this.j.nivel.bioma]}.`, tono: 'aviso' }]);
+    this.refresca();
+    this.musica();
+    if (this.j.eleccion) this.abreEleccion();
+    if (this.tutorial) this.app.anuncia(this.textoGuia());
+  }
+  cierra(): void {
+    this.cerrada = true;
+    this.auto++;
+    this.dialogo?.cierra();
+    for (const f of this.limpieza) f();
+    this.lienzo.destruye();
+  }
+
+  // ───────────── Acciones ─────────────
+
+  private recuerdaNombres(): void {
+    for (const s of this.j.g.seres) this.nombres.set(s.id, s.bando === 'enemigo' && this.j.ve(s) === 1 ? 'Algo' : defSer(s.def).nombre);
+  }
+
+  /** Punto único por el que pasan todas las jugadas. */
+  actua(a: Accion): Suceso[] {
+    const j = this.j;
+    if (this.cerrada || j.g.estado !== 'jugando') return [];
+    if (this.tutorial && a.t === 'bajar' && j.jug.p === j.nivel.salida) {
+      this.tutorial.m.bajado = true;
+      this.tutorial.i = avanza(this.tutorial.i, j, this.tutorial.m);
+      if (this.tutorial.i < PASOS.length) {
+        this.tutorial.m.bajado = false;
+        this.app.avisa('Aún te queda algo por aprender aquí.');
+        return [];
+      }
+      this.app.progreso.tutorial = true;
+      this.app.celebra(nuevosLogros(this.app.progreso, null, hoy()));
+      this.app.guardaProgreso();
+      this.salidas.finTutorial();
+      return [];
+    }
+    this.recuerdaNombres();
+    this.modo = { t: 'normal' };
+    this.cierraFicha();
+    const s = j.actua(a);
+    const mal = s.find((x) => x.t === 'invalida');
+    if (mal && mal.t === 'invalida') {
+      this.app.sonido.interfaz('error');
+      // Chocar con un muro ya suena: no hace falta además un cartel.
+      if (mal.motivo !== 'No se puede pasar') this.app.avisa(mal.motivo, '', 1800);
+      this.refresca();
+      return s;
+    }
+    for (const x of j.g.seres) if (!this.nombres.has(x.id) || j.ve(x) === 2) this.nombres.set(x.id, defSer(x.def).nombre);
+    this.apunta(narra(s, j, (id) => (id === -1 ? 'Tú' : (this.nombres.get(id) ?? 'Algo'))));
+    const subt = this.app.sonido.sucesos(s, j);
+    if (this.app.ajustes.subtitulos && subt.length) this.subtitula(subt);
+    const animado = this.lienzo.anima(s, j).catch(() => undefined);
+    if (this.tutorial) this.trasTutorial(s);
+    else {
+      this.app.celebra(anota(this.app.progreso, j.g, s, hoy()));
+      this.app.guardaProgreso();
+      if (j.g.estado === 'jugando') {
+        if (!guardaPartida(this.app.almacen, j.g)) this.app.avisa('No hay sitio para guardar la partida. Expórtala desde el menú.', 'aviso-malo');
+      } else borraPartida(this.app.almacen);
+    }
+    this.refresca(false);
+    this.musica();
+    // Cast: `actua` ha podido cambiar el estado que TypeScript daba por fijo.
+    if ((j.g.estado as string) !== 'jugando') {
+      this.auto++;
+      void animado.then(() => espera(700)).then(() => {
+        if (this.cerrada) return;
+        if (this.tutorial) this.repiteTutorial();
+        else this.salidas.fin(j);
+      });
+    } else if (j.eleccion) {
+      this.auto++;
+      void Promise.race([animado, espera(900)]).then(() => !this.cerrada && this.abreEleccion());
+    } else this.aconseja();
+    return s;
+  }
+
+  private trasTutorial(s: Suceso[]): void {
+    const t = this.tutorial!;
+    recuerda(t.m, s, this.j);
+    const antes = t.i;
+    t.i = avanza(t.i, this.j, t.m);
+    if (t.i !== antes) this.app.anuncia(this.textoGuia());
+    else if (t.m.tocado && PASOS[t.i]?.id === 'esquivar') this.app.avisa('Te ha dado. Fíjate en el suelo: apártate de las casillas marcadas.');
+  }
+  private repiteTutorial(): void {
+    this.dialogo = abreDialogo({ titulo: 'Se apaga la luz', intro: 'En una partida de verdad acabaría aquí. En el aprendizaje, no.', cerrable: false, contenido: [], pie: [h('button', { clase: 'boton boton-principal', type: 'button', 'data-inicial': true, onclick: () => this.salidas.finTutorial() }, 'Continuar')] });
+  }
+  private textoGuia(): string {
+    const p = this.tutorial && PASOS[this.tutorial.i];
+    return p ? `${p.titulo}. ${p.texto((o) => this.app.tecla(o as Orden), tactil())}` : '';
+  }
+
+  private aconseja(): void {
+    if (!this.app.ajustes.consejos || this.tutorial) return;
+    const c = consejoPara(this.j, this.app.progreso.consejos);
+    if (!c) return;
+    this.app.progreso.consejos.push(c.id);
+    this.app.guardaProgreso();
+    this.auto++;
+    this.app.avisa(c.texto, 'aviso-consejo', 7000);
+  }
+
+  private musica(): void {
+    this.app.sonido.ambiente(this.j.nivel.bioma, !!this.j.jefeVivo(), this.j.oscuro() ? 0 : Math.max(0.15, this.j.jug.luz / this.j.luzMax()));
+  }
+  private subtitula(l: string[]): void {
+    this.z.subtitulos.textContent = l.slice(0, 3).join(' · ');
+    const el = this.z.subtitulos;
+    const t = el.textContent;
+    setTimeout(() => el.textContent === t && (el.textContent = ''), 2200);
+  }
+
+  // ───────────── Elecciones ─────────────
+
+  private abreEleccion(): void {
+    const e = this.j.eleccion;
+    if (!e || this.dialogo) return;
+    const elige = (i: number) => {
+      const antes = this.dialogo;
+      this.dialogo = null;
+      antes?.cierra();
+      this.app.sonido.interfaz('elegir');
+      this.actua({ t: 'elegir', i });
+      if (!this.dialogo && !this.j.eleccion) this.canvas.focus({ preventScroll: true });
+    };
+    const eq = e.tipo === 'botin' || e.tipo === 'mercader' ? this.comparacion(e.opciones.flatMap((o) => (o.ref?.tipo === 'objeto' && o.disponible ? [o.ref.id] : []))) : null;
+    this.dialogo = abreDialogo({
+      titulo: e.titulo,
+      intro: e.texto,
+      clase: `papel dialogo-eleccion eleccion-${e.tipo}`,
+      cerrable: false,
+      contenido: [h('div', { clase: 'opciones' }, ...e.opciones.map((o, i) => botonOpcion(o, i, () => elige(i)))), eq],
+      pie: [h('p', { clase: 'pista', texto: `Vida ${this.j.jug.vida}/${this.j.vidaMax()} · Luz ${num(this.j.jug.luz)}/${this.j.luzMax()} · ${plural(this.j.jug.perlas, 'perla')}` })],
+    });
+  }
+  /** Lo que llevas ahora en los huecos que cambiarían. */
+  private comparacion(ids: string[]): HTMLElement | null {
+    const j = this.j.jug;
+    const huecos = new Set(ids.map((i) => objeto(i).hueco));
+    const l = ([['arma', j.arma], ['abrigo', j.abrigo], ['farol', j.farolObj]] as const).filter(([k, v]) => huecos.has(k) && v).map(([, v]) => v!);
+    if (huecos.has('reliquia') && j.reliquias.length >= MAX_RELIQUIAS) l.push(...j.reliquias);
+    if (!l.length) return null;
+    return h('details', { clase: 'llevas', open: l.length === 1 }, h('summary', { texto: 'Lo que llevas ahora' }), ...l.map(fichaObjeto));
+  }
+
+  // ───────────── Entrada ─────────────
+
+  private entrada(): void {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || hayDialogo()) return;
+      this.pulsa(e);
+    };
+    window.addEventListener('keydown', tecla);
+    this.limpieza.push(() => window.removeEventListener('keydown', tecla));
+
+    const c = this.canvas;
+    let largo = 0;
+    let gastado = false;
+    c.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      this.pasaPor(this.lienzo.casillaEn(e.clientX, e.clientY));
+    });
+    c.addEventListener('pointerleave', () => this.pasaPor(-1));
+    c.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        gastado = false;
+        const p = this.lienzo.casillaEn(e.clientX, e.clientY);
+        largo = window.setTimeout(() => {
+          gastado = true;
+          this.examinado(p);
+          this.abreFicha(p);
+        }, 420);
+      }
+    });
+    const suelta = () => clearTimeout(largo);
+    c.addEventListener('pointercancel', suelta);
+    c.addEventListener('pointerup', (e) => {
+      suelta();
+      if (e.button > 0 || gastado) return;
+      if (this.abierta) return this.cierraFicha();
+      const p = this.lienzo.casillaEn(e.clientX, e.clientY);
+      if (p >= 0) this.toca(p, e.pointerType === 'touch');
+    });
+    c.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this.modo.t !== 'normal') this.sal();
+    });
+  }
+
+  private pulsa(e: KeyboardEvent): void {
+    const enBoton = document.activeElement instanceof HTMLButtonElement;
+    const t = teclaDe(e);
+    if (enBoton && (t === ' ' || t === 'enter')) return;
+    const m = this.modo;
+    if (t === 'escape') {
+      e.preventDefault();
+      if (this.abierta) this.cierraFicha();
+      else if (m.t !== 'normal') this.sal();
+      else if (this.auto % 2) this.auto++;
+      else this.pausa();
+      return;
+    }
+    if (t === 'enter') {
+      if (m.t === 'punteria') {
+        e.preventDefault();
+        this.confirma();
+      } else if (m.t === 'examinar') this.sal();
+      return;
+    }
+    const o = ordenDe(this.app.ajustes.teclas, t);
+    if (!o) return;
+    e.preventDefault();
+    const d = DIR[o];
+    if (d !== undefined) {
+      if (m.t === 'punteria') return this.mueveCursor(d);
+      if (m.t === 'examinar') {
+        const q = paso(m.cursor, d);
+        if (q >= 0) this.examina(q);
+        return;
+      }
+      this.para();
+      if (e.repeat && (enemigosALaVista(this.j).length || performance.now() - this.ultimoMov < 110)) return;
+      this.ultimoMov = performance.now();
+      this.mueve(d);
+      return;
+    }
+    if (e.repeat) return;
+    this.orden(o);
+  }
+
+  orden(o: Orden): void {
+    const j = this.j;
+    if (o !== 'explorar') this.para();
+    if (o.startsWith('hab')) return this.usaHabilidad(this.activas()[Number(o[3]) - 1] ?? -1);
+    if (o.startsWith('con')) return this.usaConsumible(Number(o[3]) - 1);
+    switch (o) {
+      case 'esperar':
+        this.actua({ t: 'esperar' });
+        break;
+      case 'farol':
+        this.actua({ t: 'farol', modo: j.jug.farol === 0 ? 2 : ((j.jug.farol - 1) as 0 | 1) });
+        break;
+      case 'cauterizar':
+        this.actua({ t: 'cauterizar' });
+        break;
+      case 'bajar':
+        if (j.jug.p === j.nivel.salida || !j.nivel.explorado[j.nivel.salida]) this.actua({ t: 'bajar' });
+        else void this.paseaA(j.nivel.salida);
+        break;
+      case 'explorar':
+        if (this.auto % 2) this.para();
+        else void this.explora();
+        break;
+      case 'examinar':
+        if (this.modo.t === 'examinar') this.sal();
+        else {
+          const cerca = j.enemigos().filter((s) => j.ve(s) > 0).sort((a, b) => distancia(a.p, j.jug.p) - distancia(b.p, j.jug.p))[0];
+          this.examina(cerca?.p ?? j.jug.p);
+        }
+        break;
+      case 'leer': {
+        const t = leeEntorno(j);
+        this.app.anuncia(t);
+        this.dialogo = abreDialogo({ titulo: 'A tu alrededor', contenido: [h('p', { clase: 'lectura', texto: t })], clase: 'dialogo-corto', alCerrar: () => (this.dialogo = null) });
+        break;
+      }
+      case 'equipo':
+        this.abreEquipo();
+        break;
+      case 'registro':
+        this.abreBitacora();
+        break;
+      case 'ayuda':
+        abreAyuda(this.app);
+        break;
+      case 'silencio': {
+        const a = this.app.ajustes;
+        const mudo = a.volumenEfectos + a.volumenMusica > 0;
+        a.volumenEfectos = mudo ? 0 : 0.7;
+        a.volumenMusica = mudo ? 0 : 0.45;
+        this.app.guardaAjustes();
+        this.app.avisa(mudo ? 'Sonido apagado' : 'Sonido encendido', '', 1200);
+        break;
+      }
+    }
+  }
+
+  private mueve(d: number): void {
+    const p = paso(this.j.jug.p, d);
+    if (p >= 0) void this.pisaCon(p);
+  }
+  /** Entrar a sabiendas en una sima se confirma: es una decisión grande. */
+  private async pisaCon(p: number): Promise<void> {
+    const j = this.j;
+    if (j.nivel.terreno[p] === T.sima && j.nivel.explorado[p]) {
+      this.para();
+      const n = 8 + j.nivel.piso;
+      if (!(await confirma('Saltar a la sima', `Caes a la planta siguiente: pierdes ${n} de vida y no eliges talento.`, 'Saltar', 'Quedarse'))) return;
+    }
+    this.actua({ t: 'mover', a: p });
+  }
+
+  /** Índices en `habilidades` de las activas, en el orden de la barra. */
+  private activas(): number[] {
+    return this.j.jug.habilidades.flatMap((x, i) => (habilidad(x.id).tipo === 'activa' ? [i] : []));
+  }
+  private usaHabilidad(i: number): void {
+    if (i < 0) return;
+    if (this.modo.t === 'punteria' && this.modo.p.que === 'habilidad' && this.modo.p.i === i) return this.confirma();
+    const no = this.j.impedimento(i);
+    const d: Habilidad = this.j.hab(i);
+    if (no) {
+      this.app.sonido.interfaz('error');
+      this.app.avisa(`${d.nombre}: ${no.toLowerCase()}`, '', 1800);
+      return;
+    }
+    this.prepara('habilidad', i, d);
+  }
+  private usaConsumible(i: number): void {
+    const id = this.j.jug.consumibles[i];
+    if (!id) return;
+    if (this.modo.t === 'punteria' && this.modo.p.que === 'consumible' && this.modo.p.i === i) return this.confirma();
+    this.prepara('consumible', i, objeto(id));
+  }
+  private prepara(que: 'habilidad' | 'consumible', i: number, d: Habilidad | Objeto): void {
+    const f: Forma = d.forma ?? 'yo';
+    const validas = this.j.apuntables(d);
+    if (f === 'yo') {
+      this.actua(que === 'habilidad' ? { t: 'habilidad', i, a: this.j.jug.p } : { t: 'consumir', i, a: this.j.jug.p });
+      return;
+    }
+    if (!validas.length) {
+      this.app.sonido.interfaz('error');
+      this.app.avisa(f === 'ser' ? `${d.nombre}: no hay ningún enemigo a alcance` : `${d.nombre}: no hay dónde usarlo`, '', 1800);
+      return;
+    }
+    // Empieza en la opción que más daño haría.
+    const valor = (p: number) => [...previsionDano(this.j, d, this.j.casillas(d, p), que).values()].reduce((a, b) => a + b, 0) * 100 - Math.min(...this.j.enemigos().filter((s) => this.j.ve(s) > 0).map((s) => distancia(s.p, p)), 40);
+    const cursor = [...validas].sort((a, b) => valor(b) - valor(a))[0]!;
+    this.modo = { t: 'punteria', p: { que, i, def: d, nombre: d.nombre, validas, cursor } };
+    this.app.sonido.interfaz('elegir');
+    this.app.anuncia(`${d.nombre}. ${this.describeApunte()}`);
+    this.refresca();
+  }
+  private describeApunte(): string {
+    if (this.modo.t !== 'punteria') return '';
+    const { def, cursor, que } = this.modo.p;
+    const zona = this.j.casillas(def, cursor);
+    const d = previsionDano(this.j, def, zona, que);
+    const l = zona.flatMap((p) => {
+      const s = this.j.serEn(p);
+      return s?.bando === 'enemigo' && this.j.ve(s) > 0 ? [`${this.j.ve(s) === 2 ? defSer(s.def).nombre : 'un bulto'}${d.get(p) ? `, ${d.get(p)} de daño` : ''}`] : [];
+    });
+    return `Apunta a ${xDe(cursor) - xDe(this.j.jug.p)}, ${yDe(this.j.jug.p) - yDe(cursor)}. ${l.length ? `Alcanza: ${l.join('; ')}.` : 'No alcanza a nadie.'}`;
+  }
+  private mueveCursor(d: number): void {
+    if (this.modo.t !== 'punteria') return;
+    const p = this.modo.p;
+    const f = p.def.forma;
+    if (f === 'linea' || f === 'cono') {
+      const q = paso(this.j.jug.p, d);
+      if (p.validas.includes(q)) p.cursor = q;
+    } else {
+      // La válida más cercana en esa dirección, prefiriendo la que no se desvía.
+      const [dx, dy] = [Math.sign(d % 21), Math.sign(d - (d % 21))];
+      const mide = (q: number) => {
+        const ax = xDe(q) - xDe(p.cursor);
+        const ay = yDe(q) - yDe(p.cursor);
+        const avance = ax * dx + ay * dy;
+        return avance <= 0 ? Infinity : avance + 2.2 * Math.abs(dx ? ay : ax);
+      };
+      const mejor = p.validas.filter((q) => mide(q) < Infinity).sort((a, b) => mide(a) - mide(b))[0];
+      if (mejor !== undefined) p.cursor = mejor;
+    }
+    this.app.sonido.interfaz('mover');
+    this.app.anuncia(this.describeApunte());
+    this.refresca();
+  }
+  private confirma(): void {
+    if (this.modo.t !== 'punteria') return;
+    const { que, i, cursor } = this.modo.p;
+    this.actua(que === 'habilidad' ? { t: 'habilidad', i, a: cursor } : { t: 'consumir', i, a: cursor });
+  }
+  /** Casilla válida a la que equivale apuntar con el puntero a p. */
+  private objetivoDe(p: number): number {
+    if (this.modo.t !== 'punteria') return -1;
+    const { validas, def } = this.modo.p;
+    if (def.forma === 'linea' || def.forma === 'cono') {
+      if (p === this.j.jug.p) return -1;
+      const q = paso(this.j.jug.p, dirDominante(this.j.jug.p, p));
+      return validas.includes(q) ? q : -1;
+    }
+    if (def.forma === 'nova') return this.j.jug.p;
+    return validas.includes(p) ? p : -1;
+  }
+  private sal(): void {
+    this.modo = { t: 'normal' };
+    this.app.sonido.interfaz('cancelar');
+    this.refresca();
+  }
+  private examina(p: number): void {
+    this.modo = { t: 'examinar', cursor: p };
+    this.examinado(p);
+    const f = fichaCasilla(this.j, p);
+    this.app.anuncia([f.titulo, f.ser && f.legible ? `Vida ${f.ser.vida} de ${f.ser.vidaMax}. ${f.ser.bando === 'enemigo' && f.ser.alerta === 2 ? describeIntencion(this.j, f.ser) : ''}` : '', ...f.lineas].filter(Boolean).join('. '));
+    this.refresca();
+  }
+  /** El tutorial comprueba que se ha leído una intención. */
+  private examinado(p: number): void {
+    const t = this.tutorial;
+    const s = p >= 0 ? this.j.serEn(p) : undefined;
+    if (!t || !s || s.bando !== 'enemigo' || this.j.ve(s) !== 2 || s.alerta < 2 || PASOS[t.i]?.id !== 'intencion') return;
+    t.m.examinado = true;
+    const antes = t.i;
+    t.i = avanza(t.i, this.j, t.m);
+    if (t.i !== antes) {
+      this.app.anuncia(this.textoGuia());
+      this.pintaGuia();
+    }
+  }
+
+  private pasaPor(p: number): void {
+    if (p === this.encima) return;
+    this.encima = p;
+    if (this.modo.t === 'punteria') {
+      const q = this.objetivoDe(p);
+      if (q >= 0) this.modo.p.cursor = q;
+    } else if (this.modo.t === 'examinar' && p >= 0) this.modo = { t: 'normal' };
+    this.examinado(p);
+    this.pinta();
+    this.pintaFicha();
+  }
+  /** Clic o toque en el tablero. */
+  private toca(p: number, dedo: boolean): void {
+    const j = this.j;
+    const paseando = this.auto % 2 === 1;
+    this.para();
+    if (paseando || j.eleccion) return;
+    if (this.modo.t === 'punteria') {
+      const q = this.objetivoDe(p);
+      if (q < 0) return this.sal();
+      if (dedo && q !== this.modo.p.cursor) {
+        this.modo.p.cursor = q;
+        this.app.anuncia(this.describeApunte());
+        return this.refresca();
+      }
+      this.modo.p.cursor = q;
+      return this.confirma();
+    }
+    this.modo = { t: 'normal' };
+    if (p === j.jug.p) {
+      this.actua(p === j.nivel.salida && !j.jefeVivo() ? { t: 'bajar' } : { t: 'esperar' });
+      return;
+    }
+    const s = j.serEn(p);
+    if (s?.bando === 'enemigo' && j.golpeables().includes(s)) {
+      this.actua({ t: 'golpear', a: p });
+      return;
+    }
+    if (VECINOS[j.jug.p]!.includes(p)) {
+      void this.pisaCon(p);
+      return;
+    }
+    void this.paseaA(p);
+  }
+
+  // ───────────── Paseos automáticos ─────────────
+  // `auto` impar = hay un paseo en marcha; cualquier cambio lo cancela.
+
+  private para(): void {
+    if (this.auto % 2) this.auto++;
+  }
+  private async pasea(siguiente: () => number | string): Promise<void> {
+    if (this.auto % 2) this.auto++;
+    const ficha = ++this.auto;
+    this.modo = { t: 'normal' };
+    const ms = this.app.ajustes.movimientoReducido ? 60 : 130 / this.app.ajustes.velocidad;
+    let vistos = new Set(enemigosALaVista(this.j));
+    for (let n = 0; this.auto === ficha && n < 300; n++) {
+      const p = siguiente();
+      if (typeof p === 'string') {
+        if (p) this.app.avisa(p, '', 2200);
+        break;
+      }
+      const vida = this.j.jug.vida;
+      const s = this.actua({ t: 'mover', a: p });
+      if (this.auto !== ficha) break;
+      if (!s.length || s.some((x) => x.t === 'invalida' || x.t === 'golpe' || x.t === 'baja' || (x.t === 'marea' && x.inicio)) || this.j.jug.vida < vida || this.j.eleccion) break;
+      const ahora = new Set(enemigosALaVista(this.j));
+      if ([...ahora].some((id) => !vistos.has(id))) {
+        this.app.anuncia('Aparece un enemigo. Te detienes.');
+        break;
+      }
+      vistos = ahora;
+      await espera(ms);
+    }
+    if (this.auto === ficha) this.auto++;
+    if (!this.cerrada) this.refresca();
+  }
+  private paseaA(meta: number): Promise<void> {
+    const c = caminoHasta(this.j, meta, true);
+    if (!c?.length) {
+      this.app.avisa(this.j.nivel.explorado[meta] ? 'No hay camino hasta ahí.' : 'Aún no conoces ese lugar.', '', 1600);
+      return Promise.resolve();
+    }
+    const combate = enemigosALaVista(this.j).length > 0;
+    let dados = 0;
+    return this.pasea(() => {
+      // Con enemigos delante, cada clic es un solo paso.
+      if (this.j.jug.p === meta || (combate && dados > 0)) return '';
+      const k = caminoHasta(this.j, meta, true);
+      if (!k?.length || (this.j.rasgoEn(meta) >= 0 && this.j.nivel.rasgos[this.j.rasgoEn(meta)]!.usado && k.length === 1)) return '';
+      if (this.j.nivel.terreno[k[0]!] === T.sima) return '';
+      dados++;
+      return k[0]!;
+    });
+  }
+  private explora(): Promise<void> {
+    return this.pasea(() => {
+      const e = exploraPaso(this.j);
+      return 'alto' in e ? e.alto : e.paso;
+    });
+  }
+
+  // ───────────── Pintado de paneles ─────────────
+
+  private capa(): CapaPunteria | undefined {
+    const j = this.j;
+    const m = this.modo;
+    const senala = this.tutorial ? PASOS[this.tutorial.i]?.senala : undefined;
+    if (m.t === 'punteria') {
+      const zona = j.casillas(m.p.def, m.p.cursor);
+      return { validas: m.p.validas, zona, cursor: m.p.cursor, dano: previsionDano(j, m.p.def, zona, m.p.que) };
+    }
+    if (m.t === 'examinar') return { validas: [], zona: [], cursor: m.cursor };
+    if (this.encima >= 0 && !j.eleccion) {
+      const g = previsionGolpe(j, this.encima);
+      if (g) return { validas: [], zona: [this.encima], cursor: this.encima, dano: new Map([[this.encima, g]]) };
+      const c = this.auto % 2 ? null : caminoHasta(j, this.encima, true);
+      return { validas: senala !== undefined ? [senala] : [], zona: [], cursor: this.encima, ...(c ? { camino: c } : {}) };
+    }
+    return senala !== undefined ? { validas: [senala], zona: [], cursor: -1 } : undefined;
+  }
+  /** Centro en pantalla de una casilla, para las pruebas automáticas. */
+  centroDe(p: number): { x: number; y: number } | null {
+    const r = this.canvas.getBoundingClientRect();
+    const l: [number, number][] = [];
+    for (let y = r.top + 1; y < r.bottom; y += 3) for (let x = r.left + 1; x < r.right; x += 3) if (this.lienzo.casillaEn(x, y) === p) l.push([x, y]);
+    return l.length ? { x: l.reduce((s, q) => s + q[0], 0) / l.length, y: l.reduce((s, q) => s + q[1], 0) / l.length } : null;
+  }
+  private pinta(): void {
+    const c = this.capa();
+    if (c) this.lienzo.muestra(this.j, c);
+    else this.lienzo.muestra(this.j);
+  }
+
+  /** `tablero` = false cuando ya lo está animando el lienzo. */
+  refresca(tablero = true): void {
+    if (this.cerrada) return;
+    const j = this.j;
+    const g = j.jug;
+    const z = this.z;
+    if (tablero || this.modo.t !== 'normal') this.pinta();
+    const lm = j.luzMax();
+    const vm = j.vidaMax();
+    const nivel = Math.max(0, Math.min(1, g.luz / lm));
+    this.el.style.setProperty('--luz', String(nivel));
+    this.el.style.setProperty('--farol', String(g.farol));
+    this.el.dataset.farol = String(g.farol);
+    this.el.dataset.oscuro = j.oscuro() ? 'si' : 'no';
+    z.luz.classList.toggle('luz-baja', nivel < 0.25);
+    z.luzN.textContent = num(g.luz);
+    z.luzMax.textContent = ` / ${lm}`;
+    z.luz.setAttribute('role', 'meter');
+    z.luz.setAttribute('aria-label', 'Luz');
+    z.luz.setAttribute('aria-valuemin', '0');
+    z.luz.setAttribute('aria-valuemax', String(lm));
+    z.luz.setAttribute('aria-valuenow', String(Math.floor(g.luz)));
+
+    rellena(z.farol, `${g.farol}`, () =>
+      ([0, 1, 2] as const).map((m) =>
+        h('button', { type: 'button', clase: 'farol-modo', 'data-foco': `farol${m}`, 'aria-pressed': String(g.farol === m), title: `${['Sin gasto. A oscuras.', 'Alcance 3. Gasta 0,25 por turno.', 'Alcance 6. Gasta 0,5 por turno.'][m]}`, onclick: () => (this.para(), this.actua({ t: 'farol', modo: m })) }, NOMBRE_FAROL[m].charAt(0).toUpperCase() + NOMBRE_FAROL[m].slice(1)),
+      ),
+    );
+    rellena(z.vida, `${g.vida}|${vm}|${g.escudo}|${j.armadura()}|${j.ataque()}`, () => {
+      const b = h('div', { clase: 'barra-vida', role: 'meter', 'aria-label': 'Vida', 'aria-valuemin': '0', 'aria-valuemax': String(vm), 'aria-valuenow': String(g.vida) }, h('i'), h('span', {}, h('b', { texto: String(g.vida) }), ` / ${vm}`));
+      (b.firstElementChild as HTMLElement).style.width = `${(g.vida / vm) * 100}%`;
+      b.classList.toggle('vida-baja', g.vida < vm * 0.35);
+      return [
+        h('span', { clase: 'rotulo', texto: 'Vida' }),
+        b,
+        h('p', { clase: 'cifras' }, h('span', { title: 'Daño del golpe básico' }, 'Ataque ', h('b', { texto: num(j.ataque()) })), h('span', { title: 'Se resta de cada golpe' }, 'Armadura ', h('b', { texto: num(j.armadura()) })), g.escudo > 0 ? h('span', { clase: 'escudo', title: 'Absorbe daño. Se pierde al bajar.' }, 'Escudo ', h('b', { texto: String(g.escudo) })) : null),
+      ];
+    });
+    const cura = Math.round(j.curaCauterizar() * (1 + j.stat('cura') / 100));
+    const puedeC = g.luz >= EQ.cauterizaLuz && g.vida < vm;
+    rellena(z.cauterizar, `${cura}|${puedeC}`, () => [
+      h('button', { type: 'button', clase: 'boton boton-cauterizar', 'data-foco': 'caut', 'aria-disabled': String(!puedeC), onclick: () => this.orden('cauterizar') }, h('span', { texto: 'Cauterizar' }), h('small', { texto: `−${EQ.cauterizaLuz} luz, +${cura} vida` }), h('kbd', { texto: this.app.tecla('cauterizar') })),
+    ]);
+    rellena(z.estados, JSON.stringify(g.estados), () => [estadosEl(g.estados)]);
+    this.pintaEquipo();
+    this.pintaPlanta();
+    this.pintaBarra();
+    this.pintaFicha();
+    this.pintaGuia();
+  }
+
+  private pintaEquipo(): void {
+    const g = this.j.jug;
+    const l: [string, string | null][] = [['arma', g.arma], ['abrigo', g.abrigo], ['farol', g.farolObj], ...Array.from({ length: MAX_RELIQUIAS }, (_, i): [string, string | null] => ['reliquia', g.reliquias[i] ?? null])];
+    rellena(this.z.equipo, JSON.stringify(l), () =>
+      l.map(([k, id], i) =>
+        id
+          ? this.conFicha(h('button', { type: 'button', clase: `hueco rareza-${objeto(id).rareza}`, 'data-foco': `eq${i}`, 'aria-label': `${NOMBRE_HUECO[k as 'arma']}: ${objeto(id).nombre}`, onclick: () => this.abreEquipo() }, iconoObjeto(id, 30)), () => fichaObjeto(id))
+          : h('span', { clase: 'hueco hueco-vacio', title: `Sin ${NOMBRE_HUECO[k as 'arma'].toLowerCase()}` }),
+      ),
+    );
+  }
+  private pintaPlanta(): void {
+    const j = this.j;
+    const n = j.nivel;
+    const m = n.marea - n.turnosAqui;
+    const sube = m <= 0;
+    const jefe = n.esJefe;
+    rellena(this.z.planta, `${n.piso}|${Math.max(m, -1)}|${n.inundadas}|${j.jug.perlas}|${!!j.jefeVivo()}`, () => {
+      const agua = h('div', { clase: `marea ${sube ? 'marea-sube' : m <= 20 ? 'marea-cerca' : ''}` }, h('i'), h('span', { texto: this.tutorial ? 'Sin marea' : sube ? 'La marea sube' : `Marea en ${plural(m, 'turno')}` }));
+      (agua.firstElementChild as HTMLElement).style.width = `${this.tutorial ? 0 : sube ? 100 : Math.max(2, (1 - m / n.marea) * 100)}%`;
+      return [
+        h('div', { clase: 'plomada', role: 'img', 'aria-label': `Planta ${n.piso + 1} de ${PLANTAS}` }, ...Array.from({ length: PLANTAS }, (_, i) => h('i', { clase: `${i < n.piso ? 'pasada' : i === n.piso ? 'actual' : ''} ${esPisoJefe(i) ? 'de-jefe' : ''}` }))),
+        h('div', { clase: 'planta-texto' }, h('h2', { texto: this.tutorial ? 'Aprendizaje' : `Planta ${n.piso + 1}` }), h('p', { texto: jefe && j.jefeVivo() ? `${NOMBRE_BIOMA[n.bioma]}. Hay jefe` : NOMBRE_BIOMA[n.bioma] })),
+        h('p', { clase: 'perlas', title: 'Perlas: moneda del buhonero' }, h('b', { texto: String(j.jug.perlas) }), ' perlas'),
+        agua,
+      ];
+    });
+  }
+  private conFicha<E extends HTMLElement>(b: E, ficha: () => HTMLElement): E {
+    const pon = () => {
+      this.fichaFija = ficha;
+      this.pintaFicha();
+    };
+    const quita = () => {
+      if (this.fichaFija === ficha) this.fichaFija = null;
+      this.pintaFicha();
+    };
+    let largo = 0;
+    b.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && pon());
+    b.addEventListener('pointerleave', (e) => {
+      clearTimeout(largo);
+      if (e.pointerType !== 'touch') quita();
+    });
+    b.addEventListener('focus', () => b.matches(':focus-visible') && pon());
+    b.addEventListener('blur', quita);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      largo = window.setTimeout(() => {
+        // La pulsación larga enseña la ficha y anula el clic que vendría después.
+        const anula = (k: Event) => k.stopImmediatePropagation();
+        b.addEventListener('click', anula, true);
+        window.addEventListener('pointerup', () => setTimeout(() => b.removeEventListener('click', anula, true), 60), { once: true });
+        pon();
+        this.abierta = true;
+        this.z.ficha.classList.add('abierta');
+      }, 420);
+    });
+    b.addEventListener('pointerup', () => clearTimeout(largo));
+    return b;
+  }
+  private fichaFija: (() => HTMLElement) | null = null;
+
+  private pintaBarra(): void {
+    const j = this.j;
+    const g = j.jug;
+    const act = this.activas();
+    const m = this.modo;
+    const apunta = (q: string, i: number) => m.t === 'punteria' && m.p.que === q && m.p.i === i;
+    rellena(this.z.habs, JSON.stringify([act.map((i) => [g.habilidades[i], j.impedimento(i), j.costeHab(j.hab(i)), apunta('habilidad', i)]), this.app.ajustes.teclas]), () =>
+      Array.from({ length: 6 }, (_, k) => {
+        const i = act[k];
+        if (i === undefined) return h('span', { clase: 'hab hab-vacia', 'aria-hidden': 'true' });
+        const x = g.habilidades[i]!;
+        const no = j.impedimento(i);
+        const d = j.hab(i);
+        const cuesta = j.costeHab(d);
+        const b = h(
+          'button',
+          { type: 'button', clase: `hab ${no ? 'hab-no' : ''} ${cuesta > g.luz ? 'hab-sinluz' : ''}`, 'data-foco': `hab${k}`, 'aria-disabled': String(!!no), 'aria-pressed': String(apunta('habilidad', i)), 'aria-label': `${d.nombre}, ${cuesta} de luz${no ? `. ${no}` : ''}`, onclick: () => (this.para(), this.usaHabilidad(i)) },
+          iconoHabilidad(x.id, 40),
+          h('span', { clase: 'hab-nombre', texto: d.nombre }),
+          h('span', { clase: 'hab-coste', texto: String(cuesta) }),
+          x.recarga > 0 ? h('span', { clase: 'hab-recarga', texto: String(x.recarga) }) : null,
+          h('kbd', { texto: this.app.tecla(`hab${k + 1}` as Orden) }),
+        );
+        return this.conFicha(b, () => fichaHabilidad(x.id, x.nivel, this.j.impedimento(i) ?? undefined));
+      }),
+    );
+    rellena(this.z.cons, JSON.stringify([g.consumibles, m.t === 'punteria' ? m.p.i : -1, m.t === 'punteria' ? m.p.que : '']), () =>
+      Array.from({ length: MAX_CONSUMIBLES }, (_, i) => {
+        const id = g.consumibles[i];
+        if (!id) return h('span', { clase: 'con hueco-vacio', 'aria-hidden': 'true' });
+        return this.conFicha(h('button', { type: 'button', clase: `con rareza-${objeto(id).rareza}`, 'data-foco': `con${i}`, 'aria-pressed': String(apunta('consumible', i)), 'aria-label': `Usar ${objeto(id).nombre}`, onclick: () => (this.para(), this.usaConsumible(i)) }, iconoObjeto(id, 28)), () => fichaObjeto(id));
+      }),
+    );
+    const enSalida = g.p === j.nivel.salida && !j.jefeVivo();
+    const paseo = this.auto % 2 === 1;
+    rellena(this.z.ordenes, JSON.stringify([enSalida, paseo, m.t, this.app.ajustes.teclas]), () => {
+      const b = (o: Orden, t: string, clase = '') => h('button', { type: 'button', clase: `orden ${clase}`, 'data-foco': o, onclick: () => this.orden(o) }, h('span', { texto: t }), h('kbd', { texto: this.app.tecla(o) }));
+      if (m.t === 'punteria')
+        return [
+          h('button', { type: 'button', clase: 'orden orden-si', 'data-foco': 'esperar', onclick: () => this.confirma() }, h('span', { texto: `Usar ${m.p.nombre}` }), h('kbd', { texto: 'Intro' })),
+          h('button', { type: 'button', clase: 'orden', 'data-foco': 'explorar', onclick: () => this.sal() }, h('span', { texto: 'Cancelar' }), h('kbd', { texto: 'Esc' })),
+        ];
+      return [
+        b('esperar', 'Esperar'),
+        b('explorar', paseo ? 'Parar' : 'Explorar'),
+        b('bajar', enSalida ? 'Bajar' : 'Escalera', enSalida ? 'orden-si' : ''),
+        b('equipo', 'Equipo'),
+        h('button', { type: 'button', clase: 'orden', 'data-foco': 'menu', onclick: () => (this.para(), this.pausa()) }, h('span', { texto: 'Menú' }), h('kbd', { texto: 'Esc' })),
+      ];
+    });
+  }
+
+  private pintaFicha(): void {
+    const j = this.j;
+    const m = this.modo;
+    if (this.fichaFija) {
+      this.z.ficha.replaceChildren(this.fichaFija());
+      return;
+    }
+    if (this.abierta) return;
+    const p = m.t === 'examinar' ? m.cursor : m.t === 'punteria' ? -1 : this.encima;
+    if (m.t === 'punteria') {
+      const { def, nombre, cursor, que, i } = m.p;
+      const zona = j.casillas(def, cursor);
+      const d = previsionDano(j, def, zona, que);
+      const total = [...d.values()].reduce((a, b) => a + b, 0);
+      this.z.ficha.replaceChildren(
+        h('article', { clase: 'ficha-cosa' }, h('h3', { texto: nombre }), h('p', { clase: 'intencion intencion-tranquila', texto: total ? `Alcanza a ${d.size === 1 ? 'un enemigo' : `${d.size} enemigos`}: ${total} de daño${d.size > 1 ? ' en total' : ''}.` : 'Elige dónde usarlo.' }), h('ul', { clase: 'reglas' }, ...(que === 'habilidad' ? describeHabilidad(j.jug.habilidades[i]!.id, j.jug.habilidades[i]!.nivel) : describeObjeto(j.jug.consumibles[i]!)).map((x) => h('li', { texto: x })))),
+      );
+      return;
+    }
+    if (p < 0) {
+      // Sin nada señalado: el enemigo visible más cercano es lo más útil.
+      const s = j.enemigos().filter((x) => j.ve(x) === 2).sort((a, b) => distancia(a.p, j.jug.p) - distancia(b.p, j.jug.p))[0];
+      if (!s) {
+        this.z.ficha.replaceChildren(h('p', { clase: 'ficha-vacia', texto: j.oscuro() ? 'A oscuras. Los enemigos no enseñan lo que harán.' : 'Señala algo del tablero para examinarlo.' }));
+        return;
+      }
+      this.z.ficha.replaceChildren(fichaDeCasilla(j, fichaCasilla(j, s.p)));
+      return;
+    }
+    this.z.ficha.replaceChildren(fichaDeCasilla(j, fichaCasilla(j, p)));
+  }
+  private abreFicha(p: number): void {
+    if (p < 0) return;
+    this.abierta = false;
+    this.fichaFija = null;
+    this.z.ficha.replaceChildren(fichaDeCasilla(this.j, fichaCasilla(this.j, p)));
+    this.abierta = true;
+    this.z.ficha.classList.add('abierta');
+    if (navigator.vibrate) navigator.vibrate(12);
+  }
+  private cierraFicha(): void {
+    if (!this.abierta) return;
+    this.abierta = false;
+    this.fichaFija = null;
+    this.z.ficha.classList.remove('abierta');
+    this.pintaFicha();
+  }
+  private pintaGuia(): void {
+    const t = this.tutorial;
+    if (!t) return;
+    const p = PASOS[t.i];
+    rellena(this.z.guia, `${t.i}|${tactil()}`, () =>
+      p ? [h('p', { clase: 'guia-cuenta', texto: `${t.i + 1} de ${PASOS.length}` }), h('h2', { texto: p.titulo }), h('p', { texto: p.texto((o) => this.app.tecla(o as Orden), tactil()) })] : [],
+    );
+  }
+
+  private apunta(l: Linea[]): void {
+    if (!l.length) return;
+    for (const x of l) {
+      // Lo repetido se cuenta en la misma línea: «Recibes 2 de… ×3».
+      const u = this.bitacora.at(-1);
+      if (u && u.texto.replace(/ ×\d+$/, '') === x.texto) u.texto = `${x.texto} ×${Number(/ ×(\d+)$/.exec(u.texto)?.[1] ?? 1) + 1}`;
+      else this.bitacora.push({ ...x });
+    }
+    if (this.bitacora.length > 400) this.bitacora.splice(0, this.bitacora.length - 400);
+    const nuevas = l.length;
+    const ult = this.bitacora.slice(-9);
+    this.z.bitacora.replaceChildren(
+      h('button', { type: 'button', clase: 'bitacora-titulo', onclick: () => this.abreBitacora() }, 'Bitácora'),
+      h('ol', {}, ...ult.map((x, i) => h('li', { clase: `linea linea-${x.tono} ${i >= ult.length - nuevas ? 'linea-nueva' : ''}`, texto: x.texto }))),
+    );
+    this.app.anuncia(l.map((x) => x.texto).join(' '));
+  }
+
+  // ───────────── Diálogos ─────────────
+
+  private abreBitacora(): void {
+    this.dialogo = abreDialogo({ titulo: 'Bitácora', clase: 'papel', contenido: [h('ol', { clase: 'bitacora-larga', tabindex: '0', 'data-inicial': true }, ...[...this.bitacora].reverse().map((x) => h('li', { clase: `linea-${x.tono}`, texto: x.texto })))], alCerrar: () => (this.dialogo = null) });
+  }
+  private abreEquipo(): void {
+    const g = this.j.jug;
+    const eq = [g.arma, g.abrigo, g.farolObj, ...g.reliquias].filter((x): x is string => !!x);
+    const seccion = (t: string, l: HTMLElement[]) => (l.length ? h('section', { clase: 'grupo-fichas' }, h('h3', { clase: 'grupo-titulo', texto: t }), h('div', { clase: 'rejilla-fichas' }, ...l)) : null);
+    this.dialogo = abreDialogo({
+      titulo: 'Equipo y talentos',
+      clase: 'papel dialogo-ancho',
+      contenido: [
+        seccion('Talentos', g.habilidades.map((x) => fichaHabilidad(x.id, x.nivel))),
+        seccion('Equipo', eq.map(fichaObjeto)),
+        seccion('Pactos', g.pactos.map(fichaPacto)),
+        seccion(
+          'Consumibles',
+          g.consumibles.map((id, i) => {
+            const f = fichaObjeto(id);
+            f.append(
+              h('button', { type: 'button', clase: 'boton boton-menor', onclick: () => { this.dialogo?.cierra(); this.actua({ t: 'tirar', i }); } }, `Tirar ${objeto(id).nombre}`),
+            );
+            return f;
+          }),
+        ),
+      ],
+      alCerrar: () => (this.dialogo = null),
+    });
+  }
+
+  pausa(): void {
+    const cierra = () => this.dialogo?.cierra();
+    const b = (t: string, f: () => void, clase = '') => h('button', { type: 'button', clase: `boton boton-lista ${clase}`, onclick: f }, t);
+    this.dialogo = abreDialogo({
+      titulo: 'Pausa',
+      intro: this.tutorial ? 'El aprendizaje no se guarda.' : `La partida se guarda sola en cada turno. Semilla ${this.j.g.semilla}.`,
+      clase: 'dialogo-corto',
+      contenido: [
+        h(
+          'div',
+          { clase: 'lista-botones' },
+          b('Seguir bajando', cierra, 'boton-principal'),
+          b('Opciones', () => abreOpciones(this.app, () => this.trasOpciones())),
+          b('Ayuda', () => abreAyuda(this.app)),
+          !this.tutorial && b('Copiar partida como texto', () => void exporta(this.j.g).then((t) => copiaTexto(this.app, t))),
+          b(this.tutorial ? 'Dejar el aprendizaje' : 'Guardar y salir al menú', () => (cierra(), this.salidas.menu())),
+          !this.tutorial &&
+            b(
+              'Abandonar la partida',
+              () =>
+                void confirma('Abandonar la partida', 'Se borra la partida guardada y cuenta como no terminada.', 'Abandonar').then((si) => {
+                  if (!si) return;
+                  cierra();
+                  abandona(this.app.progreso, this.j.g);
+                  this.app.guardaProgreso();
+                  borraPartida(this.app.almacen);
+                  this.salidas.menu();
+                }),
+              'boton-peligro',
+            ),
+        ),
+      ],
+      alCerrar: () => (this.dialogo = null),
+    });
+  }
+  private trasOpciones(): void {
+    this.lienzo.ajustes = this.app.ajustes;
+    this.j.g.ayuda = this.tutorial ? 0.5 : Math.min(this.j.g.ayuda, this.app.ajustes.ayuda);
+    this.lienzo.redimensiona();
+    this.refresca();
+  }
+}
+
+const tactil = (): boolean => matchMedia('(pointer: coarse)').matches;
+export const hoy = (): string => new Date().toISOString().slice(0, 10);
