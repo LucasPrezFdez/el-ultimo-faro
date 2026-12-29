@@ -266,7 +266,7 @@ export function pintaSuelto(ctx: Ctx, s: EnSuelo, c: number, t: number): void {
   ctx.restore();
 }
 
-/** Superficie en una casilla; el origen está en su esquina. `quieto` sin animación. */
+/** Superficie en una casilla; el origen está en su esquina. Con `t` fijo no se mueve (movimiento reducido). */
 export function pintaSuperficie(ctx: Ctx, s: number, p: number, c: number, t: number, turnos: number): void {
   const e = (x: number) => x * c;
   const f = ruido(p, 1) * TAU;
@@ -294,13 +294,15 @@ export function pintaSuperficie(ctx: Ctx, s: number, p: number, c: number, t: nu
       ctx.fillStyle = 'rgba(26,16,8,.78)';
       ctx.beginPath();
       ctx.ellipse(e(0.48), e(0.52), e(0.48), e(0.4), f, 0, TAU);
-      ctx.ellipse(e(0.62), e(0.6), e(0.36), e(0.3), 0, 0, TAU);
+      ctx.ellipse(e(0.62 + Math.sin(t * 0.9 + f) * 0.05), e(0.6 + Math.cos(t * 0.7 + f) * 0.04), e(0.36), e(0.3), 0, 0, TAU);
       ctx.fill();
       ctx.lineWidth = Math.max(1, e(0.045));
       for (const [k, col] of [[0.3, 'rgba(255,170,70,.75)'], [0.22, 'rgba(130,220,190,.6)'], [0.14, 'rgba(190,130,230,.6)']] as const) {
         ctx.strokeStyle = col;
         ctx.beginPath();
-        ctx.ellipse(e(0.48), e(0.5), e(k), e(k * 0.55), 0.5 + f, 0.3 + Math.sin(t + f) * 0.2, 2.6);
+        // Las irisaciones giran despacio y respiran.
+        const g = k * (1 + Math.sin(t * 1.3 + f + k * 20) * 0.14);
+        ctx.ellipse(e(0.48), e(0.5), e(g), e(g * 0.55), 0.5 + f + t * 0.25, 0.3 + Math.sin(t + f) * 0.4, 2.6);
         ctx.stroke();
       }
       break;
@@ -352,6 +354,18 @@ export function pintaSuperficie(ctx: Ctx, s: number, p: number, c: number, t: nu
         ctx.lineTo(x, y + r);
         ctx.lineTo(x - r, y);
         ctx.fill();
+        // Cada grano destella cuando le toca.
+        const b = Math.sin(t * 1.7 + ruido(p, 70 + i) * TAU) * 5 - 4;
+        if (b > 0) {
+          ctx.strokeStyle = `rgba(255,255,255,${b})`;
+          ctx.lineWidth = Math.max(1, e(0.03));
+          ctx.beginPath();
+          for (const [u, v] of [[1, 0], [0, 1]] as const) {
+            ctx.moveTo(x - u * r * 2.2, y - v * r * 2.2);
+            ctx.lineTo(x + u * r * 2.2, y + v * r * 2.2);
+          }
+          ctx.stroke();
+        }
       }
       break;
   }

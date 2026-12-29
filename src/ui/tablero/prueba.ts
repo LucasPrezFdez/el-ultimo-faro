@@ -100,6 +100,9 @@ const banco = {
     const capa: CapaPunteria = tipo === 'camino' ? { validas: [], zona: [], cursor: j.jug.p - 45, camino: [j.jug.p - 1, j.jug.p - 2, j.jug.p - 3, j.jug.p - 24, j.jug.p - 45] } : { validas, zona: j.casillas(h, cursor), cursor, dano: new Map([[cursor, 12]]) };
     lienzo.muestra(j, capa);
   },
+  reiniciaCoste(): void {
+    lienzo.reiniciaCoste();
+  },
   get coste(): number {
     return lienzo.coste;
   },
