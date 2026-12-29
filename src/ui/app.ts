@@ -27,11 +27,19 @@ export class App {
   private nota: { el: HTMLElement; de: Nota; desde: number; reloj: number } | null = null;
   private cola: Nota[] = [];
   private limpia: (() => void) | null = null;
+  /** El diálogo de opciones se repinta si el sistema cambia de preferencia. */
+  alCambiarSistema: (() => void) | null = null;
 
   constructor(raiz: HTMLElement) {
     this.raiz = raiz;
-    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.ajustes = cargaAjustes(this.almacen, quieto);
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+    this.ajustes = cargaAjustes(this.almacen, quieto.matches);
+    quieto.addEventListener('change', () => {
+      if (this.ajustes.movimientoElegido) return;
+      this.ajustes.movimientoReducido = quieto.matches;
+      this.aplicaAjustes();
+      this.alCambiarSistema?.();
+    });
     this.libro = new LibroProgreso(this.almacen);
     raiz.after(this.viva, this.urgente, this.avisos);
     this.aplicaAjustes();

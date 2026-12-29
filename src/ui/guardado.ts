@@ -260,13 +260,16 @@ export function cargaAjustes(a: Almacen, prefiereQuieto = false): Ajustes {
   const pct = (v: unknown, d: number, min = 0, max = 1) => (typeof v === 'number' && v >= min && v <= max ? v : d);
   const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
   const uno = <V>(v: unknown, l: readonly V[], d: V) => (l.includes(v as V) ? (v as V) : d);
+  // Antes se guardaba siempre el valor: un «no» sin la marca no dice que se eligiera.
+  const elegido = typeof x.movimientoReducido === 'boolean' && (x.movimientoElegido === true || x.movimientoReducido);
   return {
     volumenEfectos: pct(x.volumenEfectos, base.volumenEfectos),
     volumenMusica: pct(x.volumenMusica, base.volumenMusica),
     volumenPrevio: Array.isArray(x.volumenPrevio) && x.volumenPrevio.length === 2 ? [pct(x.volumenPrevio[0], base.volumenEfectos), pct(x.volumenPrevio[1], base.volumenMusica)] : null,
     altoContraste: bool(x.altoContraste, base.altoContraste),
     paleta: uno(x.paleta, ['normal', 'rojoverde', 'azulamarillo'] as const, base.paleta),
-    movimientoReducido: bool(x.movimientoReducido, base.movimientoReducido),
+    movimientoReducido: elegido ? x.movimientoReducido === true : prefiereQuieto,
+    movimientoElegido: elegido,
     escalaTexto: pct(x.escalaTexto, 1, 0.85, 1.5),
     subtitulos: bool(x.subtitulos, base.subtitulos),
     velocidad: uno(x.velocidad, [1, 2, 4] as const, 1),
@@ -277,7 +280,7 @@ export function cargaAjustes(a: Almacen, prefiereQuieto = false): Ajustes {
 }
 export function guardaAjustes(a: Almacen, x: Ajustes): void {
   try {
-    a.setItem(CLAVES.ajustes, JSON.stringify(x));
+    a.setItem(CLAVES.ajustes, JSON.stringify({ ...x, movimientoReducido: x.movimientoElegido ? x.movimientoReducido : undefined }));
   } catch {
     /* sin almacén: los ajustes duran lo que la sesión */
   }

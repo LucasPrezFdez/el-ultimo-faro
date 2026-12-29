@@ -3,7 +3,7 @@ export type Orden =
   | 'arriba' | 'derecha' | 'abajo' | 'izquierda'
   | 'hab1' | 'hab2' | 'hab3' | 'hab4' | 'hab5' | 'hab6'
   | 'con1' | 'con2' | 'con3' | 'con4' | 'con5' | 'con6'
-  | 'farol' | 'cauterizar' | 'bajar' | 'esperar' | 'explorar' | 'examinar' | 'leer' | 'equipo' | 'registro' | 'ayuda' | 'silencio';
+  | 'golpear' | 'farol' | 'cauterizar' | 'bajar' | 'esperar' | 'explorar' | 'examinar' | 'leer' | 'equipo' | 'registro' | 'ayuda' | 'silencio';
 
 export const ORDENES: readonly { id: Orden; nombre: string; tecla: string; grupo: string }[] = [
   { id: 'arriba', nombre: 'Mover arriba', tecla: 'w', grupo: 'Movimiento' },
@@ -13,6 +13,7 @@ export const ORDENES: readonly { id: Orden; nombre: string; tecla: string; grupo
   { id: 'esperar', nombre: 'Esperar un turno', tecla: ' ', grupo: 'Movimiento' },
   { id: 'explorar', nombre: 'Explorar solo', tecla: 'o', grupo: 'Movimiento' },
   { id: 'bajar', nombre: 'Bajar la escalera', tecla: 'e', grupo: 'Movimiento' },
+  { id: 'golpear', nombre: 'Golpear a distancia', tecla: 'g', grupo: 'Movimiento' },
   { id: 'farol', nombre: 'Cambiar el farol', tecla: 'f', grupo: 'Luz' },
   { id: 'cauterizar', nombre: 'Cauterizar', tecla: 'c', grupo: 'Luz' },
   ...([1, 2, 3, 4, 5, 6] as const).map((n) => ({ id: `hab${n}` as Orden, nombre: `Habilidad ${n}`, tecla: `d${n}`, grupo: 'Habilidades' })),
@@ -66,6 +67,11 @@ export function sanea(m: unknown): Mapa {
   for (const o of ORDENES) {
     const t = (m as Mapa)[o.id];
     if (typeof t === 'string' && t && !RESERVADAS.has(t)) r[o.id] = t;
+  }
+  // «Golpear» llegó más tarde: si su tecla ya estaba cogida, busca otra en vez de tirar el mapa entero.
+  if (!r.golpear && Object.values(r).includes(teclaPara({}, 'golpear'))) {
+    const libre = [...'gqztyuvbnhjkp'].find((k) => !ordenDe(r, k));
+    if (libre) r.golpear = libre;
   }
   const usadas = ORDENES.map((o) => teclaPara(r, o.id));
   return new Set(usadas).size === usadas.length ? r : {};

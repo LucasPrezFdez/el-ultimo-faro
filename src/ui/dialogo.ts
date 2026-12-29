@@ -24,6 +24,9 @@ let serie = 0;
 let cedido: ((e: KeyboardEvent) => boolean) | null = null;
 export const cedeTeclado = (f: ((e: KeyboardEvent) => boolean) | null): void => void (cedido = f);
 
+/** Tecla de ayuda: la atiende quien monta las pantallas, también con un diálogo abierto. */
+export const teclaAyuda = { pulsa: (_e: KeyboardEvent): void => {} };
+
 const enfocables = (el: HTMLElement) =>
   [...el.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, textarea, a[href], [tabindex="0"]')].filter((x) => x.offsetParent !== null);
 
@@ -110,6 +113,7 @@ window.addEventListener(
     if (cedido?.(e)) return;
     if (!d.caja.contains(document.activeElement)) d.caja.focus({ preventScroll: true });
     d.tecla(e);
+    if (!e.defaultPrevented) teclaAyuda.pulsa(e);
   },
   true,
 );
