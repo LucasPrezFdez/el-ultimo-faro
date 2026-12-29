@@ -561,6 +561,31 @@ describe('habilidades', () => {
   });
 });
 
+describe('acciones con varios golpes', () => {
+  it('la puñalada cobra el extra contra desprevenidos aunque el primer golpe los despierte', () => {
+    const dano = (alerta: 0 | 2) => {
+      const j = sala('contrabandista');
+      j.jug.habilidades = [{ id: 'con_punalada', nivel: 1, recarga: 0 }];
+      j.azar.estado = 7;
+      const s = pon(j, SIMPLE, este, { vida: 300, alerta });
+      j.stat = () => 0;
+      j.actua({ t: 'habilidad', i: 0, a: este });
+      return 300 - s.vida;
+    };
+    expect(dano(0)).toBeGreaterThan(dano(2));
+  });
+  it('robar luz exige alcanzar a la persona', () => {
+    const j = sala();
+    const s = pon(j, SIMPLE, C + 3, { vida: 50 });
+    const l = j.jug.luz;
+    const c = { autor: s.id, origen: s.p, fuente: 'enemigo' as const };
+    j.aplica([{ t: 'apagaLuz', n: 9 }], { ...c, casillas: [C + 2] });
+    expect(j.jug.luz).toBe(l);
+    j.aplica([{ t: 'apagaLuz', n: 9 }], { ...c, casillas: [C] });
+    expect(j.jug.luz).toBe(l - 9);
+  });
+});
+
 describe('elecciones', () => {
   const con = (tipo: 'mercader' | 'altar' | 'forja' | 'santuario' | 'cofre') => {
     const j = sala();

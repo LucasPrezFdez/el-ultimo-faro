@@ -105,8 +105,7 @@ const escalaMods = (m: Mods | undefined, nivel: number): Mods => {
   if (nivel <= 1) return m;
   const f = 1 + EQ.escalaNivel * (nivel - 1);
   const r: Mods = {};
-  for (const [k, v] of Object.entries(m) as [Stat, number][]) r[k] = v > 0 === (k !== 'consumo' && k !== 'costeLuz' && k !== 'recarga' && k !== 'costeGolpe' && k !== 'danoSuperficies') ? Math.round(v * f) : v;
-  // Radio y alcance crecen como mucho en 1 por nivel par.
+  for (const [k, v] of Object.entries(m) as [Stat, number][]) r[k] = v > 0 === (k !== 'consumo' && k !== 'costeLuz' && k !== 'recarga' && k !== 'costeGolpe' && k !== 'danoSuperficies') ? Math.ceil(v * f - 1e-9) : v;
   return r;
 };
 const habEscalada = new Map<string, Habilidad>();
@@ -151,6 +150,8 @@ export class Juego {
   private vis: Vision | null = null;
   private profundidad = 0;
   private extra = false;
+  /** Quién estaba ileso o desprevenido al empezar la acción: el primer golpe no estropea la condición del segundo. */
+  private foto: Map<number, { ileso: boolean; desprevenido: boolean }> | null = null;
   /** Los clones de los bots no acumulan sucesos. */
   mudo = false;
 
@@ -429,9 +430,9 @@ export class Juego {
       case 'objHerido':
         return !!s && s.vida < s.vidaMax * 0.4;
       case 'objIleso':
-        return !!s && s.vida >= s.vidaMax;
+        return !!s && (this.foto?.get(s.id)?.ileso ?? s.vida >= s.vidaMax);
       case 'objDesprevenido':
-        return !!s && s.alerta < 2;
+        return !!s && (this.foto?.get(s.id)?.desprevenido ?? s.alerta < 2);
       case 'objLejos':
         return !!o && distancia(o.p, j.p) >= 3;
       case 'objJefe':
@@ -573,7 +574,7 @@ export class Juego {
         else if (this.azar.prob(0.14)) this.nivel.suelo.push({ p: s.p, tipo: 'aceite', n: this.azar.entero(4, 8) });
       }
     }
-    if (def.rasgos?.includes('explota')) {
+    if (def.rasgos?.includes('explota') && autor !== -3) {
       const zona = rombo(s.p, 1).filter((p) => !esSolido(this.nivel.terreno[p]!));
       this.emite({ t: 'golpe', de: s.id, a: s.p, casillas: zona });
       const n = Math.round(s.ataque * 0.9);
@@ -583,7 +584,7 @@ export class Juego {
         if (o) this.hiere(o, n, 'fuego', -2);
       }
     }
-    if (def.rasgos?.includes('divide') && s.turnos !== -2) {
+    if (def.rasgos?.includes('divide') && s.turnos !== -2 && autor !== -3) {
       for (const p of VECINOS[s.p]!.filter((q) => this.libre(q)).slice(0, 2)) {
         const c = this.invoca(s.def, p, 'enemigo', -2);
         if (c) {
@@ -855,7 +856,8 @@ export class Juego {
           if (!e.si || this.cumple(e.si, iniciales[0])) this.daLuz(e.n);
           break;
         case 'apagaLuz':
-          this.daLuz(-e.n);
+          // Solo si el golpe llega a la persona.
+          if (delJugador || ctx.autor === -2 || ctx.casillas.includes(this.jug.p)) this.daLuz(-e.n);
           break;
         case 'perlas':
           this.daPerlas(e.n);
@@ -1198,12 +1200,20 @@ export class Juego {
   actua(a: Accion): Suceso[] {
     this.sucesos = [];
     if (this.g.estado !== 'jugando') return this.invalida('La partida ha terminado');
-    const fallo = this.eleccion ? (a.t === 'elegir' ? this.elige(a.i) : 'Hay una elección pendiente') : this.accion(a);
+    const fallo = this.eleccion ? (a.t === 'elegir' ? this.elige(a.i) : 'Hay una elección pendiente') : this.conFoto(() => this.accion(a));
     if (typeof fallo === 'string') return this.invalida(fallo);
     if (fallo) this.finTurno();
     this.explora();
     this.g.azar = this.azar.estado;
     return this.sucesos;
+  }
+  private conFoto<X>(f: () => X): X {
+    this.foto = new Map(this.enemigos().map((s) => [s.id, { ileso: s.vida >= s.vidaMax, desprevenido: s.alerta < 2 }]));
+    try {
+      return f();
+    } finally {
+      this.foto = null;
+    }
   }
   private invalida(motivo: string): Suceso[] {
     this.g.azar = this.azar.estado;

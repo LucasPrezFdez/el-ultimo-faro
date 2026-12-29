@@ -31,7 +31,8 @@ export function casillasForma(n: Nivel, forma: Forma, alcance: number, radio: nu
       return res;
     }
     case 'area':
-      return rombo(a, radio).filter((p) => !esSolido(n.terreno[p]!) && (p === a || hayLinea(n, a, p)));
+      // El centro va primero: es a donde salta quien se teletransporta.
+      return [a, ...rombo(a, radio).filter((p) => p !== a && !esSolido(n.terreno[p]!) && hayLinea(n, a, p))];
     case 'nova':
       return rombo(o, radio).filter((p) => p !== o && !esSolido(n.terreno[p]!) && hayLinea(n, o, p));
   }
