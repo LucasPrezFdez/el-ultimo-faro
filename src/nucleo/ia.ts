@@ -179,7 +179,8 @@ function descentra(J: Juego, s: Ser, radio: number, p: number): number {
       if (x < 0 || esSolido(J.nivel.terreno[x]!)) break;
       c = x;
     }
-    if (distancia(c, p) < radio) continue;
+    // Desde ese centro tiene que verse a la víctima: la tinta y las puertas cortan la zona.
+    if (distancia(c, p) < radio || !hayLinea(J.nivel, c, p)) continue;
     // Prefiere centrarla hacia sí mismo: se sale alejándose.
     const v = distancia(c, s.p);
     if (v < md) {
@@ -203,7 +204,8 @@ export function planifica(J: Juego, s: Ser): void {
   const obj = elegido(J, s);
   // Un jefe deja para el final lo que acaba de hacer: así alterna amenazas.
   const orden = habs.map((_, i) => i);
-  if (esJefe(def) && s.ultima !== undefined && s.ultima < habs.length) orden.push(...orden.splice(s.ultima, 1));
+  const repetida = esJefe(def) && s.ultima ? habs.findIndex((h) => h.id === s.ultima) : -1;
+  if (repetida >= 0) orden.push(...orden.splice(repetida, 1));
   for (const i of orden) {
     const h = habs[i]!;
     if ((s.recargas[i] ?? 0) > 0) continue;
@@ -252,7 +254,7 @@ function ejecuta(J: Juego, s: Ser, def: DefEnemigo): void {
     casillas = casillasForma(J.nivel, h.forma, h.alcance, h.radio ?? 1, s.p, c.p);
   }
   s.recargas[it.hab] = (h.recarga ?? 0) + 1;
-  s.ultima = it.hab;
+  s.ultima = h.id;
   J.emite({ t: 'golpe', de: s.id, a: casillas[0] ?? s.p, hab: h.id, casillas });
   const antes = J.jug.vida;
   const autor = { autor: s.id, origen: s.p, casillas, fuente: 'enemigo' as const, nombre: def.nombre };
@@ -268,6 +270,7 @@ export function turnoSer(J: Juego, s: Ser): void {
   if (s.turnos > 0 && --s.turnos === 0) {
     J.g.seres = J.g.seres.filter((x) => x !== s);
     s.vida = 0;
+    J.cambiaVision(); // Si ardía, su luz se va con él.
     J.emite({ t: 'muere', id: s.id, p: s.p, def: s.def });
     return;
   }

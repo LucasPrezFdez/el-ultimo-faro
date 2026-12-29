@@ -81,9 +81,9 @@ const ACCIONES: Record<AccionOpcion['t'], (a: Record<string, unknown>, venta: nu
   equipar: (a) => esObjeto(a.id) && (a.sustituye === undefined || entero(a.sustituye, 0, MAX_CONSUMIBLES - 1)),
   fundir: (a) => esObjeto(a.id),
   comprar: (a, venta) => entero(a.i, 0, venta - 1) && (a.sustituye === undefined || entero(a.sustituye, 0, MAX_CONSUMIBLES - 1)),
-  cambiar: (a, venta) => esObjeto(a.id) && lista(a.ids, esObjeto) && (a.venta === undefined || entero(a.venta, 0, venta - 1)),
-  volver: (a) => lista(a.ids, esObjeto),
-  dejar: (a) => esObjeto(a.id),
+  cambiar: (a, venta) => esObjeto(a.id) && lista(a.ids, esObjeto) && (a.venta === undefined || entero(a.venta, 0, venta - 1)) && (a.suelo === undefined || casilla(a.suelo)),
+  volver: (a) => lista(a.ids, esObjeto) && (a.suelo === undefined || casilla(a.suelo)),
+  dejar: (a) => esObjeto(a.id) && casilla(a.p),
   pacto: (a) => esPacto(a.id),
   cura: (a) => finito(a.n),
   luz: (a) => finito(a.n),
@@ -140,7 +140,8 @@ export function valida(x: unknown): { partida: Partida } | { error: string } {
     lista(j.consumibles, (i) => enHueco(i, 'consumible')) &&
     lista(j.pactos, esPacto) &&
     lista(j.habilidades, (h) => esObj(h) && esHabilidad(h.id)) &&
-    lista(g.seres, (s) => esObj(s) && esSer(s.def));
+    lista(g.seres, (s) => esObj(s) && esSer(s.def)) &&
+    (g.pisados === undefined || lista(g.pisados, (n) => finito(n)));
   if (!contenido) return { error: 'usa contenido que ya no existe' };
   if (!lista(n.rasgos, esRasgo) || !lista(n.suelo, enSuelo)) return { error: 'tiene el mapa dañado' };
 

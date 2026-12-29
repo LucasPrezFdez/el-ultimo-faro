@@ -21,7 +21,7 @@ export const CAMARAS: readonly DefCamara[] = [
   { id: 'cisterna', nombre: 'Cisterna', texto: 'Hay perlas en lo hondo. Bajar a por ellas cuesta vida y luz.', plano: ['#####', '#PCP#', '#~w~#', '#PwP#', '##+##'], biomas: ['viviendas', 'maquinas', 'coral', 'fosa'] },
   { id: 'nido', nombre: 'Nido', texto: 'Duermen apiñados. Si despierta uno, despiertan todos.', plano: ['#####', '#gCg#', '#.g.#', '#o.o#', '##+##'] },
   { id: 'relicario', nombre: 'Relicario a oscuras', texto: 'La tinta no deja pasar la luz. Lo que guarda no es de este lado.', plano: ['#####', '#tXt#', '#ttt#', '#tGt#', '##+##'] },
-  { id: 'salinas', nombre: 'Salina', texto: 'La sal escuece a cada paso, y hay perlas al fondo.', plano: ['#####', '#pCp#', '#sss#', '#sss#', '##+##'] },
+  { id: 'salinas', nombre: 'Salina', texto: 'Nada de lo que vive aquí pisa la sal. Tú sí puedes, y hay perlas al fondo.', plano: ['#####', '#pCp#', '#sss#', '#sss#', '##+##'] },
   { id: 'velas', nombre: 'Capilla de velas', texto: 'Alguien las sigue encendiendo. Aquí se respira.', plano: ['#####', '#rVr#', '#r.r#', '#o.r#', '##+##'] },
 ];
 export const camara = (id: TipoCamara): DefCamara => CAMARAS.find((c) => c.id === id)!;

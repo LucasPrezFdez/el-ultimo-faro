@@ -50,7 +50,7 @@ const salto: HabEnemigo = { id: 'salto', nombre: 'Caer encima', modo: 'fijado', 
 const burbujas: HabEnemigo = { id: 'burbujas', nombre: 'Espuma', modo: 'seguido', forma: 'ser', alcance: 4, recarga: 3, efectos: [dano(0.6, 'frio'), { t: 'estado', e: 'lento', turnos: 2 }] };
 
 // ── Fosa ──
-const reclamo: HabEnemigo = { id: 'reclamo', nombre: 'Reclamo', modo: 'fijado', forma: 'linea', alcance: 8, recarga: 5, efectos: [{ t: 'atrae', n: 5 }, dano(0.5, 'luz'), { t: 'estado', e: 'marcado', turnos: 3, pot: 25 }] };
+const reclamo: HabEnemigo = { id: 'reclamo', nombre: 'Reclamo', modo: 'fijado', forma: 'linea', alcance: 8, recarga: 5, efectos: [dano(0.5, 'luz'), { t: 'atrae', n: 5 }, { t: 'estado', e: 'marcado', turnos: 3, pot: 25 }] };
 const engullir: HabEnemigo = { id: 'engullir', nombre: 'Engullir', modo: 'fijado', forma: 'cono', alcance: 3, recarga: 4, carga: 2, efectos: [dano(2.2)] };
 const sorber: HabEnemigo = { id: 'sorber', nombre: 'Sorber la lámpara', modo: 'seguido', forma: 'ser', alcance: 4, recarga: 4, efectos: [dano(0.6, 'sombra'), { t: 'apagaLuz', n: 6 }] };
 

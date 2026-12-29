@@ -53,8 +53,7 @@ export interface Rasgo {
 }
 
 export type EnSuelo =
-  /** visto: ya se ofreció con la bolsa llena y se dejó. */
-  | { p: number; tipo: 'objeto'; id: string; visto?: boolean }
+  | { p: number; tipo: 'objeto'; id: string }
   | { p: number; tipo: 'perlas' | 'aceite'; n: number }
   /** Página del cuaderno: n es su posición en PAGINAS. */
   | { p: number; tipo: 'pagina'; n: number };
@@ -421,7 +420,7 @@ export interface Ser {
   turnos: number;
   movido: boolean;
   /** Última habilidad ejecutada: los jefes no la repiten seguida. */
-  ultima?: number;
+  ultima?: string;
 }
 
 export interface Jugador {
@@ -461,11 +460,11 @@ export type AccionOpcion =
   | { t: 'fundir'; id: string }
   | { t: 'comprar'; i: number; sustituye?: number }
   /** Abre el segundo paso: qué se quita para que quepa. `ids` es el botín al que volver. */
-  | { t: 'cambiar'; id: string; ids: string[]; venta?: number }
-  /** Vuelve al primer paso. */
-  | { t: 'volver'; ids: string[] }
+  | { t: 'cambiar'; id: string; ids: string[]; venta?: number; suelo?: number }
+  /** Vuelve al primer paso. `suelo`: casilla de la que salió el objeto, si se puede dejar allí. */
+  | { t: 'volver'; ids: string[]; suelo?: number }
   /** Deja el objeto en el suelo. */
-  | { t: 'dejar'; id: string }
+  | { t: 'dejar'; id: string; p: number }
   | { t: 'pacto'; id: string }
   | { t: 'cura'; n: number }
   | { t: 'luz'; n: number }
@@ -509,6 +508,8 @@ export interface Partida {
   ayuda: number;
   /** Grado de dificultad, de 0 a 8. */
   guardia?: number;
+  /** Quienes ya han pagado el suelo que pisan este turno (−1, el jugador). */
+  pisados?: number[];
 }
 
 // ───────────────────────── Acciones y sucesos ─────────────────────────

@@ -299,7 +299,7 @@ export const ENEMIGOS: DefEnemigo[] = [
     aspecto: { cuerpo: 'caldera', tono: '#c85838', tono2: '#ffc070', detalle: ['vapor'] },
   },
   {
-    id: 'automata_prensa', nombre: 'Autómata de prensa', bioma: 'maquinas', sabor: 'Carga en línea recta; si te aparta el muro, te aturde.',
+    id: 'automata_prensa', nombre: 'Autómata de prensa', bioma: 'maquinas', sabor: 'Carga en línea recta y, si te alcanza, te aturde. Sal de su fila.',
     vida: 32, dano: 8, armadura: 2, conducta: 'cuerpo', rasgos: ['pesado'], resiste: { rayo: -50 }, peso: 3,
     habilidades: [
       { id: 'carga', nombre: 'Carga de émbolo', modo: 'fijado', forma: 'linea', alcance: 5, recarga: 4, efectos: [{ t: 'embiste' }, dano(1.6), { t: 'estado', e: 'aturdido', turnos: 1 }] },

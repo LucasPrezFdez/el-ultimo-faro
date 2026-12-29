@@ -896,7 +896,7 @@ describe('ritmo y elecciones de luz', () => {
       planifica(j, s);
       if (s.intencion.tipo !== 'habilidad') continue;
       const primera = s.intencion.hab;
-      s.ultima = primera;
+      s.ultima = habs[primera]!.id;
       planifica(j, s);
       const l = [s.intencion.hab];
       s.recargas = habs.map((_, i) => (i === primera ? 0 : 9));
@@ -994,10 +994,11 @@ describe('elecciones', () => {
     expect(j.eleccion!.opciones.map((o) => o.accion.t)).toEqual(['cambiar', 'luz', 'dejar']);
     j.actua({ t: 'elegir', i: 2 });
     expect(j.nivel.suelo.some((x) => x.p === este && x.tipo === 'objeto')).toBe(true);
-    // No vuelve a preguntar por lo mismo, pero lo recoge si ya cabe.
+    // Al volver a pisarlo se ofrece otra vez, y si ya cabe se recoge sin preguntar.
     j.actua({ t: 'mover', a: C });
     j.actua({ t: 'mover', a: este });
-    expect(j.eleccion).toBeNull();
+    expect(j.eleccion!.opciones.map((o) => o.accion.t)).toEqual(['cambiar', 'luz', 'dejar']);
+    j.actua({ t: 'elegir', i: 2 });
     j.jug.consumibles.pop();
     j.actua({ t: 'mover', a: C });
     j.actua({ t: 'mover', a: este });

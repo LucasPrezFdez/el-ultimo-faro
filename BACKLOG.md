@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 247 · Pendientes: 3 · Total: 250
+Hechas: 272 · Pendientes: 3 · Total: 275
 
 ## Cimientos
 
@@ -307,3 +307,31 @@ Hechas: 247 · Pendientes: 3 · Total: 250
 - [x] **T248** (P2) Panel lateral con indicio de que hay más. *Criterio:* captura a 1280×800.
 - [x] **T249** (P1) Teclas de consumibles rotuladas y anuncios legibles. *Criterio:* «una casilla a la izquierda», sin duplicados.
 - [x] **T250** (P1) Tutorial y textos corregidos. *Criterio:* todos los de la lista de la revisión, con test de puntuación doble y artículos.
+
+## Revisión 3: fallos del motor reproducidos
+
+- [x] **T251** (P0) La bolsa nunca pasa de seis. *Criterio:* recoger algo con una elección abierta desvía a «¿qué dejas?».
+- [x] **T252** (P0) Embestir acaba junto al objetivo también en diagonal. *Criterio:* test con (2,2), (3,1) y (4,0).
+- [x] **T253** (P0) Atraer siempre acerca. *Criterio:* test con objetivos fuera de línea.
+- [x] **T254** (P0) El cofre abisal da botín de oscuridad con cualquier farol. *Criterio:* salen abisales con luz.
+- [x] **T255** (P0) Las zonas descentradas alcanzan a su víctima aunque haya tinta. *Criterio:* test con tinta alrededor.
+- [x] **T256** (P0) Recargar tras un salto gratis no cambia el daño del suelo. *Criterio:* partida viva y recargada iguales.
+- [x] **T257** (P0) Subir la vida máxima da esa vida siempre. *Criterio:* igual en viva y recargada.
+- [x] **T258** (P1) La luz de un aliado que caduca se apaga. *Criterio:* test de visión.
+- [x] **T259** (P1) Las mejoras de aliados valen para los presentes. *Criterio:* el ánima crece al aprender Vínculo.
+- [x] **T260** (P1) La tienda no vende lo que ya tienes. *Criterio:* desaparece de la venta.
+- [x] **T261** (P1) El texto de la Salina dice la verdad. *Criterio:* a quién hiere la sal.
+- [x] **T262** (P1) No se golpea a los muertos. *Criterio:* un crítico por enemigo vivo.
+- [x] **T263** (P1) Esquivar el Reclamo evita el arrastre. *Criterio:* test.
+- [x] **T264** (P1) Los gatillos de talento conocen al objetivo desplazado y a los de las novas. *Criterio:* la Aguja imantada marca tras empujar.
+- [x] **T265** (P1) «A la vista» llega a todo lo que se ve. *Criterio:* Trueno enlatado a nueve casillas.
+- [x] **T266** (P1) La Tinta de la fosa hace efecto con poca luz. *Criterio:* test con 15 de luz.
+- [x] **T267** (P1) Rodar cuenta como moverse. *Criterio:* condición «acabas de moverte» y «lento».
+- [x] **T268** (P1) Un jefe no repite ataque al cambiar de fase. *Criterio:* test con el Ama de Llaves.
+- [x] **T269** (P2) «Volver» devuelve al mismo menú. *Criterio:* igualdad exacta.
+- [x] **T270** (P2) Hablar con el buhonero no cambia si te has movido. *Criterio:* «lento» sigue contando.
+- [x] **T271** (P2) Cambiazo recoge lo que hay debajo. *Criterio:* test.
+- [x] **T272** (P2) Lo dejado en el suelo cae en su sitio y se vuelve a ofrecer. *Criterio:* test.
+- [x] **T273** (P2) Llamada con cuatro aliados no cobra. *Criterio:* impedimento con motivo.
+- [x] **T274** (P2) El botín no queda dentro de una sima. *Criterio:* cae al borde.
+- [x] **T275** (P2) El Autómata de prensa se describe como es. *Criterio:* texto.

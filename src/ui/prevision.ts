@@ -3,7 +3,7 @@ import { AJUSTE } from '../nucleo/equilibrio.ts';
 import { alcanza } from '../nucleo/ia.ts';
 import { Juego } from '../nucleo/motor.ts';
 import { defSer, tieneRasgo } from '../datos/catalogo.ts';
-import { distancia, hayLinea, VECINOS } from '../nucleo/rejilla.ts';
+import { distancia, VECINOS } from '../nucleo/rejilla.ts';
 import type { Destino, Efecto, Forma, Habilidad, Ser } from '../nucleo/tipos.ts';
 
 export interface Apuntable {
@@ -23,7 +23,7 @@ function reparto(j: Juego, efectos: readonly Efecto[], zona: readonly number[]):
   const elige: Elige = (a) => {
     if (!a || a === 'objetivo') return zona.flatMap((p) => j.serEn(p) ?? []).filter((s) => s.bando === 'enemigo' && j.ve(s) > 0);
     if (a === 'adyacentes') return j.enemigos().filter((s) => j.ve(s) > 0 && distancia(s.p, yo) === 1);
-    if (a === 'visibles') return j.enemigos().filter((s) => j.ve(s) > 0 && mira.ve(s) > 0 && distancia(s.p, origen) <= 7 && hayLinea(j.nivel, s.p, origen));
+    if (a === 'visibles') return j.enemigos().filter((s) => j.ve(s) > 0 && mira.ve(s) > 0);
     return []; // al azar no se puede prever
   };
   for (const e of efectos) {

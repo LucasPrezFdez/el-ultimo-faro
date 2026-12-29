@@ -40,6 +40,7 @@ import {
   type Stat,
   type Suceso,
   type TipoDano,
+  LADO,
 } from './tipos.ts';
 
 export const VERSION = 1;
@@ -156,7 +157,6 @@ export class Juego {
   /** Fase del faro en curso: los estados que nacen en ella duran enteros. */
   private enFase = false;
   /** Quién ha pisado ya su casilla este turno (−1 = jugador). */
-  private pisados = new Set<number>();
   /** Mejora que se está gastando en el golpe actual. */
   private mejoraActual: number | null = null;
   private extra = false;
@@ -225,13 +225,14 @@ export class Juego {
     const copia: Partida = {
       ...g,
       azar: this.azar.estado,
+      ...(g.pisados ? { pisados: g.pisados.slice() } : {}),
       nivel: {
         ...n,
         terreno: n.terreno.slice(),
         superficie: n.superficie.slice(),
         supTurnos: n.supTurnos.slice(),
         explorado: n.explorado.slice(),
-        rasgos: n.rasgos.map((r) => ({ ...r })),
+        rasgos: n.rasgos.map((r) => (r.venta ? { ...r, venta: r.venta.slice() } : { ...r })),
         suelo: n.suelo.slice(),
         ...(n.camara ? { camara: { ...n.camara } } : {}),
       },
@@ -487,6 +488,7 @@ export class Juego {
     if (d.porPlanta !== undefined && (this.jug.cont[`${h.id}@`] ?? 0) >= d.porPlanta) return 'Agotada hasta la próxima planta';
     if (h.recarga > 0) return `Recargando: ${h.recarga} ${h.recarga === 1 ? 'turno' : 'turnos'}`;
     if (this.costeHab(d) > this.jug.luz) return `Falta luz: cuesta ${this.costeHab(d)}`;
+    if (d.efectos?.length && d.efectos.every((e) => e.t === 'invoca') && this.g.seres.filter((s) => s.bando === 'aliado').length >= 4) return 'Ya te acompañan cuatro';
     return null;
   }
   /** Casillas a las que se puede apuntar. */
@@ -584,6 +586,9 @@ export class Juego {
     if (s.estados.some((e) => e.e === 'quemado')) this.vis = null;
     if (s.bando === 'aliado') return;
     const oscuro = this.vistaHecha();
+    // Lo que suelta no se pierde dentro de una sima: queda al borde.
+    const terreno = this.nivel.terreno;
+    const cae = terreno[s.p] === T.sima ? (rombo(s.p, 3).filter((p) => terreno[p] !== T.sima && terreno[p] !== T.profunda && this.libre(p)).sort((a, b) => distancia(a, s.p) - distancia(b, s.p) || a - b)[0] ?? s.p) : s.p;
     if (autor !== -3) {
       this.g.marcas.bajas++;
       // Las crías no dejan ascuas: dividir enemigos no da luz gratis.
@@ -591,8 +596,8 @@ export class Juego {
         const asc = EQ.ascuas[def.peso - 1]! * (s.elite ? 2 : 1) * (oscuro ? 1.5 : 1);
         this.daLuz(Math.round(asc));
         this.daPerlas(def.peso + (s.elite ? 3 : 0) + (oscuro ? 1 : 0));
-        if (this.azar.prob((oscuro ? 0.14 : 0.08) + (s.elite ? 0.3 : 0))) this.sueltaObjeto(s.p, this.eligeObjeto('consumible', oscuro));
-        else if (this.azar.prob(0.14)) this.nivel.suelo.push({ p: s.p, tipo: 'aceite', n: this.azar.entero(4, 8) });
+        if (this.azar.prob((oscuro ? 0.14 : 0.08) + (s.elite ? 0.3 : 0))) this.sueltaObjeto(cae, this.eligeObjeto('consumible', oscuro));
+        else if (this.azar.prob(0.14)) this.nivel.suelo.push({ p: cae, tipo: 'aceite', n: this.azar.entero(4, 8) });
       }
     }
     if (tieneRasgo(s, 'explota') && autor !== -3) {
@@ -840,6 +845,8 @@ export class Juego {
         return contrarios().filter((c) => distancia(c.p, o) === 1);
       }
       case 'visibles':
+        // Para el jugador es literal: todo lo que ve, esté a la distancia que esté.
+        if (ctx.autor === -1) return contrarios().filter((c) => this.ve(c as Ser) > 0);
         return contrarios().filter((c) => (esMio ? this.ve(c as Ser) > 0 : true) && distancia(c.p, ctx.origen) <= 7 && hayLinea(this.nivel, c.p, ctx.origen));
       case 'azar': {
         const l = contrarios().filter((c) => distancia(c.p, ctx.origen) <= 5 && hayLinea(this.nivel, c.p, ctx.origen));
@@ -870,6 +877,7 @@ export class Juego {
           const blancos = destinos(e.a);
           if (ctx.autor === -1) ctx.varios = blancos.filter((c) => 'def' in c && c.bando === 'enemigo').length > 1;
           for (const c of blancos) {
+            if (c.vida <= 0) continue; // Cayó por una explosión de este mismo golpe.
             if (e.si && !this.cumple(e.si, c)) continue;
             if (this.golpea(c, bruto, e.tipo ?? 'fisico', ctx, e.robo ?? 0, e.perfora ?? false)) {
               // Esquivar o reflejar evita el golpe entero, no solo la herida.
@@ -937,11 +945,10 @@ export class Juego {
           if (!autor) break;
           const obj = iniciales[0]?.p ?? ctx.casillas.at(-1);
           if (obj === undefined) break;
-          const d = dirDominante(autor.p, obj);
           let q = autor.p;
           for (let k = 0; k < 8 && distancia(q, obj) > (iniciales[0] ? 1 : 0); k++) {
-            const s = paso(q, d);
-            if (s < 0 || !this.libre(s)) break;
+            const s = this.pasoHacia(q, obj, (p) => this.libre(p));
+            if (s < 0) break;
             q = s;
           }
           if (q !== autor.p) {
@@ -979,6 +986,7 @@ export class Juego {
           this.emite({ t: 'mueve', id: 'def' in c ? c.id : -1, de: a, a: de, modo: 'salto' });
           this.pisa(autor);
           if (c.vida > 0) this.pisa(c);
+          if (this.jug.vida > 0 && (autor === this.jug || c === this.jug)) this.recoge();
           break;
         }
         case 'superficie': {
@@ -1071,13 +1079,14 @@ export class Juego {
     const def = 'def' in c ? defSer(c.def) : null;
     if (def && (tieneRasgo(c as Ser, 'pesado') || def.conducta === 'estatico' || esJefe(def))) return;
     const vuela = def?.rasgos?.includes('vuela') ?? false;
-    const d = n > 0 ? dirDominante(desde, c.p) : dirDominante(c.p, desde);
+    const d = dirDominante(desde, c.p);
     let q = c.p;
     let choque = false;
     let caida = false;
     for (let k = 0; k < Math.abs(n); k++) {
-      const s = paso(q, d);
-      if (n < 0 && s === desde) break;
+      if (n < 0 && distancia(q, desde) <= 1) break;
+      // Al atraer se elige el eje a cada paso: así nunca se pasa de largo.
+      const s = n > 0 ? paso(q, d) : this.pasoHacia(q, desde, (p) => this.libre(p, vuela) || this.nivel.terreno[p] === T.sima);
       if (s >= 0 && this.nivel.terreno[s] === T.sima && !vuela) {
         q = s;
         caida = true;
@@ -1104,6 +1113,17 @@ export class Juego {
       if ('def' in c) this.hiere(c, golpe, 'fisico', ctx.autor);
       else this.hiereJugador(golpe, 'fisico', ctx.nombre ?? 'un golpe contra el muro', -2);
     }
+  }
+
+  /** Casilla contigua que acerca a `a`, primero por el eje largo. −1 si no hay. */
+  private pasoHacia(q: number, a: number, vale: (p: number) => boolean): number {
+    const d = dirDominante(q, a);
+    const otras = Math.abs(d) === 1 ? [LADO, -LADO] : [1, -1];
+    for (const x of [d, ...otras]) {
+      const s = paso(q, x);
+      if (s >= 0 && distancia(s, a) < distancia(q, a) && vale(s)) return s;
+    }
+    return -1;
   }
 
   /** Cambia de casilla y aplica lo que haya en ella. */
@@ -1135,7 +1155,8 @@ export class Juego {
       cam.vista = true;
       this.emite({ t: 'camara', tipo: cam.tipo });
     }
-    this.pisados.add(s ? s.id : -1);
+    const ya = (this.g.pisados ??= []);
+    if (!ya.includes(s ? s.id : -1)) ya.push(s ? s.id : -1);
     const def = s ? defSer(s.def) : null;
     if (def?.rasgos?.includes('vuela')) return;
     const n = this.nivel;
@@ -1376,11 +1397,14 @@ export class Juego {
         this.extra = false;
         const sigilo = this.tiene(j, 'oculto');
         const de = j.p;
+        // Se apunta antes de actuar: el talento puede moverlo. En una nova cuenta el primero alcanzado.
+        const blanco = [a.a, ...cas].map((p) => this.serEn(p)).find((s) => s?.bando === 'enemigo');
         this.aplica(h.efectos ?? [], { autor: -1, origen: j.p, casillas: cas, fuente: 'habilidad', nombre: h.nombre });
         if (sigilo && h.efectos?.some((e) => e.t === 'dano')) this.quita(j, 'oculto');
-        if (j.vida > 0) this.dispara('habilidad', this.serEn(a.a)?.bando === 'enemigo' ? { rival: this.serEn(a.a), p: a.a } : { p: a.a });
+        if (j.vida > 0) this.dispara('habilidad', blanco && blanco.vida > 0 ? { rival: blanco, p: a.a } : { p: a.a });
         if (this.extra) {
           this.extra = false;
+          if (j.p !== de) j.movido = true;
           j.habilidades[a.i]!.recarga = Math.max(0, j.habilidades[a.i]!.recarga - 1);
           return false;
         }
@@ -1397,12 +1421,14 @@ export class Juego {
         this.g.marcas.usos[id] = (this.g.marcas.usos[id] ?? 0) + 1;
         this.emite({ t: 'consumible', id, casillas: cas });
         this.extra = false;
+        const de = j.p;
         this.aplica(o.efectos ?? [], { autor: -1, origen: j.p, casillas: cas, fuente: 'consumible', nombre: o.nombre });
         if (o.efectos?.some((e) => e.t === 'dano')) this.quita(j, 'oculto');
         if (j.vida > 0) this.dispara('consumir');
         const gratis = this.extra;
         this.extra = false;
-        if (!gratis) j.movido = false;
+        if (j.p !== de) j.movido = true;
+        else if (!gratis) j.movido = false;
         return !gratis;
       }
       case 'tirar':
@@ -1456,7 +1482,7 @@ export class Juego {
     const r = this.nivel.rasgos[i]!;
     const j = this.jug;
     if (r.usado) return r.tipo === 'fanal' ? 'El fanal ya arde' : 'Ya no queda nada aquí';
-    j.movido = false;
+    if (r.tipo === 'cofre' || r.tipo === 'fanal') j.movido = false;
     switch (r.tipo) {
       case 'cofre': {
         r.usado = true;
@@ -1464,7 +1490,7 @@ export class Juego {
         this.g.marcas.cofres++;
         this.emite({ t: 'cofre', p: r.p });
         this.daPerlas(this.azar.entero(2, 4) + Math.floor(this.nivel.piso / 4));
-        this.ofreceBotin(oscuro ? 2 : 1, false);
+        this.ofreceBotin(oscuro ? 2 : 1, false, oscuro);
         this.dispara('cofre');
         return true;
       }
@@ -1545,7 +1571,8 @@ export class Juego {
     const h = hueco ?? this.azar.pesado(['arma', 'abrigo', 'farol', 'reliquia', 'consumible'] as const, (x) => ({ arma: 20, abrigo: 16, farol: 12, reliquia: 36, consumible: buena ? 0 : 16 })[x]);
     const r = this.rareza(oscuro, buena);
     const orden: Rareza[] = r === 'abisal' ? ['abisal', 'epico', 'raro', 'comun'] : r === 'epico' ? ['epico', 'raro', 'comun'] : r === 'raro' ? ['raro', 'comun', 'epico'] : ['comun', 'raro', 'epico'];
-    const ya = (o: Objeto) => excluye.includes(o.id) || (o.hueco !== 'consumible' && this.g.marcas.objetos.includes(o.id));
+    const enVenta = new Set(this.g.nivel?.rasgos.flatMap((x) => x.venta ?? []).map((v) => v.objeto));
+    const ya = (o: Objeto) => excluye.includes(o.id) || (o.hueco !== 'consumible' && (this.g.marcas.objetos.includes(o.id) || enVenta.has(o.id)));
     for (const x of orden) {
       const l = OBJETOS.filter((o) => o.hueco === h && o.rareza === x && !ya(o));
       if (l.length) return this.azar.elige(l).id;
@@ -1567,8 +1594,7 @@ export class Juego {
       else if (x.tipo === 'pagina') this.emite({ t: 'pagina', n: x.n });
       else if (x.tipo === 'objeto' && objeto(x.id).hueco === 'consumible') {
         if (j.consumibles.length < MAX_CONSUMIBLES) this.obten(x.id);
-        else if (x.visto) quedan.push(x);
-        else this.g.pendientes.push(this.eleccionBotin([x.id], true));
+        else this.g.pendientes.push(this.eleccionBotin([x.id], x.p));
       } else if (x.tipo === 'objeto') this.g.pendientes.push(this.eleccionBotin([x.id]));
     }
     n.suelo = quedan;
@@ -1579,23 +1605,22 @@ export class Juego {
     this.emite({ t: 'objeto', id });
   }
 
-  private ofreceBotin(cuantos: number, buena: boolean): void {
-    const oscuro = this.vistaHecha() && !buena;
+  private ofreceBotin(cuantos: number, buena: boolean, oscuro = false): void {
     const ids: string[] = [];
     for (let i = 0; i < cuantos; i++) ids.push(this.eligeObjeto(null, oscuro, buena, ids));
     this.g.pendientes.push(this.eleccionBotin(ids));
   }
-  private eleccionBotin(ids: string[], suelo = false): Eleccion {
+  private eleccionBotin(ids: string[], suelo?: number): Eleccion {
     const j = this.jug;
     const ops: Opcion[] = [];
     for (const id of ids) {
       const o = objeto(id);
       const ref = { tipo: 'objeto' as const, id };
       if (o.hueco === 'consumible') {
-        if (this.sinHueco(id)) ops.push({ texto: `Cambiar por ${o.nombre}`, detalle: 'La bolsa está llena: eliges qué dejas.', ref, accion: { t: 'cambiar', id, ids }, disponible: true });
+        if (this.sinHueco(id)) ops.push({ texto: `Cambiar por ${o.nombre}`, detalle: 'La bolsa está llena: eliges qué dejas.', ref, accion: { t: 'cambiar', id, ids, ...(suelo !== undefined ? { suelo } : {}) }, disponible: true });
         else ops.push({ texto: `Guardar ${o.nombre}`, detalle: '', ref, accion: { t: 'equipar', id }, disponible: true });
       } else if (this.sinHueco(id)) {
-        ops.push({ texto: `Ponerte ${o.nombre}`, detalle: 'Llevas cuatro reliquias: eliges cuál te quitas.', ref, accion: { t: 'cambiar', id, ids }, disponible: true });
+        ops.push({ texto: `Ponerte ${o.nombre}`, detalle: 'Llevas cuatro reliquias: eliges cuál te quitas.', ref, accion: { t: 'cambiar', id, ids, ...(suelo !== undefined ? { suelo } : {}) }, disponible: true });
       } else {
         const viejo = o.hueco === 'arma' ? j.arma : o.hueco === 'abrigo' ? j.abrigo : o.hueco === 'farol' ? j.farolObj : null;
         ops.push({ texto: `Equipar ${o.nombre}`, detalle: viejo ? `Sustituye a ${objeto(viejo).nombre}.` : '', ref, accion: { t: 'equipar', id }, disponible: true });
@@ -1605,7 +1630,7 @@ export class Juego {
     const consumible = ids.length === 1 && objeto(mejor).hueco === 'consumible';
     const luz = consumible ? 6 : EQ.fundir[objeto(mejor).rareza];
     ops.push(this.opcionLuz(ids.length > 1 ? 'Fundirlo todo' : `Fundir ${objeto(mejor).nombre}`, luz));
-    if (suelo) ops.push({ texto: 'Dejarlo en el suelo', detalle: 'Puedes volver a por él.', accion: { t: 'dejar', id: ids[0]! }, disponible: true });
+    if (suelo !== undefined) ops.push({ texto: 'Dejarlo en el suelo', detalle: 'Puedes volver a por él.', accion: { t: 'dejar', id: ids[0]!, p: suelo }, disponible: true });
     return { tipo: 'botin', titulo: ids.length > 1 ? 'Elige uno' : objeto(ids[0]!).nombre, texto: ids.length > 1 ? 'Solo puedes quedarte con uno.' : 'Quédatelo o fúndelo para alimentar el farol.', opciones: ops };
   }
   /** ¿Está lleno el sitio donde iría este objeto? */
@@ -1614,7 +1639,7 @@ export class Juego {
     return h === 'consumible' ? this.jug.consumibles.length >= MAX_CONSUMIBLES : h === 'reliquia' && this.jug.reliquias.length >= MAX_RELIQUIAS;
   }
   /** Segundo paso: qué se deja para que quepa lo nuevo. */
-  private eleccionCambio(id: string, ids: string[], de: Eleccion, venta?: number): Eleccion {
+  private eleccionCambio(id: string, ids: string[], de: Eleccion, venta?: number, suelo?: number): Eleccion {
     const o = objeto(id);
     const lleva = o.hueco === 'reliquia' ? this.jug.reliquias : this.jug.consumibles;
     return {
@@ -1630,7 +1655,7 @@ export class Juego {
           accion: venta === undefined ? { t: 'equipar', id, sustituye: i } : { t: 'comprar', i: venta, sustituye: i },
           disponible: true,
         })),
-        { texto: 'Volver', detalle: 'Aún no has decidido nada.', accion: { t: 'volver', ids }, disponible: true },
+        { texto: 'Volver', detalle: 'Aún no has decidido nada.', accion: { t: 'volver', ids, ...(suelo !== undefined ? { suelo } : {}) }, disponible: true },
       ],
     };
   }
@@ -1645,7 +1670,8 @@ export class Juego {
   }
   private eleccionMercader(i: number): Eleccion {
     const j = this.jug;
-    const venta = this.nivel.rasgos[i]!.venta!;
+    // Lo que ya has tenido se retira del mostrador.
+    const venta = (this.nivel.rasgos[i]!.venta = this.nivel.rasgos[i]!.venta!.filter((v) => objeto(v.objeto).hueco === 'consumible' || !this.g.marcas.objetos.includes(v.objeto)));
     return {
       tipo: 'mercader',
       titulo: 'Buhonero de la marea',
@@ -1710,11 +1736,19 @@ export class Juego {
     this.g.pendientes.shift();
     const a = o.accion;
     if (a.t === 'cambiar') {
-      this.g.pendientes.unshift(this.eleccionCambio(a.id, a.ids, e, a.venta));
+      this.g.pendientes.unshift(this.eleccionCambio(a.id, a.ids, e, a.venta, a.suelo));
+      return false;
+    }
+    // Un empujón pudo llenar la bolsa con la elección ya abierta.
+    const venta = e.rasgo !== undefined ? this.nivel.rasgos[e.rasgo]?.venta : undefined;
+    const nuevo = a.t === 'equipar' ? a.id : a.t === 'comprar' ? venta?.[a.i]?.objeto : undefined;
+    if (nuevo && (a as { sustituye?: number }).sustituye === undefined && this.sinHueco(nuevo)) {
+      const ids = [...new Set(e.opciones.flatMap((x) => (x.accion.t === 'equipar' || x.accion.t === 'cambiar' ? [x.accion.id] : [])))];
+      this.g.pendientes.unshift(this.eleccionCambio(nuevo, ids, e, a.t === 'comprar' ? a.i : undefined));
       return false;
     }
     if (a.t === 'volver') {
-      this.g.pendientes.unshift(e.tipo === 'mercader' ? this.eleccionMercader(e.rasgo!) : this.eleccionBotin(a.ids, e.rasgo === undefined && a.ids.length === 1 && objeto(a.ids[0]!).hueco === 'consumible'));
+      this.g.pendientes.unshift(e.tipo === 'mercader' ? this.eleccionMercader(e.rasgo!) : this.eleccionBotin(a.ids, a.suelo));
       return false;
     }
     const rasgo = e.rasgo !== undefined ? this.nivel.rasgos[e.rasgo] : undefined;
@@ -1741,13 +1775,11 @@ export class Juego {
     const j = this.jug;
     switch (a.t) {
       case 'aprender':
-        j.habilidades.push({ id: a.id, nivel: 1, recarga: 0 });
-        this.ganaMaximos();
+        this.conMaximos(() => j.habilidades.push({ id: a.id, nivel: 1, recarga: 0 }));
         break;
       case 'mejorar': {
         const h = j.habilidades.find((x) => x.id === a.id);
-        if (h) h.nivel = Math.min(3, h.nivel + 1);
-        this.ganaMaximos();
+        if (h) this.conMaximos(() => (h.nivel = Math.min(3, h.nivel + 1)));
         break;
       }
       case 'equipar':
@@ -1762,8 +1794,7 @@ export class Juego {
         break;
       }
       case 'pacto':
-        j.pactos.push(a.id);
-        this.ganaMaximos();
+        this.conMaximos(() => j.pactos.push(a.id));
         break;
       case 'cura':
         this.curaJugador(a.n);
@@ -1779,7 +1810,7 @@ export class Juego {
         this.daLuz(EQ.fundir[objeto(a.id).rareza]);
         break;
       case 'dejar':
-        this.nivel.suelo.push({ p: j.p, tipo: 'objeto', id: a.id, visto: true });
+        this.nivel.suelo.push({ p: a.p, tipo: 'objeto', id: a.id });
         break;
       case 'cambiar':
       case 'volver':
@@ -1787,28 +1818,39 @@ export class Juego {
         break;
     }
   }
-  /** Al subir la vida máxima se gana también esa vida. */
-  private ganaMaximos(antes = this.vidaMax()): void {
+  /** Cambia el equipo: al subir la vida máxima se gana también esa vida, y los aliados presentes notan sus mejoras. */
+  private conMaximos(cambia: () => void): void {
     this.resumen = null;
+    const antes = this.vidaMax();
+    const aliados = 1 + this.fijo('aliados') / 100;
+    cambia();
+    this.resumen = null;
+    this.vis = null;
     const v = this.vidaMax();
     if (v > antes) this.jug.vida += v - antes;
     this.jug.vida = Math.max(1, Math.min(this.jug.vida, v));
+    const k = (1 + this.fijo('aliados') / 100) / aliados;
+    if (k === 1) return;
+    for (const s of this.g.seres) {
+      if (s.bando !== 'aliado') continue;
+      s.vidaMax = Math.max(1, Math.round(s.vidaMax * k));
+      s.vida = Math.min(s.vidaMax, Math.max(1, Math.round(s.vida * k)));
+      s.ataque = Math.max(1, Math.round(s.ataque * k));
+    }
   }
   equipa(id: string, sustituye?: number): void {
     const j = this.jug;
     const o = objeto(id);
-    const antes = this.vidaMax();
-    if (o.hueco === 'arma') j.arma = id;
-    else if (o.hueco === 'abrigo') j.abrigo = id;
-    else if (o.hueco === 'farol') j.farolObj = id;
-    else if (o.hueco === 'reliquia') {
-      if (sustituye !== undefined) j.reliquias[sustituye] = id;
-      else j.reliquias.push(id);
-    } else if (sustituye !== undefined) j.consumibles.splice(sustituye, 1);
-    this.obten(id);
-    this.resumen = null;
-    this.vis = null;
-    this.ganaMaximos(antes);
+    this.conMaximos(() => {
+      if (o.hueco === 'arma') j.arma = id;
+      else if (o.hueco === 'abrigo') j.abrigo = id;
+      else if (o.hueco === 'farol') j.farolObj = id;
+      else if (o.hueco === 'reliquia') {
+        if (sustituye !== undefined) j.reliquias[sustituye] = id;
+        else j.reliquias.push(id);
+      } else if (sustituye !== undefined) j.consumibles.splice(sustituye, 1);
+      this.obten(id);
+    });
   }
 
   // ───────────── Plantas ─────────────
@@ -1899,7 +1941,7 @@ export class Juego {
       this.fases();
     } finally {
       this.enFase = false;
-      this.pisados.clear();
+      this.g.pisados = [];
     }
   }
   private fases(): void {
@@ -1932,10 +1974,10 @@ export class Juego {
     if (g.estado !== 'jugando') return;
     // Quedarse quieto en mal sitio también cuenta; quien acaba de entrar ya lo ha pagado.
     for (const c of [...g.seres, j]) {
-      if (c.vida > 0 && !this.pisados.has('def' in c ? c.id : -1)) this.pisa(c);
+      if (c.vida > 0 && !this.g.pisados?.includes('def' in c ? c.id : -1)) this.pisa(c);
       if (g.estado !== 'jugando') return;
     }
-    this.pisados.clear();
+    this.g.pisados = [];
     this.pierdeTurno = this.sufreEstados(j);
     if (g.estado !== 'jugando') return;
     this.gastaEstados(j);
