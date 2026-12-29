@@ -786,6 +786,17 @@ describe('hallazgos de la revisión 1', () => {
   });
 });
 
+describe('tras el jefe', () => {
+  it('al caer, la escalera queda a la vista', () => {
+    const j = sala();
+    j.nivel.explorado[j.nivel.salida] = 0;
+    const s = pon(j, JEFES[0]!.id, este, { vida: 1, quieto: true });
+    j.actua({ t: 'golpear', a: este });
+    expect(s.vida).toBeLessThanOrEqual(0);
+    expect(j.nivel.explorado[j.nivel.salida]).toBe(1);
+  });
+});
+
 describe('enemigos de élite', () => {
   it('nacen con un rasgo que no tenían, y todos aparecen', () => {
     const vistos = new Set<string>();

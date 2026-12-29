@@ -610,6 +610,7 @@ export class Juego {
       }
     }
     if (esJefe(def)) {
+      this.nivel.explorado[this.nivel.salida] = 1; // El sello cede y la escalera queda a la vista.
       this.g.marcas.jefes.push(s.def);
       for (const o of [...this.g.seres]) if (o.bando === 'enemigo') this.mata(o, -3);
       this.daLuz(40);

@@ -129,7 +129,8 @@ function paseo(j: Juego, azar: Azar, a: Afan, rumbo: Rumbo): Accion {
       const p = hacia(j, metas);
       if (p >= 0) return { t: 'mover', a: p };
     }
-    const e = explora();
+    // Caído el jefe, su planta no guarda nada más.
+    const e = n.esJefe && !j.jefeVivo() && n.explorado[n.salida] ? null : explora();
     if (e) return e;
   }
   // Sin vencer al jefe no se baja: a por él.

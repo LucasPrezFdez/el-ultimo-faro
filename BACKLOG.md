@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 219 · Pendientes: 8 · Total: 227
+Hechas: 220 · Pendientes: 7 · Total: 227
 
 ## Cimientos
 
@@ -116,7 +116,7 @@ Hechas: 219 · Pendientes: 8 · Total: 227
 - [x] **T090** (P1) Informe de uso de habilidades y objetos. *Criterio:* lista las que nadie elige y las que siempre ganan.
 - [x] **T091** (P1) Informe de muertes por enemigo y planta. *Criterio:* detecta picos de dificultad.
 - [x] **T092** (P1) Ajuste de curva por planta. *Criterio:* ninguna planta concentra más del 20 % de las muertes.
-- [ ] **T093** (P1) Duración media. *Criterio:* 900-1.600 turnos en partidas ganadas.
+- [x] **T093** (P1) Duración media. *Criterio:* 900-1.600 turnos en partidas ganadas.
 - [x] **T094** (P2) Test de equilibrio reducido en CI. *Criterio:* muestra pequeña con márgenes amplios y semilla fija.
 
 ## Gráficos

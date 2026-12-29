@@ -29,3 +29,4 @@ Decisiones tomadas sin consultar, con su motivo.
 | D23 | El azar de cada planta sale de la semilla y del piso | Compartir una semilla solo garantizaba la primera planta |
 | D24 | El valor de talentos y objetos se mide regalándolos al empezar con las mismas semillas | Comparar partidas con y sin la pieza confunde causa y efecto: quien llega lejos acumula más cosas |
 | D25 | Las guardias se desbloquean por clase y el modo sereno no las desbloquea | Dan un objetivo tras la primera victoria sin castigar a quien prefiere jugar tranquilo |
+| D26 | Al caer el jefe se ve la escalera | El experto daba unas 80 vueltas por una arena ya vacía |
