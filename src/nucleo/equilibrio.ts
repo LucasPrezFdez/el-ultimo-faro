@@ -14,8 +14,12 @@ export const EQ = {
   /** Escalado enemigo por planta. */
   vidaPorPiso: 0.17,
   danoPorPiso: 0.085,
-  vidaJefe: 0.65,
+  vidaJefe: 0.68,
+  vidaJefePorPiso: 0.12,
+  danoJefePorPiso: 0.06,
   danoOscuro: 1.3,
+  /** Turnos seguidos a oscuras para que la vista se acostumbre y el botín mejore. */
+  turnosVista: 6,
   golpeDesprevenido: 2,
   /** Presupuesto de enemigos: base + porPiso × planta. */
   presupuesto: 8,

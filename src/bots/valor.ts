@@ -14,8 +14,8 @@ const FRECUENCIA: Partial<Record<Condicion, number>> = {
   sinPegados: 0.5, quieto: 0.6, acabaDeMoverse: 0.4, escudado: 0.3, conAliado: 0.2,
 };
 const VECES: Record<Momento, number> = {
-  golpear: 1, critico: 0.2, matar: 0.45, recibir: 0.5, esquivar: 0.12, turno: 2.2, bajar: 0.12, habilidad: 0.6, cauterizar: 0.12,
-  mover: 1.2, cofre: 0.08, fanal: 0.06, consumir: 0.1, morir: 0.3, encender: 0.12,
+  golpear: 1, critico: 0.25, matar: 0.35, recibir: 0.5, esquivar: 0.12, turno: 1.2, bajar: 0.08, habilidad: 0.6, cauterizar: 0.1,
+  mover: 0.7, cofre: 0.05, fanal: 0.05, consumir: 0.06, morir: 0.12, encender: 0.08,
 };
 
 export function valorEfecto(e: Efecto, j: Juego): number {
@@ -53,10 +53,10 @@ function valorPasivo(x: { mods?: Mods; modsSi?: ModsSi[]; gatillos?: Gatillo[] }
   let v = valorMods(x.mods);
   for (const c of x.modsSi ?? []) v += valorMods(c.mods) * (FRECUENCIA[c.si] ?? 0.3);
   for (const g of x.gatillos ?? []) {
-    let f = VECES[g.cuando] * (g.prob ?? 1) * (g.si ? (FRECUENCIA[g.si] ?? 0.4) : 1);
+    let f = VECES[g.cuando] * (g.prob ?? 1) * (g.si ? (FRECUENCIA[g.si] ?? 0.5) : 1);
     if (g.cada) f /= g.cada;
     if (g.porPlanta) f = Math.min(f, g.porPlanta * 0.15);
-    v += g.efectos.reduce((s, e) => s + valorEfecto(e, j), 0) * f * (g.cuando === 'morir' ? 3 : 1.5);
+    v += g.efectos.reduce((s, e) => s + valorEfecto(e, j), 0) * f * 4;
   }
   return v;
 }
