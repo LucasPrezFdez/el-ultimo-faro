@@ -94,6 +94,8 @@ h1:focus-visible, .dialogo:focus-visible { outline: none; }
 .clase-datos div { display: flex; gap: 0.5rem; align-items: baseline; }
 .clase-datos dd { font: 600 1.4rem var(--titulos); }
 .clase-datos dt { color: var(--bruma); }
+.clase-estilo { grid-column: 1 / -1; margin-top: 0.9rem; color: var(--bruma); } .clase-estilo b { color: var(--ambar); margin-right: 0.5rem; }
+.clase small.clase-dificultad { color: var(--ambar); }
 .clase-rasgo { margin: 0.9rem 0; font-size: 1.08rem; }
 .clase-detalle { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; }
 .clase-datos, .clase-rasgo { grid-column: 1 / -1; }
@@ -145,6 +147,7 @@ textarea { width: 100%; font: 0.85rem/1.4 ui-monospace, Consolas, monospace; }
 .rotulo { font-size: 0.88rem; color: var(--bruma); }
 .barra-vida { position: relative; height: 1.75rem; background: #05100f; border: 1px solid var(--linea); border-radius: 3px; overflow: hidden; }
 .barra-vida i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#e27a63, var(--vida) 40%, #7f2b20); transition: width 0.25s; }
+.barra-vida .vida-peligra { background: repeating-linear-gradient(135deg, #ffe0a0 0 0.22rem, #7f2b20 0.22rem 0.5rem); }
 .barra-vida span { position: relative; display: block; text-align: center; line-height: 1.65rem; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 .vida-baja { border-color: var(--sangre); box-shadow: 0 0 0 1px var(--sangre); }
 .cifras { display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; margin-top: 0.35rem; font-size: 0.92rem; color: var(--bruma); }
@@ -173,11 +176,13 @@ button.hueco:hover, button.con:hover { background: var(--noche3); }
 .hab-vacia { background: none; border-style: dashed; opacity: 0.35; }
 .hab-nombre { font-size: 0.74rem; line-height: 1.1; text-align: center; margin-top: 0.1rem; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .hab kbd { position: absolute; top: 0.25rem; left: 0.25rem; border: 0; padding: 0; font-size: 0.78rem; }
+.hab-coste::before { content: ''; display: inline-block; width: 0.5em; height: 0.5em; margin-right: 0.22em; background: currentColor; border-radius: 0 50% 50% 50%; rotate: 45deg; vertical-align: 0.06em; }
 .hab-coste { position: absolute; top: 0.2rem; right: 0.35rem; color: var(--ambar); font-weight: 600; font-size: 0.86rem; }
 .hab-no .dibujo { opacity: 0.32; }
 .hab-no .hab-nombre { opacity: 0.6; }
 .hab-sinluz .hab-coste { color: var(--sangre); text-decoration: line-through; }
-.hab-recarga { position: absolute; top: 0.42rem; left: 0; right: 0; text-align: center; font: 600 1.9rem/2.4rem var(--titulos); text-shadow: 0 0 6px #000, 0 0 3px #000; }
+.hab-recarga { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; padding-bottom: 1.1rem; border-radius: 3px; background: conic-gradient(#02090ca8 calc(var(--falta) * 360deg), transparent 0); text-shadow: 0 0 6px #000, 0 0 3px #000; pointer-events: none; }
+.hab-recarga b { font: 600 1.7rem/1 var(--titulos); } .hab-recarga small { font-size: 0.68rem; line-height: 1; }
 .hab[aria-pressed='true'], .con[aria-pressed='true'] { border-color: var(--ambar); box-shadow: 0 0 0 2px var(--ambar); }
 .cons { display: grid; grid-template-columns: repeat(6, 2.6rem); gap: 0.35rem; }
 .con { display: grid; place-items: center; height: 2.6rem; padding: 0; background: var(--noche2); border: 1px solid var(--linea); border-radius: 50%; }
@@ -187,6 +192,17 @@ button.hueco:hover, button.con:hover { background: var(--noche3); }
 .orden:hover { color: var(--espuma); border-color: var(--linea); }
 .orden-si { background: var(--ambar); color: #221503; font-weight: 600; }
 .orden-si:hover { color: #221503; }
+
+/* Jefe */
+.jefe { flex: none; align-self: center; width: min(34rem, 100%); padding: 0.15rem 0.6rem 0.35rem; }
+.jefe:empty { display: none; }
+.jefe-nombre { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8rem; font-size: 0.92rem; color: var(--bruma); }
+.jefe-nombre b { font: 600 1.25rem/1.2 var(--titulos); color: var(--espuma); }
+.jefe-barra { position: relative; height: 1.25rem; margin-top: 0.15rem; background: #05100f; border: 1px solid var(--laton2); border-radius: 3px; overflow: hidden; }
+.jefe-barra i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#e27a63, var(--vida) 40%, #7f2b20); transition: width 0.25s; }
+.jefe-barra u { position: absolute; top: 0; bottom: 0; width: 0.2rem; margin-left: -0.1rem; background: var(--ambar); box-shadow: 0 0 0 1px #000; }
+.jefe-barra u.pasada { opacity: 0.35; }
+.jefe-barra span { position: relative; display: block; padding-left: 0.5rem; font-size: 0.84rem; line-height: 1.15rem; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 
 /* Planta, ficha y bitácora */
 .planta { display: grid; grid-template-columns: auto 1fr auto; gap: 0.2rem 0.8rem; align-items: center; flex: none; }
@@ -212,6 +228,7 @@ button.hueco:hover, button.con:hover { background: var(--noche3); }
 .ficha-cosa h3 { font-size: 1.16rem; }
 .ficha-tipo { font-size: 0.86rem; opacity: 0.82; }
 .ficha-extra { color: #ffb8a6; font-size: 0.92rem; margin-top: 0.3rem; }
+.ficha-total { margin-bottom: 0.5rem; color: #ffb8a6; } .ficha-consejo { margin: 0.3rem 0; } .ficha-ataques summary { font-size: 1rem; min-height: 1.8rem; }
 .reglas { display: grid; gap: 0.22rem; margin: 0.35rem 0; }
 .reglas li { padding-left: 0.85rem; text-indent: -0.85rem; }
 .reglas li::before { content: '–'; display: inline-block; width: 0.85rem; text-indent: 0; opacity: 0.6; }
@@ -230,21 +247,25 @@ button.hueco:hover, button.con:hover { background: var(--noche3); }
 
 .subtitulos { position: absolute; left: 50%; bottom: 6%; translate: -50% 0; max-width: 80%; text-align: center; background: #000c; padding: 0.15rem 0.7rem; font-size: 0.92rem; pointer-events: none; }
 .subtitulos:empty, .guia:empty { display: none; }
-.guia { align-self: center; flex: none; width: min(40rem, 100%); background: var(--papel); color: var(--tinta); padding: 0.6rem 1.1rem 0.7rem; border-radius: 2px; }
+/* Alto fijo: al cambiar de paso el tablero no se mueve. */
+.guia { align-self: center; flex: none; width: min(44rem, 100%); height: 6.2rem; overflow: hidden auto; background: var(--papel); color: var(--tinta); padding: 0.6rem 1.1rem 0.7rem; border-radius: 2px; }
 .guia h2 { font-size: 1.22rem; margin-bottom: 0.2rem; }
 .guia-cuenta { float: right; font-size: 0.85rem; color: var(--tinta2); }
 
 /* ───────── Avisos ───────── */
 .avisos { position: fixed; z-index: 60; left: 50%; top: 0.8rem; translate: -50% 0; display: grid; gap: 0.4rem; justify-items: center; width: min(32rem, 94vw); pointer-events: none; }
 .aviso { background: #050f13f2; border: 1px solid var(--linea); border-radius: 3px; padding: 0.45rem 0.95rem; animation: cae 0.18s ease-out; text-align: center; }
-/* En partida los avisos van a la esquina libre que deja el círculo. */
-@media (min-width: 861px) { body:has(.partida) .avisos { left: 17.1rem; top: 0.6rem; translate: none; width: 13.5rem; justify-items: start; } body:has(.partida-tutorial) .avisos { top: 6.4rem; } body:has(.partida) .aviso { text-align: left; font-size: 0.94rem; } }
-/* En vertical, bajo el tablero si hay hueco. Si no, el consejo tapa las órdenes antes que el tablero; se quita tocándolo. */
+/* En partida, sobre el hueco libre de la columna del farol: nunca encima del tablero. */
+@media (min-width: 861px) {
+  body:has(.partida) .avisos { left: 0.7rem; top: auto; bottom: 9.4rem; translate: none; width: 15.1rem; justify-items: stretch; }
+  body:has(.partida) .aviso { text-align: left; font-size: 0.94rem; }
+  body:has(.menu, .final, .clases) .avisos { top: auto; bottom: 1rem; }
+}
+/* En vertical, bajo el tablero si hay hueco. Si no, tapa las órdenes antes que el tablero; se quita tocándolo o jugando. */
 @media (max-width: 860px) {
-  body:has(.partida) .avisos { top: 9.4rem; }
-  body:has(.partida[data-hueco='si']) .avisos { top: auto; bottom: var(--sobre-mando, 12rem); }
-  body:has(.partida[data-hueco='no']) .avisos:has(.aviso-consejo) { top: auto; bottom: 0.4rem; }
-  body:has(.partida-tutorial) .avisos { top: auto; bottom: 14.5rem; }
+  .avisos { top: auto; bottom: 0.4rem; }
+  body:has(.clases) .avisos { bottom: 5rem; }
+  body:has(.partida[data-hueco='si']) .avisos { bottom: var(--sobre-mando, 12rem); }
 }
 .aviso-consejo { background: var(--papel); color: var(--tinta); border-color: var(--laton2); text-align: left; pointer-events: auto; cursor: pointer; }
 .aviso-logro { background: var(--laton); color: #1f1403; border-color: #ffe0a0; font-weight: 600; }
@@ -262,6 +283,8 @@ button.hueco:hover, button.con:hover { background: var(--noche3); }
 .cierra { width: 2.6rem; height: 2.6rem; margin: -0.3rem -0.6rem -0.3rem 0; background: none; border: 0; font-size: 1.8rem; line-height: 1; }
 .dialogo-intro { padding: 0.3rem 1.3rem 0; opacity: 0.9; }
 .dialogo-cuerpo { padding: 0.9rem 1.3rem 1.1rem; overflow: hidden auto; min-height: 0; }
+/* Sombra en el borde mientras quede algo por ver. */
+.papel .dialogo-cuerpo { background: linear-gradient(var(--papel) 30%, #fff0) 0 0 / 100% 2.4rem no-repeat local, linear-gradient(#fff0, var(--papel) 70%) 0 100% / 100% 2.4rem no-repeat local, linear-gradient(#5a4a3055, #fff0) 0 0 / 100% 0.8rem no-repeat scroll, linear-gradient(#fff0, #5a4a3077) 0 100% / 100% 0.8rem no-repeat scroll; }
 .dialogo-cuerpo:empty { display: none; }
 .dialogo-pie { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: flex-end; padding: 0.7rem 1.3rem 1.1rem; }
 .papel { background: var(--papel); color: var(--tinta); border-color: var(--laton2); }
@@ -270,22 +293,29 @@ button.hueco:hover, button.con:hover { background: var(--noche3); }
 .opciones { display: grid; gap: 0.5rem; }
 .dialogo-eleccion { width: min(62rem, 100%); }
 .dialogo-eleccion .opciones { grid-template-columns: repeat(auto-fit, minmax(min(15.5rem, 100%), 1fr)); }
+.eleccion-mercader .opciones { grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); }
 .dialogo-eleccion .opcion-llana { grid-column: 1 / -1; }
-.opcion { display: flex; gap: 0.9rem; align-items: flex-start; width: 100%; text-align: left; padding: 0.75rem 0.85rem; background: #f4ead2; border: 1px solid #bda677; border-left-width: 0.35rem; border-radius: 3px; }
+/* El icono y la tecla flotan: el texto los rodea en vez de quedarse en una columna estrecha. */
+.opcion { display: flex; align-items: flex-start; width: 100%; text-align: left; padding: 0.75rem 0.85rem; background: #f4ead2; border: 1px solid #bda677; border-left-width: 0.35rem; border-radius: 3px; }
 :root[data-contraste='alto'] .opcion { background: #fff; border-color: #000; }
 .opcion:hover:not(:disabled) { background: #fff8e4; border-color: #8c5a12; }
 .opcion:disabled { opacity: 0.55; }
-.opcion kbd { margin-left: auto; }
+.opcion kbd { float: right; margin-left: 0.6rem; }
 .opcion.rareza-raro { border-left-color: #2f7f9c; } .opcion.rareza-epico { border-left-color: #c2830f; } .opcion.rareza-abisal { border-left-color: #7a45ab; }
-.opcion-icono { flex: none; background: #12303a; border-radius: 3px; padding: 0.2rem; }
-.opcion-texto { display: grid; gap: 0.12rem; }
+.opcion-icono { float: left; margin: 0 0.8rem 0.25rem 0; background: #12303a; border-radius: 3px; padding: 0.2rem; }
+.opcion-texto { flex: 1; min-width: 0; } .opcion-texto > :not(kbd) { display: block; } .opcion-texto > * + :not(.opcion-icono) { margin-top: 0.12rem; }
+.opcion-icono ~ .opcion-datos + * { clear: left; }
 .opcion-texto strong { font: 600 1.14rem/1.2 var(--titulos); }
 .opcion-datos, .opcion-detalle { font-size: 0.88rem; color: var(--tinta2); }
 .opcion .sabor { font-size: 0.92rem; color: #6a5a3e; }
 .opcion-llana { padding-block: 0.55rem; background: transparent; }
+.regla-cambia { font-weight: 600; color: #7a3d08; }
+/* La salida de un diálogo de elección vive en el pie, siempre visible. */
+.dialogo-eleccion .dialogo-pie { justify-content: space-between; align-items: center; border-top: 1px solid #bda677; } .dialogo-pie .opcion { width: auto; min-height: 2.75rem; padding-block: 0.35rem; }
 .llevas { margin-top: 0.9rem; } .llevas summary { cursor: pointer; min-height: 1.9rem; }
 .llevas .ficha-cosa { border-top: 1px solid #bda677; padding: 0.6rem 0; }
-.papel .ficha-titulo .dibujo { background: #12303a; border-radius: 3px; padding: 0.15rem; box-sizing: content-box; }
+/* El lienzo lleva un 30 % de aire por lado: el fondo se recorta para no tapar el texto. */
+.papel .ficha-titulo .dibujo { background: #12303a; clip-path: inset(17% round 3px); }
 .lista-botones { display: grid; gap: 0.5rem; }
 .lectura { font-size: 1.05rem; line-height: 1.55; }
 .grupo-fichas + .grupo-fichas { margin-top: 1.3rem; }
@@ -321,6 +351,7 @@ summary { cursor: pointer; font-family: var(--titulos); font-size: 1.12rem; }
 .codice-lista, .codice-detalle { overflow: hidden auto; padding-block: 0.6rem; scrollbar-width: thin; }
 .codice-rejilla { display: grid; grid-template-columns: repeat(auto-fill, 3.6rem); gap: 0.4rem; padding: 0.15rem; }
 .codice-casilla { width: 3.6rem; height: 3.6rem; display: grid; place-items: center; padding: 0; background: #12303a; border: 1px solid #0a1c23; border-radius: 3px; color: var(--bruma); }
+.codice-casilla.por-ver .dibujo { filter: brightness(0) opacity(0.42); }
 .codice-casilla.por-ver { background: var(--papel2); border-color: #c4ae80; color: #8a7548; font-size: 1.2rem; }
 .tabla { width: 100%; border-collapse: collapse; } .tabla th, .tabla td { padding: 0.35rem 0.6rem 0.35rem 0; border-bottom: 1px solid #bda677; text-align: left; } .tabla td, .tabla thead th:not(:first-child) { text-align: right; } .tabla tbody th { font-weight: 400; }
 .totales { margin: 0.9rem 0; }
@@ -384,15 +415,16 @@ summary { cursor: pointer; font-family: var(--titulos); font-size: 1.12rem; }
   .tanque { width: 2.5rem; height: 4.3rem; } .tanque-asa { width: 1.3rem; height: 0.55rem; border-width: 0.14rem; } .tanque-tapa { width: 1.9rem; height: 0.4rem; } .tanque-base { width: 2.4rem; height: 0.34rem; } .tanque-vidrio { width: 2.1rem; border-width: 0.12rem; } .llama { width: 0.7rem; height: 1.1rem; }
   .luz-numero { font-size: 1.75rem; } .luz-max { font-size: 0.78rem; }
   .vida { grid-area: vida; } .vida .rotulo { display: none; } .barra-vida { height: 1.5rem; } .barra-vida span { line-height: 1.4rem; } .cifras { font-size: 0.78rem; margin: 0.12rem 0 0; gap: 0 0.6rem; }
-  .farol-modos { grid-area: modos; } .farol-modo { min-height: 2.5rem; font-size: 0.86rem; }
+  .farol-modos { grid-area: modos; } .farol-modo { min-height: max(2.75rem, 44px); font-size: 0.86rem; }
   .zona-cauterizar { grid-area: caut; display: flex; } .boton-cauterizar { flex-direction: column; width: 5.9rem; height: 100%; gap: 0.1rem; padding: 0.2rem; font-size: 0.92rem; } .boton-cauterizar kbd { display: none; } .boton-cauterizar small { margin: 0; font-size: 0.72rem; line-height: 1.15; }
   .zona-estados { grid-area: est; } .zona-estados .estados { flex-wrap: nowrap; overflow: auto hidden; } .estado { white-space: nowrap; }
   .centro { padding: 0.2rem 0; } .hueco-tablero { place-items: start center; }
-  .guia { padding: 0.5rem 0.8rem; font-size: 0.92rem; line-height: 1.3; }
+  .guia { padding: 0.45rem 0.8rem; font-size: 0.92rem; line-height: 1.28; height: 7.9rem; }
+  .jefe { padding: 0 0.6rem 0.25rem; } .jefe-nombre b { font-size: 1.05rem; } .jefe-nombre { font-size: 0.8rem; } .jefe-barra { height: 1.05rem; } .jefe-barra span { line-height: 0.95rem; font-size: 0.76rem; }
   .mando { gap: 0.4rem; padding: 0.1rem 0.45rem 0.5rem; }
   .habs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.28rem; } .hab { min-height: 4.4rem; padding-top: 0.55rem; } .hab kbd, .orden kbd { display: none; } .hab-nombre { font-size: 0.66rem; }
-  .cons { grid-template-columns: repeat(6, 2.6rem); }
-  .ordenes { width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.28rem; } .orden { justify-content: center; min-height: 2.7rem; padding: 0.1rem; background: var(--noche2); border-color: var(--linea); color: var(--espuma); font-size: 0.86rem; } .ordenes:has(> :nth-child(2):last-child) { grid-template-columns: 2fr 1fr; } .orden-si { background: var(--ambar); color: #221503; }
+  .cons { grid-template-columns: repeat(6, max(2.75rem, 44px)); } .con { height: max(2.75rem, 44px); } .cierra { width: 2.75rem; height: 2.75rem; }
+  .ordenes { width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.28rem; } .orden { justify-content: center; min-height: max(2.75rem, 44px); padding: 0.1rem; background: var(--noche2); border-color: var(--linea); color: var(--espuma); font-size: 0.86rem; } .ordenes:has(> :nth-child(2):last-child) { grid-template-columns: 2fr 1fr; } .orden-si { background: var(--ambar); color: #221503; }
   .ficha { display: none; }
   .ficha.abierta { display: block; position: fixed; z-index: 20; inset: auto 0.5rem 0.5rem; max-height: 58dvh; background: var(--noche2); border: 1px solid var(--laton2); border-radius: 4px; padding: 0.9rem 1rem; box-shadow: 0 0 0 100vmax #0007; }
   .dialogo-cabeza h2 { font-size: 1.35rem; } .dialogo-cabeza, .dialogo-intro, .dialogo-cuerpo, .dialogo-pie { padding-inline: 0.9rem; }
@@ -400,7 +432,7 @@ summary { cursor: pointer; font-family: var(--titulos); font-size: 1.12rem; }
   .codice-cuerpo { grid-template-columns: 1fr; grid-template-rows: 1fr auto; height: 70dvh; } .codice-detalle { max-height: 32dvh; border-top: 1px solid #bda677; }
   .ayuda-cuerpo { columns: auto; }
 }
-@media (max-width: 860px) and (max-height: 700px) { .guia { font-size: 0.84rem; } .hab { min-height: 3.7rem; } .hab-nombre { display: none; } }
+@media (max-width: 860px) and (max-height: 700px) { .guia { font-size: 0.84rem; height: 7.2rem; } .hab { min-height: 3.7rem; } .hab-nombre { display: none; } }
 
 /* ───────── Movimiento y contraste ───────── */
 :root[data-quieto='si'] *, :root[data-quieto='si'] *::before, :root[data-quieto='si'] *::after { animation: none !important; transition: none !important; }
@@ -415,6 +447,7 @@ summary { cursor: pointer; font-family: var(--titulos); font-size: 1.12rem; }
    juego crece hasta donde cabe y son las fichas y diálogos los que crecen del todo. */
 @media (min-width: 861px) {
   :root[data-grande='si'] .partida { grid-template-columns: 12.6rem minmax(0, 1fr) 13.6rem; }
+  :root[data-grande='si'] .planta { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 0.5rem; } :root[data-grande='si'] .planta h2 { font-size: 1.15rem; }
   :root[data-grande='si'] .mando { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
   :root[data-grande='si'] .habs { gap: 0.25rem; }
   :root[data-grande='si'] .hab { min-height: 3.3rem; } :root[data-grande='si'] .hab-nombre { display: none; }
@@ -428,3 +461,6 @@ summary { cursor: pointer; font-family: var(--titulos); font-size: 1.12rem; }
   :root[data-grande='si']:has(.partida) :is(.dialogo, .ficha.abierta, .guia) { zoom: var(--zoom); }
   :root[data-grande='si']:has(.partida) .ficha.abierta { max-height: calc(58dvh / var(--zoom)); }
 }
+/* La guía crece lo justo para su paso más largo. */
+@media (min-width: 861px) { :root[data-grande='si'] .guia { height: 7.2rem; } }
+@media (max-width: 860px) { :root[data-grande='si'] .guia { height: 9.8rem; } }

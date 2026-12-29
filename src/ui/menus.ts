@@ -4,12 +4,13 @@ import { semillaDeTexto } from '../nucleo/azar.ts';
 import { BIOMAS } from '../nucleo/mapa.ts';
 import type { Juego } from '../nucleo/motor.ts';
 import { PLANTAS, type Clase, type Hueco, type Partida } from '../nucleo/tipos.ts';
-import { describeEnemigo } from '../datos/textos.ts';
+import { describeAtaques, describeCaracter } from '../datos/textos.ts';
+import { EQ } from '../nucleo/equilibrio.ts';
 import { AJUSTES_BASE, type Ajustes } from './ajustes.ts';
 import type { App } from './app.ts';
 import { abreDialogo, cedeTeclado, confirma } from './dialogo.ts';
 import { h } from './dom.ts';
-import { fichaHabilidad, fichaObjeto, iconoHabilidad, iconoObjeto, NOMBRE_HUECO, resumenClase, retratoClase, retratoSer } from './fichas.ts';
+import { fichaHabilidad, ESTILO, fichaObjeto, iconoHabilidad, iconoObjeto, NOMBRE_HUECO, NOMBRE_RAREZA, resumenClase, retratoClase, retratoSer } from './fichas.ts';
 import { cargaPartida, guardaPartida, importa } from './guardado.ts';
 import { ESTADOS, NOMBRE_BIOMA } from './narrador.ts';
 import { LOGROS } from './progreso.ts';
@@ -68,7 +69,7 @@ export function pantallaClases(app: App, nav: Navega): HTMLElement {
   const radios = CLASES.map((c) => {
     const r = h('input', { type: 'radio', name: 'clase', id: `c-${c.id}`, value: c.id, checked: c.id === elegida, 'data-inicial': c.id === elegida, onchange: () => pon(c.id) });
     const m = app.progreso.clases[c.id];
-    return h('div', { clase: 'clase' }, r, h('label', { for: `c-${c.id}` }, retratoClase(c.id, 84), h('span', { clase: 'clase-nombre', texto: c.nombre }), h('small', { texto: m ? `${plural(m.victorias, 'victoria')} de ${m.partidas}` : 'Sin estrenar' })));
+    return h('div', { clase: 'clase' }, r, h('label', { for: `c-${c.id}` }, retratoClase(c.id, 84), h('span', { clase: 'clase-nombre', texto: c.nombre }), h('small', { clase: 'clase-dificultad', texto: ESTILO[c.id].dificultad }), h('small', { texto: m ? `${plural(m.victorias, 'victoria')} de ${m.partidas}` : 'Sin estrenar' })));
   });
   const pon = (c: Clase) => {
     elegida = c;
@@ -137,27 +138,40 @@ export function abreCodice(app: App): void {
   const detalle = h('div', { clase: 'codice-detalle', 'aria-live': 'polite' }, h('p', { clase: 'pista', texto: 'Elige una entrada. Las que faltan se completan jugando.' }));
   const lista = h('div', { clase: 'codice-lista' });
   const casilla = (visto: boolean, etiqueta: string, dib: () => HTMLElement, ficha: () => HTMLElement) =>
-    h('button', { type: 'button', clase: `codice-casilla ${visto ? '' : 'por-ver'}`, 'aria-label': visto ? etiqueta : 'Sin descubrir', disabled: !visto, title: visto ? etiqueta : '', onclick: () => detalle.replaceChildren(ficha()) }, visto ? dib() : h('span', { 'aria-hidden': 'true', texto: '?' }));
+    h('button', { type: 'button', clase: `codice-casilla ${visto ? '' : 'por-ver'}`, 'aria-label': visto ? etiqueta : 'Sin descubrir', title: visto ? etiqueta : 'Sin descubrir', onclick: () => detalle.replaceChildren(ficha()) }, dib());
+  const SOMBRA = '#8f7a4c';
+  /** Se conoce por etapas: verlo, vencerlo y vencerlo cinco veces (a un jefe basta con una). */
   const fichaSer = (id: string) => {
     const d = defSer(id);
-    return h('article', { clase: 'ficha-cosa' }, h('div', { clase: 'ficha-titulo' }, retratoSer(id, 88), h('div', {}, h('h3', { texto: d.nombre }), esJefe(d) ? h('p', { clase: 'ficha-tipo', texto: d.titulo }) : null, h('p', { clase: 'ficha-tipo', texto: `${NOMBRE_BIOMA[d.bioma]} · vencido ${plural(p.enemigos[id] ?? 0, 'vez', 'veces')}` }))), h('ul', { clase: 'reglas' }, ...describeEnemigo(id).map((x) => h('li', { texto: x }))), h('p', { clase: 'sabor', texto: d.sabor }));
+    const jefe = esJefe(d);
+    const n = p.enemigos[id];
+    const donde = h('p', { clase: 'ficha-tipo', texto: `${NOMBRE_BIOMA[d.bioma]}${n === undefined ? '' : n ? ` · vencido ${plural(n, 'vez', 'veces')}` : ' · sin vencer'}` });
+    if (n === undefined) return h('article', { clase: 'ficha-cosa' }, h('div', { clase: 'ficha-titulo' }, retratoSer(id, 88, '#33505a'), h('div', {}, h('h3', { texto: jefe ? 'Un jefe sin nombre' : 'Alguien por conocer' }), donde)), h('p', { texto: jefe ? 'Guarda la última escalera de su zona.' : 'Alúmbralo una vez y tendrá nombre.' }));
+    const sabe = n >= (jefe ? 1 : 5);
+    return h('article', { clase: 'ficha-cosa' },
+      h('div', { clase: 'ficha-titulo' }, retratoSer(id, 88), h('div', {}, h('h3', { texto: d.nombre }), jefe ? h('p', { clase: 'ficha-tipo', texto: d.titulo }) : null, donde)),
+      h('p', { clase: 'sabor', texto: d.sabor }),
+      n > 0 ? h('ul', { clase: 'reglas' }, ...[...describeCaracter(id), ...(sabe ? describeAtaques(id) : [])].map((x) => h('li', { texto: x }))) : null,
+      sabe ? null : h('p', { clase: 'pista', texto: n ? `Véncelo ${plural(5 - n, 'vez', 'veces')} más para anotar sus ataques.` : 'Véncelo para anotar cómo se comporta.' }),
+    );
   };
+  const oculto = (titulo: string, tipo: string, pista: string) => h('article', { clase: 'ficha-cosa' }, h('h3', { texto: titulo }), h('p', { clase: 'ficha-tipo', texto: tipo }), h('p', { texto: pista }));
   const grupo = (t: string, n: number, total: number, l: HTMLElement[]) => h('section', {}, h('h3', { clase: 'grupo-titulo' }, `${t} `, h('small', { texto: `${n} de ${total}` })), h('div', { clase: 'codice-rejilla' }, ...l));
   const vistas: Record<string, () => HTMLElement[]> = {
     Criaturas: () =>
       BIOMAS.map((b) => {
         const l = [...ENEMIGOS, ...JEFES].filter((e) => e.bioma === b);
-        return grupo(NOMBRE_BIOMA[b], l.filter((e) => e.id in p.enemigos).length, l.length, l.map((e) => casilla(e.id in p.enemigos, e.nombre, () => retratoSer(e.id, 48), () => fichaSer(e.id))));
+        return grupo(NOMBRE_BIOMA[b], l.filter((e) => e.id in p.enemigos).length, l.length, l.map((e) => casilla(e.id in p.enemigos, e.nombre, () => retratoSer(e.id, 48, e.id in p.enemigos ? undefined : SOMBRA), () => fichaSer(e.id))));
       }),
     Objetos: () =>
       (Object.keys(NOMBRE_HUECO) as Hueco[]).map((k) => {
         const l = OBJETOS.filter((o) => o.hueco === k);
-        return grupo(`${NOMBRE_HUECO[k]}${k === 'farol' ? 'es' : 's'}`, l.filter((o) => p.objetos.includes(o.id)).length, l.length, l.map((o) => casilla(p.objetos.includes(o.id), o.nombre, () => iconoObjeto(o.id, 36), () => fichaObjeto(o.id))));
+        return grupo(`${NOMBRE_HUECO[k]}${k === 'farol' ? 'es' : 's'}`, l.filter((o) => p.objetos.includes(o.id)).length, l.length, l.map((o) => casilla(p.objetos.includes(o.id), o.nombre, () => iconoObjeto(o.id, 36), () => (p.objetos.includes(o.id) ? fichaObjeto(o.id) : oculto('Por encontrar', `${NOMBRE_HUECO[o.hueco]}, ${NOMBRE_RAREZA[o.rareza]}`, o.rareza === 'abisal' ? 'Lo abisal solo asoma a quien busca a oscuras.' : 'Puede salir en cofres, en el puesto del buhonero o al vencer a un jefe.')))));
       }),
     Talentos: () =>
       [...CLASES.map((c) => [c.id, c.nombre] as const), ['comun', 'Comunes'] as const].map(([k, t]) => {
         const l = HABILIDADES.filter((x) => x.clase === k);
-        return grupo(t, l.filter((x) => p.habilidades.includes(x.id)).length, l.length, l.map((x) => casilla(p.habilidades.includes(x.id), x.nombre, () => iconoHabilidad(x.id, 36), () => fichaHabilidad(x.id, 1))));
+        return grupo(t, l.filter((x) => p.habilidades.includes(x.id)).length, l.length, l.map((x) => casilla(p.habilidades.includes(x.id), x.nombre, () => iconoHabilidad(x.id, 36), () => (p.habilidades.includes(x.id) ? fichaHabilidad(x.id, 1) : oculto('Por aprender', `Talento ${x.tipo === 'activa' ? 'activo' : 'pasivo'}`, 'Se ofrece al bajar de planta.')))));
       }),
   };
   const pestanas = Object.keys(vistas).map((t, i) => h('button', { type: 'button', clase: 'pestana', 'aria-pressed': String(i === 0), 'data-inicial': i === 0, onclick: () => pon(t) }, t));
@@ -272,6 +286,7 @@ export function abreOpciones(app: App, { alCambiar, ayuda, alAyuda }: EnPartida 
 }
 export function abreAyuda(app: App): void {
   const t = (o: (typeof ORDENES)[number]['id']) => app.tecla(o);
+  const gasto = (k: 1 | 2) => EQ.farolGasto[k]!.toLocaleString('es-ES');
   const bloque = (titulo: string, ...p: string[]) => h('section', {}, h('h3', { texto: titulo }), ...p.map((x) => h('p', { texto: x })));
   abreDialogo({
     titulo: 'Manual del torrero',
@@ -279,9 +294,9 @@ export function abreAyuda(app: App): void {
     contenido: [
       h('div', { clase: 'ayuda-cuerpo', tabindex: '0', 'data-inicial': true },
         bloque('A qué se juega', `Baja quince plantas y enciende la lámpara del fondo. Cada tres plantas un jefe guarda la escalera. Al bajar eliges un talento.`),
-        bloque('La luz', 'Ver, golpear, usar talentos y curarte gastan el mismo depósito. Golpear cuesta 1. Sin luz puedes seguir golpeando, con la mitad de fuerza.', 'Farol pleno: alcance 6, medio punto por turno. Tenue: alcance 3, un cuarto. Apagado: no gasta. Subir el farol cuesta 1; bajarlo es gratis, y ninguna de las dos cosas consume turno.', 'La recuperas con ascuas de enemigos, aceite, fanales, al bajar de planta y fundiendo objetos.'),
+        bloque('La luz', 'Ver, golpear, usar talentos y curarte gastan el mismo depósito. Golpear cuesta 1. Sin luz puedes seguir golpeando, con la mitad de fuerza.', `Farol pleno: alcance ${EQ.farolRadio[2]}, gasta ${gasto(2)} por turno. Tenue: alcance ${EQ.farolRadio[1]}, gasta ${gasto(1)}. Apagado: no gasta. Subir el farol cuesta 1; bajarlo es gratis, y ninguna de las dos cosas consume turno.`, 'La recuperas con ascuas de enemigos, aceite, fanales, al bajar de planta y fundiendo objetos.'),
         bloque('Las intenciones', 'Un enemigo iluminado enseña lo que hará en su próximo turno. Los golpes seguidos aciertan si sigues a su alcance. Los golpes fijados caen en las casillas marcadas, estés o no, y también hieren a otros enemigos.'),
-        bloque('A oscuras', 'Estás a oscuras si ninguna luz toca tu casilla. No ves intenciones y recibes un 30 % más, y si te quedas mucho acuden enemigos. A cambio te detectan más tarde, tu golpe a un desprevenido hace el doble y los cofres dan a elegir entre dos objetos mejores.'),
+        bloque('A oscuras', `Estás a oscuras si ninguna luz toca tu casilla. No ves intenciones y recibes un ${Math.round((EQ.danoOscuro - 1) * 100)} % más, y si te quedas mucho acuden enemigos. A cambio te detectan más tarde, tu golpe a un desprevenido hace el doble y, tras ${EQ.turnosVista} turnos a oscuras, los cofres dan a elegir entre dos objetos mejores.`),
         bloque('La marea', 'Pasado un tiempo el agua cubre la planta, de lo más lejano hacia la escalera. Hiere cada turno.'),
         h('section', {}, h('h3', { texto: 'Estados' }), h('dl', { clase: 'ayuda-estados' }, ...Object.values(ESTADOS).map((e) => h('div', {}, h('dt', { texto: e.nombre }), h('dd', { texto: e.texto(0).replace(/Pierde 0 de vida/, 'Pierde vida').replace(/Recupera 0 de vida/, 'Recupera vida').replace(/\+0 de/, 'Más').replace(/un 0 % más/, 'más') }))))),
         h('section', {}, h('h3', { texto: 'Teclas' }), h('dl', { clase: 'ayuda-teclas' }, ...ORDENES.filter((o) => !/^(hab|con)[2-6]$/.test(o.id)).map((o) => h('div', {}, h('dt', {}, h('kbd', { texto: o.id === 'hab1' ? `${t('hab1')} a ${t('hab6')}` : o.id === 'con1' ? `${t('con1')} a ${t('con6')}` : t(o.id) })), h('dd', { texto: o.id === 'hab1' ? 'Talentos; repite para confirmar' : o.id === 'con1' ? 'Consumibles' : o.nombre }))))),

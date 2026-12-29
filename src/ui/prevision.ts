@@ -1,3 +1,6 @@
+import type { CifraDano } from '../datos/textos.ts';
+import { AJUSTE } from '../nucleo/equilibrio.ts';
+import { alcanza } from '../nucleo/ia.ts';
 import type { Juego } from '../nucleo/motor.ts';
 import { objeto } from '../datos/catalogo.ts';
 import { defSer } from '../datos/catalogo.ts';
@@ -41,9 +44,13 @@ function acumula(j: Juego, objetivos: readonly Ser[], efectos: readonly Efecto[]
 export interface Cifras {
   luz: number;
   recarga: number;
+  dano: CifraDano;
 }
+/** Daño de un talento o consumible antes de la defensa de quien lo reciba. */
+export const danoLimpio = (j: Juego): CifraDano => (e) =>
+  Math.max(1, Math.round(((e.base ?? 0) + (e.esc ?? 0) * j.ataque()) * AJUSTE[j.jug.clase].dano * (1 + j.stat('potencia') / 100) * (j.tiene(j.jug, 'debil') ? 0.7 : 1)));
 /** Coste y recarga de un talento con todo lo que llevas puesto. */
-export const cifrasReales = (j: Juego, h: Habilidad): Cifras => ({ luz: j.costeHab(h), recarga: Math.max(0, (h.recarga ?? 0) + j.stat('recarga')) });
+export const cifrasReales = (j: Juego, h: Habilidad): Cifras => ({ luz: j.costeHab(h), recarga: Math.max(0, (h.recarga ?? 0) + j.stat('recarga')), dano: danoLimpio(j) });
 /** Daño del golpe básico sobre la casilla p, o 0. */
 export function previsionGolpe(j: Juego, p: number): number {
   const s = j.golpeables().find((x) => x.p === p);
@@ -59,3 +66,26 @@ export const legible = (j: Juego, id: number): boolean => {
   return !!s && j.ve(s) === 2;
 };
 export const nombreSer = (def: string): string => defSer(def).nombre;
+
+export interface Amenaza {
+  ser: Ser;
+  dano: number;
+}
+/** Quién te golpeará si te quedas donde estás, del golpe más fuerte al más flojo. Solo lo que se ve. */
+export function amenazas(j: Juego): Amenaza[] {
+  const l: Amenaza[] = [];
+  for (const s of j.enemigos()) {
+    const it = s.intencion;
+    if (j.ve(s) !== 2 || s.alerta < 2 || it.tipo !== 'habilidad' || it.en > 1 || j.tiene(s, 'aturdido')) continue;
+    const h = j.habsDe(s)[it.hab];
+    if (!h || (h.uso ?? 'atacar') !== 'atacar') continue;
+    if (h.modo === 'fijado' ? !it.casillas.includes(j.jug.p) : it.objetivo >= 0 || !alcanza(j, s, h, j.jug)) continue;
+    const dano = j.danoIntencion(s);
+    if (dano > 0) l.push({ ser: s, dano });
+  }
+  return l.sort((a, b) => b.dano - a.dano || distancia(a.ser.p, j.jug.p) - distancia(b.ser.p, j.jug.p));
+}
+/** A quién enseñar cuando no se señala nada: quien va a golpearte, y si no, el más cercano. */
+export function protagonista(j: Juego): Ser | undefined {
+  return amenazas(j)[0]?.ser ?? j.enemigos().filter((x) => j.ve(x) === 2).sort((a, b) => distancia(a.p, j.jug.p) - distancia(b.p, j.jug.p))[0];
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distancias, esSolido, VECINOS } from '../src/nucleo/rejilla.ts';
+import { distancia, distancias, esSolido, VECINOS } from '../src/nucleo/rejilla.ts';
 import type { Accion } from '../src/nucleo/tipos.ts';
 import { caminoHasta } from '../src/ui/exploracion.ts';
 import { avanza, creaTutorial, LUGAR, memoriaNueva, PASOS, recuerda } from '../src/ui/tutorial.ts';
@@ -22,6 +22,8 @@ describe('tutorial', () => {
     const m = memoriaNueva();
     let i = 0;
     const orden: string[] = [];
+    let zona = 0;
+    let herido = false;
     const haz = (a: Accion) => {
       recuerda(m, j.actua(a), j);
       i = avanza(i, j, m);
@@ -34,10 +36,27 @@ describe('tutorial', () => {
     for (let k = 0; k < 400 && i < PASOS.length; k++) {
       const id = PASOS[i]!.id;
       if (orden.at(-1) !== id) orden.push(id);
+      if (id === 'esquivar') zona = Math.max(zona, zonaAmenazada(j).size);
+      if (id === 'cauterizar' && m.sucesos.length) {
+        const s = m.sucesos.splice(0)[0]!;
+        expect(s.t === 'dano' && s.n > 0 && s.causa).toMatch(/cascote/);
+        herido = true;
+      }
       if (j.eleccion) haz({ t: 'elegir', i: 0 });
       else if (id === 'mover') haz(hacia(LUGAR.meta));
       else if (id === 'farol') haz({ t: 'farol', modo: 2 });
-      else if (id === 'cauterizar') haz({ t: 'cauterizar' });
+      else if (id === 'apagar') haz({ t: 'farol', modo: 0 });
+      else if (id === 'acechar') {
+        // A dos casillas, sin que haya despertado, Destello lo alcanza por sorpresa.
+        const s = j.enemigos()[0]!;
+        if (distancia(s.p, j.jug.p) > 2) haz(hacia(s.p));
+        else {
+          expect(s.alerta).toBe(0);
+          const a = j.apuntables(j.hab(0)).find((q) => j.casillas(j.hab(0), q).includes(s.p))!;
+          haz({ t: 'habilidad', i: 0, a });
+          expect(j.enemigos()).toHaveLength(0);
+        }
+      } else if (id === 'cauterizar') haz({ t: 'cauterizar' });
       else if (id === 'cofre') haz(hacia(LUGAR.cofre));
       else if (id === 'bajar') {
         if (j.jug.p === LUGAR.salida) {
@@ -58,7 +77,9 @@ describe('tutorial', () => {
     }
     expect(i).toBe(PASOS.length);
     expect(orden.slice(0, 2)).toEqual(['mover', 'farol']);
-    expect(orden.slice(-3)).toEqual(['cauterizar', 'cofre', 'bajar']);
+    expect(orden.slice(-5)).toEqual(['cauterizar', 'apagar', 'acechar', 'cofre', 'bajar']);
+    expect(zona).toBeGreaterThanOrEqual(4);
+    expect(herido).toBe(true);
   });
 
   it('los textos existen en teclado y táctil', () => {

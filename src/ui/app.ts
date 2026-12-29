@@ -1,10 +1,18 @@
 // Servicios compartidos por todas las pantallas.
 import { Sonido } from '../audio/audio.ts';
 import type { Ajustes } from './ajustes.ts';
+import { alCambiarDialogos, hayDialogo } from './dialogo.ts';
 import { h } from './dom.ts';
 import { almacenDelNavegador, cargaAjustes, guardaAjustes, type Almacen } from './guardado.ts';
 import { LibroProgreso, type Logro, type Progreso } from './progreso.ts';
 import { rotulo, teclaPara, type Orden } from './teclas.ts';
+
+interface Nota {
+  texto: string;
+  clase: string;
+  ms: number;
+}
+const LOGRO = 'aviso-logro';
 
 export class App {
   almacen: Almacen = almacenDelNavegador();
@@ -15,6 +23,9 @@ export class App {
   private viva = h('div', { clase: 'solo-lector', role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions' });
   private urgente = h('div', { clase: 'solo-lector', role: 'alert' });
   private avisos = h('div', { clase: 'avisos', 'aria-hidden': 'true' });
+  /** La única nota a la vista; los logros esperan turno detrás. */
+  private nota: { el: HTMLElement; de: Nota; desde: number; reloj: number } | null = null;
+  private cola: Nota[] = [];
   private limpia: (() => void) | null = null;
 
   constructor(raiz: HTMLElement) {
@@ -24,6 +35,8 @@ export class App {
     this.libro = new LibroProgreso(this.almacen);
     raiz.after(this.viva, this.urgente, this.avisos);
     this.aplicaAjustes();
+    alCambiarDialogos.abre = () => this.quitaNota(true);
+    alCambiarDialogos.cierra = () => this.siguienteNota();
     const abre = () => this.sonido.desbloquea();
     window.addEventListener('pointerdown', abre, { once: true });
     window.addEventListener('keydown', abre, { once: true });
@@ -75,14 +88,42 @@ export class App {
     this.viva.append(h('p', { texto }));
     while (this.viva.childElementCount > 12) this.viva.firstElementChild!.remove();
   }
-  /** Nota visible unos segundos; también se anuncia. */
+  /** Nota visible unos segundos; también se anuncia. Solo hay una a la vez. */
   avisa(texto: string, clase = '', ms = 2600): void {
-    for (const x of [...this.avisos.children]) if (x.textContent === texto) x.remove();
-    const n = h('div', { clase: `aviso ${clase}`, texto, onclick: () => n.remove() });
-    this.avisos.append(n);
-    while (this.avisos.childElementCount > 3) this.avisos.firstElementChild!.remove();
-    setTimeout(() => n.remove(), ms);
     this.anuncia(texto);
+    const n = { texto, clase, ms };
+    if (clase === LOGRO && (this.nota || hayDialogo())) this.cola.push(n);
+    else {
+      this.quitaNota(true);
+      this.poneNota(n);
+    }
+  }
+  /** Al jugar se retira la nota, salvo que acabe de salir o sea un logro. */
+  cierraNota(): void {
+    if (this.nota && this.nota.de.clase !== LOGRO && performance.now() - this.nota.desde > 1200) {
+      this.quitaNota();
+      this.siguienteNota();
+    }
+  }
+  private poneNota(n: Nota): void {
+    const fuera = () => {
+      this.quitaNota();
+      this.siguienteNota();
+    };
+    const el = h('div', { clase: `aviso ${n.clase}`, texto: n.texto, onclick: fuera });
+    this.avisos.append(el);
+    this.nota = { el, de: n, desde: performance.now(), reloj: window.setTimeout(fuera, n.ms) };
+  }
+  private quitaNota(guardaLogro = false): void {
+    const n = this.nota;
+    if (!n) return;
+    clearTimeout(n.reloj);
+    n.el.remove();
+    this.nota = null;
+    if (guardaLogro && n.de.clase === LOGRO) this.cola.unshift(n.de);
+  }
+  private siguienteNota(): void {
+    if (!this.nota && !hayDialogo() && this.cola.length) this.poneNota(this.cola.shift()!);
   }
   celebra(l: Logro[]): void {
     for (const x of l) this.avisa(`Logro: ${x.nombre}`, 'aviso-logro', 5000);

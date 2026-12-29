@@ -640,7 +640,7 @@ export class Juego {
     const real = n - abs;
     j.vida -= real;
     this.g.marcas.danoRecibido += real;
-    this.emite({ t: 'dano', id: -1, p: j.p, n: real, tipo, absorbido: abs });
+    this.emite({ t: 'dano', id: -1, p: j.p, n: real, tipo, absorbido: abs, causa });
     if (j.vida <= 0) {
       this.dispara('morir', { rival: atacante });
       if (j.vida <= 0) {

@@ -2,6 +2,7 @@
 import { defSer, esJefe, habilidad, objeto } from '../datos/catalogo.ts';
 import { describeIntencion } from '../datos/textos.ts';
 import { deteccion } from '../nucleo/ia.ts';
+import { EQ } from '../nucleo/equilibrio.ts';
 import { esMalo, Juego } from '../nucleo/motor.ts';
 import { distancia, xDe, yDe } from '../nucleo/rejilla.ts';
 import { S, T, type Bioma, type Estado, type NombreSuperficie, type Ser, type Suceso, type TipoRasgo } from '../nucleo/tipos.ts';
@@ -31,7 +32,7 @@ export const ESTADOS: Record<Estado, { nombre: string; texto: (pot: number) => s
 };
 export const RASGOS: Record<TipoRasgo, { nombre: string; texto: string; usado: string }> = {
   cofre: { nombre: 'Cofre', texto: 'Avanza hacia él para abrirlo. Si estás a oscuras, eliges entre dos objetos mejores.', usado: 'Ya está vacío.' },
-  fanal: { nombre: 'Fanal apagado', texto: 'Avanza hacia él para encenderlo: +25 de luz y la zona queda iluminada.', usado: 'Arde e ilumina la zona.' },
+  fanal: { nombre: 'Fanal apagado', texto: `Avanza hacia él para encenderlo: +${EQ.luzFanal} de luz y la zona queda iluminada.`, usado: 'Arde e ilumina la zona.' },
   mercader: { nombre: 'Buhonero de la marea', texto: 'Compra con perlas. No gasta turno.', usado: 'Ya no le queda nada.' },
   altar: { nombre: 'Altar sumergido', texto: 'Ofrece pactos permanentes: siempre dan algo y quitan algo.', usado: 'La piedra está muda.' },
   forja: { nombre: 'Forja del torrero', texto: 'Mejora un talento, o recoge las brasas.', usado: 'Está fría.' },
@@ -75,11 +76,13 @@ export interface FichaCasilla {
   lineas: string[];
   ser?: Ser;
   legible?: boolean;
+  /** Suelo, muro o niebla sin nada que contar: no merece quitar otra ficha. */
+  banal?: boolean;
 }
 /** Todo lo que se sabe de una casilla, sin revelar lo que no se ve. */
 export function fichaCasilla(j: Juego, p: number): FichaCasilla {
   const n = j.nivel;
-  if (!n.explorado[p] || n.terreno[p] === T.vacio) return { titulo: 'Sin explorar', lineas: [] };
+  if (!n.explorado[p] || n.terreno[p] === T.vacio) return { titulo: 'Sin explorar', lineas: [], banal: true };
   const lineas: string[] = [];
   const s = j.serEn(p);
   const visto = s ? j.ve(s) : 0;
@@ -100,8 +103,9 @@ export function fichaCasilla(j: Juego, p: number): FichaCasilla {
   if (s && visto === 2) return { titulo: `${defSer(s.def).nombre}${s.elite ? ' de élite' : ''}`, lineas: [...lineas, ...avisos], ser: s, legible: true };
   if (s && visto === 1) return { titulo: 'Un bulto en la oscuridad', lineas: ['Ilumínalo para saber qué es y qué va a hacer.'], ser: s, legible: false };
   if (p === j.jug.p) lineas.unshift('Estás aquí.');
-  return { titulo: r ? (r.tipo === 'fanal' && r.usado ? 'Fanal encendido' : RASGOS[r.tipo].nombre) : t, lineas: r ? lineas : [...lineas, ...avisos] };
+  return { titulo: r ? (r.tipo === 'fanal' && r.usado ? 'Fanal encendido' : RASGOS[r.tipo].nombre) : t, lineas: r ? lineas : [...lineas, ...avisos], banal: !r && !sup && !suelo.length && BANALES.has(n.terreno[p]!) };
 }
+const BANALES: ReadonlySet<number> = new Set([T.suelo, T.muro, T.puerta, T.columna, T.cristal]);
 
 export const ALERTA = ['Dormido: aún no sabe que estás aquí.', 'Patrulla: aún no te ha visto.', ''] as const;
 export function estadosTexto(j: { estados: { e: Estado; turnos: number; pot: number }[] }): string {
@@ -161,9 +165,10 @@ export interface Linea {
 }
 /**
  * Resume una acción en pocas frases, sumando el daño repetido.
- * `nombre` resuelve ids de seres que quizá ya no existan.
+ * `nombre` resuelve ids de seres que quizá ya no existan. `previos` son los
+ * estados que ya tenías: renovarlos no es noticia.
  */
-export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number) => string): Linea[] {
+export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number) => string, previos: ReadonlySet<Estado> = new Set()): Linea[] {
   const r: Linea[] = [];
   const di = (texto: string, tono: Tono = 'normal') => r.push({ texto, tono });
   const dano = new Map<number, { n: number; critico: boolean; abs: number }>();
@@ -172,7 +177,8 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
   let cura = 0;
   let perlas = 0;
   let atacante = '';
-  const recibidos: string[] = [];
+  const recibidos = new Map<string, { n: number; abs: number }>();
+  const dichos = new Set(previos);
   for (const s of sucesos) {
     switch (s.t) {
       case 'golpe':
@@ -180,9 +186,12 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
         break;
       case 'dano':
         if (s.id === -1) {
-          if (s.n > 0) recibidos.push(`${s.n}${atacante ? ` de ${atacante}` : ''}`);
-          else if (s.absorbido) recibidos.push('nada: lo para el escudo');
-          atacante = '';
+          // Las causas en minúscula son del terreno o de un estado; las demás, de un ser que quizá no se ve.
+          const q = s.causa && /^\p{Ll}/u.test(s.causa) ? s.causa : atacante || s.causa || '';
+          const d = recibidos.get(q) ?? { n: 0, abs: 0 };
+          d.n += s.n;
+          d.abs += s.absorbido ?? 0;
+          recibidos.set(q, d);
         } else {
           const d = dano.get(s.id) ?? { n: 0, critico: false, abs: 0 };
           d.n += s.n;
@@ -211,7 +220,8 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
         perlas += s.n;
         break;
       case 'estado':
-        if (s.id === -1) di(`${esMalo(s.e) ? 'Sufres' : 'Ganas'}: ${ESTADOS[s.e].nombre.toLowerCase()}.`, esMalo(s.e) ? 'malo' : 'bueno');
+        if (s.id === -1 && !dichos.has(s.e)) di(`${esMalo(s.e) ? 'Sufres' : 'Ganas'}: ${ESTADOS[s.e].nombre.toLowerCase()}.`, esMalo(s.e) ? 'malo' : 'bueno');
+        if (s.id === -1) dichos.add(s.e);
         break;
       case 'muere':
         muertos.add(s.id);
@@ -265,7 +275,10 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
     else if (d.n > 0) di(`${nombre(id)} pierde ${d.n} de vida${d.critico ? ' (crítico)' : ''}.`);
     else if (d.abs > 0) di(`El escudo de ${nombre(id)} lo para.`);
   }
-  if (recibidos.length) di(`Recibes ${recibidos.join(' y ')}.`, 'malo');
+  for (const [q, d] of recibidos) {
+    if (d.n > 0) di(q ? `${q.charAt(0).toUpperCase()}${q.slice(1)} te ${/^(las|los) /.test(q) ? 'quitan' : 'quita'} ${d.n}.` : `Pierdes ${d.n} de vida.`, 'malo');
+    else if (d.abs > 0) di(q ? `Tu escudo para el golpe ${q.startsWith('el ') ? `del ${q.slice(3)}` : `de ${q}`}.` : 'Tu escudo lo para.');
+  }
   if (cura) di(`Recuperas ${cura} de vida.`, 'bueno');
   if (luz >= 1) di(`+${num(luz)} de luz.`, 'luz');
   else if (luz <= -1) di(`Pierdes ${num(-luz)} de luz.`, 'malo');

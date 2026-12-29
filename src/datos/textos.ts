@@ -186,7 +186,11 @@ function potencia(e: Estado, pot: number): string {
   }
 }
 
-function cantidadDano(e: Extract<Efecto, { t: 'dano' }>, voz: Voz): string {
+/** Traduce a cifra el daño de un efecto con lo que se lleva puesto. */
+export type CifraDano = (e: EfectoDano) => number;
+type EfectoDano = Extract<Efecto, { t: 'dano' }>;
+
+function cantidadDano(e: EfectoDano, voz: Voz): string {
   const partes: string[] = [];
   if (e.base) partes.push(num(e.base));
   if (e.esc) partes.push(`el ${pct(e.esc * 100)} de ${voz === 'enemigo' ? 'su' : 'tu'} ataque`);
@@ -194,13 +198,13 @@ function cantidadDano(e: Extract<Efecto, { t: 'dano' }>, voz: Voz): string {
 }
 
 /** Un efecto como frase sin punto final y en minúscula. */
-export function textoEfecto(e: Efecto, voz: Voz = 'habilidad'): string {
+export function textoEfecto(e: Efecto, voz: Voz = 'habilidad', cifra?: CifraDano): string {
   const enemigo = voz === 'enemigo';
   const si = 'si' in e && e.si ? `, si ${textoCondicion(e.si)}` : '';
   switch (e.t) {
     case 'dano': {
-      const extra = [e.perfora ? 'ignora la armadura' : '', e.robo ? (enemigo ? `se cura el ${pct(e.robo)} del daño` : `recuperas como vida el ${pct(e.robo)} del daño`) : ''].filter(Boolean);
-      return `hace daño ${TIPO[e.tipo ?? 'fisico']}${aQuien(e.a, voz)}: ${cantidadDano(e, voz)}${extra.length ? ` (${lista(extra)})` : ''}${si}`;
+      const extra = [cifra ? cantidadDano(e, voz) : '', e.perfora ? 'ignora la armadura' : '', e.robo ? (enemigo ? `se cura el ${pct(e.robo)} del daño` : `recuperas como vida el ${pct(e.robo)} del daño`) : ''].filter(Boolean);
+      return `hace daño ${TIPO[e.tipo ?? 'fisico']}${aQuien(e.a, voz)}: ${cifra ? cifra(e) : cantidadDano(e, voz)}${extra.length ? ` (${lista(extra)})` : ''}${si}`;
     }
     case 'estado': {
       const prob = e.prob !== undefined ? `con un ${pct(e.prob * 100)} de probabilidad, ` : '';
@@ -229,7 +233,7 @@ export function textoEfecto(e: Efecto, voz: Voz = 'habilidad'): string {
     }
     case 'invoca': {
       const d = defSer(e.id);
-      const quien = e.n === 1 ? d.nombre : `${e.n} seres: ${d.nombre}`;
+      const quien = e.n === 1 ? d.nombre : `${d.nombre} ×${e.n}`;
       return `${enemigo ? 'llama' : 'llamas'} a ${quien}${e.turnos !== undefined && e.turnos > 0 ? ` durante ${turnos(e.turnos)}` : ''}${enemigo ? '' : ` (${d.vida} de vida y ${d.dano} de ataque en la primera planta)`}`;
     }
     case 'recarga': return `tus habilidades en recarga avanzan ${turnos(e.n)}`;
@@ -243,7 +247,7 @@ export function textoEfecto(e: Efecto, voz: Voz = 'habilidad'): string {
 const MALO_PROPIO: ReadonlySet<Estado> = new Set(['quemado', 'veneno', 'sangrado', 'mojado', 'aturdido', 'raices', 'lento', 'cegado', 'marcado', 'debil', 'fragil', 'miedo']);
 const amigos = (a: Destino): string => (a === 'adyacentes' ? 'a los aliados pegados' : a === 'azar' ? 'a un aliado al azar' : 'a tus aliados');
 
-const frase = (e: Efecto, voz: Voz): string => `${mayus(textoEfecto(e, voz))}.`;
+const frase = (e: Efecto, voz: Voz, cifra?: CifraDano): string => `${mayus(textoEfecto(e, voz, cifra))}.`;
 
 function textoForma(f: Forma, alcance: number, radio: number): string {
   switch (f) {
@@ -283,19 +287,19 @@ function pasivos(x: { mods?: Mods; modsSi?: ModsSi[]; gatillos?: Gatillo[] }): s
 
 // ───────────────────────── Fichas ─────────────────────────
 
-/** Frases cortas con las reglas exactas, sin el texto de ambiente. `real`: coste y recarga ya con el equipo. */
-export function describeHabilidad(id: string, nivel = 1, real?: { luz: number; recarga: number }): string[] {
-  const h = { ...habilidadNivel(id, nivel), ...real };
+/** Frases cortas con las reglas exactas, sin el texto de ambiente. `real`: coste, recarga y daño ya con el equipo. */
+export function describeHabilidad(id: string, nivel = 1, real?: { luz: number; recarga: number; dano?: CifraDano }): string[] {
+  const h = { ...habilidadNivel(id, nivel), ...(real ? { luz: real.luz, recarga: real.recarga } : {}) };
   if (h.tipo === 'pasiva') return ['Pasiva.', ...pasivos(h)];
   const coste = h.luz ? `Cuesta ${h.luz} de luz` : 'No cuesta luz';
   const l = [`${coste}${h.recarga ? ` y tarda ${turnos(h.recarga)} en recargarse` : ''}.`];
   if (h.porPlanta) l.push(h.porPlanta === 1 ? 'Una vez por planta.' : `Hasta ${num(h.porPlanta)} veces por planta.`);
   if (h.forma && h.forma !== 'yo') l.push(textoForma(h.forma, h.alcance ?? 1, h.radio ?? 1));
-  l.push(...(h.efectos ?? []).map((e) => frase(e, 'habilidad')), ...pasivos(h));
+  l.push(...(h.efectos ?? []).map((e) => frase(e, 'habilidad', real?.dano)), ...pasivos(h));
   return l;
 }
 
-export function describeObjeto(id: string): string[] {
+export function describeObjeto(id: string, cifra?: CifraDano): string[] {
   const o = objeto(id);
   const l: string[] = [];
   if (o.tipoGolpe) l.push(`Tu golpe básico hace daño ${TIPO[o.tipoGolpe]}.`);
@@ -303,7 +307,7 @@ export function describeObjeto(id: string): string[] {
   if (o.barrido === 'linea') l.push('El golpe alcanza a todos los enemigos de la línea.');
   if (o.alGolpe) l.push(...o.alGolpe.map((e) => `Cada golpe básico: ${textoEfecto(e)}.`));
   if (o.forma && o.forma !== 'yo') l.push(textoForma(o.forma, o.alcance ?? 1, o.radio ?? 1));
-  if (o.efectos) l.push(...o.efectos.map((e) => frase(e, 'habilidad')));
+  if (o.efectos) l.push(...o.efectos.map((e) => frase(e, 'habilidad', cifra)));
   l.push(...pasivos(o));
   if (o.hueco === 'consumible') l.push('Un solo uso.');
   return l;
@@ -311,12 +315,28 @@ export function describeObjeto(id: string): string[] {
 
 export const describePacto = (id: string): string[] => [...pasivos(pacto(id)), 'Dura hasta el final de la partida.'];
 
+export interface LineaComparada {
+  texto: string;
+  cambia: boolean;
+}
+/** Junta dos versiones de una ficha: «Ganas 9 → 12 de escudo». */
+export function comparaLineas(antes: readonly string[], despues: readonly string[]): LineaComparada[] {
+  return despues.map((d, i) => {
+    if (antes.includes(d)) return { texto: d, cambia: false };
+    const x = antes.length === despues.length ? antes[i]!.split(' ') : [];
+    const y = d.split(' ');
+    if (x.length !== y.length) return { texto: d, cambia: true };
+    const texto = y.map((p, k) => (p === x[k] ? p : `${x[k]!.replace(/[.,;:)]+$/, '')} → ${p.replace(/^\(/, '')}`)).join(' ');
+    return { texto, cambia: true };
+  });
+}
+
 /** Efectos que acompañan al daño de un golpe enemigo. */
 function secundarios(h: HabEnemigo): string {
   const l = h.efectos.filter((e) => e.t !== 'dano').map((e) => textoEfecto(e, 'enemigo'));
-  return l.length ? `; además, ${l.join('; ')}` : '';
+  return l.length ? ` También ${l.join('; ')}.` : '';
 }
-const cuandoCae = (n: number): string => (n <= 1 ? 'en su próximo turno' : `dentro de ${turnos(n)}`);
+const cuandoCae = (n: number): string => (n <= 1 ? 'próximo turno' : `dentro de ${turnos(n)}`);
 
 /** Qué va a hacer un ser que se ve bien, con su daño real. */
 export function describeIntencion(j: Juego, s: Ser): string {
@@ -334,15 +354,15 @@ export function describeIntencion(j: Juego, s: Ser): string {
   }
   const h = j.habsDe(s)[i.hab];
   if (!h) return 'No prepara nada.';
-  if (h.uso === 'propia') return `Prepara ${h.nombre} ${cuandoCae(i.en)}: ${h.efectos.map((e) => textoEfecto(e, 'enemigo')).join('; ')}.`;
+  if (h.uso === 'propia') return `«${h.nombre}», ${cuandoCae(i.en)}: ${h.efectos.map((e) => textoEfecto(e, 'enemigo')).join('; ')}.`;
   const otro = i.objetivo >= 0 ? j.ser(i.objetivo) : undefined;
-  if (h.uso === 'ayudar') return `Prepara ${h.nombre} para ${otro ? defSer(otro.def).nombre : 'un compañero'} ${cuandoCae(i.en)}: ${h.efectos.map((e) => textoEfecto(e, 'enemigo')).join('; ')}.`;
-  if (s.bando === 'aliado') return `Va a usar ${h.nombre}${otro ? ` contra ${defSer(otro.def).nombre}` : ''}.`;
+  if (h.uso === 'ayudar') return `«${h.nombre}» para ${otro ? defSer(otro.def).nombre : 'un compañero'}, ${cuandoCae(i.en)}: ${h.efectos.map((e) => textoEfecto(e, 'enemigo')).join('; ')}.`;
+  if (s.bando === 'aliado') return `Va a usar «${h.nombre}»${otro ? ` contra ${defSer(otro.def).nombre}` : ''}.`;
   const n = j.danoIntencion(s);
   const dano = n > 0 ? `${n} de daño` : 'sin daño';
-  if (h.modo === 'fijado') return `Prepara ${h.nombre}: ${dano} en ${casillas(i.casillas.length)}; caerá ${cuandoCae(i.en)}${secundarios(h)}. Apártate y fallará.`;
+  if (h.modo === 'fijado') return `«${h.nombre}», ${cuandoCae(i.en)}: ${dano} en ${casillas(i.casillas.length)}.${secundarios(h)} No te sigue: sal de la zona marcada.`;
   const donde = otro ? ` contra ${defSer(otro.def).nombre}` : ' si sigues a su alcance';
-  return `Prepara ${h.nombre} ${cuandoCae(i.en)}: ${dano}${donde}${secundarios(h)}.`;
+  return `«${h.nombre}», ${cuandoCae(i.en)}: ${dano}${donde}.${secundarios(h)}`;
 }
 
 function textoConducta(c: Conducta): string {
@@ -375,15 +395,17 @@ function textoRasgo(r: RasgoEnemigo): string {
     default: return nunca(r);
   }
 }
-function textoHabEnemigo(h: HabEnemigo): string {
+function textoHabEnemigo(h: HabEnemigo, cifra?: (h: HabEnemigo, e: EfectoDano) => number): string {
   const donde = h.uso === 'propia' ? 'sobre sí mismo' : h.uso === 'ayudar' ? `sobre un compañero a ${casillas(h.alcance)} o menos` : minus(textoForma(h.forma, h.alcance, h.radio ?? 1)).replace(/\.$/, '').replace('apunta a un enemigo pegado', 'cuerpo a cuerpo').replace('apunta a un enemigo a', 'a').replace('apunta a una casilla libre a', 'a').replace('contiguas a ti', 'contiguas').replace(' o menos de ti', ' o menos');
   const esquiva = (h.uso ?? 'atacar') !== 'atacar' ? '' : h.modo === 'fijado' ? '; se esquiva saliendo de las casillas marcadas' : '';
   const aviso = h.carga === 2 ? '; avisa con dos turnos' : '';
-  return `${h.nombre} (${donde}${esquiva}${aviso}): ${h.efectos.map((e) => textoEfecto(e, 'enemigo')).join('; ')}.`;
+  return `${h.nombre} (${donde}${esquiva}${aviso}): ${h.efectos.map((e) => textoEfecto(e, 'enemigo', cifra && ((x) => cifra(h, x)))).join('; ')}.`;
 }
 
-/** Conducta, rasgos, resistencias y ataques de un enemigo, para el códice y la ficha. */
-export function describeEnemigo(id: string): string[] {
+/** Conducta, rasgos, resistencias y ataques de un enemigo. */
+export const describeEnemigo = (id: string): string[] => [...describeCaracter(id), ...describeAtaques(id)];
+/** Cómo se comporta y qué resiste. */
+export function describeCaracter(id: string): string[] {
   const d = defSer(id);
   const l = [textoConducta(d.conducta), ...(d.rasgos ?? []).map(textoRasgo)];
   const r = Object.entries(d.resiste ?? {}) as [TipoDano, number][];
@@ -393,7 +415,13 @@ export function describeEnemigo(id: string): string[] {
   if (inmune.length) l.push(`Casi inmune a: ${lista(inmune)}.`);
   if (fuerte.length) l.push(`Resiste: ${lista(fuerte)}.`);
   if (debil.length) l.push(`Débil ante: ${lista(debil)}.`);
-  l.push(...d.habilidades.map(textoHabEnemigo));
-  if (esJefe(d)) for (const f of d.fases) l.push(`Por debajo del ${pct(f.hasta * 100)} de vida, ${f.nombre}: ${f.habilidades.map(textoHabEnemigo).join(' ')}`);
+  return l;
+}
+/** Sus ataques, uno por línea; `cifra` da el daño real contra ti. */
+export function describeAtaques(id: string, cifra?: (h: HabEnemigo, e: EfectoDano) => number): string[] {
+  const d = defSer(id);
+  const uno = (h: HabEnemigo) => textoHabEnemigo(h, cifra);
+  const l = d.habilidades.map(uno);
+  if (esJefe(d)) for (const f of d.fases) l.push(`Por debajo del ${pct(f.hasta * 100)} de vida, ${f.nombre}: ${f.habilidades.map(uno).join(' ')}`);
   return l;
 }
