@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 201 · Pendientes: 15 · Total: 216
+Hechas: 202 · Pendientes: 17 · Total: 219
 
 ## Cimientos
 
@@ -152,7 +152,7 @@ Hechas: 201 · Pendientes: 15 · Total: 216
 - [ ] **T120** (P1) Exploración automática. *Criterio:* se detiene ante peligro u objeto.
 - [x] **T121** (P1) Control táctil. *Criterio:* partida completa jugable a 390 px de ancho.
 - [x] **T122** (P1) Códice. *Criterio:* enemigos, objetos y habilidades descubiertos.
-- [ ] **T123** (P2) Semilla compartible. *Criterio:* misma semilla, mismo faro.
+- [x] **T123** (P2) Semilla compartible. *Criterio:* misma semilla, mismo faro.
 - [x] **T124** (P2) Estadísticas históricas. *Criterio:* victorias por clase y mejor planta.
 - [x] **T125** (P2) Logros. *Criterio:* al menos 20 con progreso guardado.
 

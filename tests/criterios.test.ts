@@ -43,23 +43,23 @@ describe('criterios de aceptación', () => {
     }
   });
 
-  it('T123: la misma semilla con las mismas decisiones da el mismo faro', () => {
-    // Ojo: con otras decisiones solo coincide la primera planta.
-    const huella = (semilla: number) => {
-      const j = Juego.nueva(semilla, 'farero');
+  it('T123: la misma semilla da el mismo faro, se juegue como se juegue', () => {
+    const huella = (semilla: number, decisiones: number, clase: 'farero' | 'medium' = 'farero') => {
+      const j = Juego.nueva(semilla, clase, 0);
       const r: string[] = [];
       let piso = -1;
-      juega(j, 5, 600, () => {
+      juega(j, decisiones, 900, () => {
         if (j.nivel.piso === piso) return;
         piso = j.nivel.piso;
-        r.push(JSON.stringify([j.nivel.terreno, j.nivel.salida, j.nivel.rasgos]));
+        r.push(JSON.stringify([j.nivel.ordenMarea, j.nivel.entrada, j.nivel.salida, j.nivel.rasgos.map((x) => [x.tipo, x.p]), j.g.seres.filter((s) => s.bando === 'enemigo').map((s) => [s.def, s.elite, s.extra])]));
       });
       return r;
     };
-    const a = huella(77);
-    expect(a.length).toBeGreaterThan(2);
-    expect(huella(77)).toEqual(a);
-    expect(huella(78)[0]).not.toBe(a[0]);
+    const l = [huella(77, 5), huella(77, 6), huella(77, 9, 'medium')];
+    const n = Math.min(...l.map((x) => x.length));
+    expect(n).toBeGreaterThan(2);
+    for (const x of l) expect(x.slice(0, n)).toEqual(l[0]!.slice(0, n));
+    expect(huella(78, 5)[0]).not.toBe(l[0]![0]);
   });
 
   it('T133: en partidas de verdad se oyen al menos 25 sonidos distintos', () => {

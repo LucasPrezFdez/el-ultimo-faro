@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMIGOS, HABILIDADES, habilidad, JEFES, OBJETOS, RASGOS_ELITE } from '../src/datos/catalogo.ts';
-import { EQ } from '../src/nucleo/equilibrio.ts';
+import { AJUSTE, EQ } from '../src/nucleo/equilibrio.ts';
 import { habilidadNivel, Juego } from '../src/nucleo/motor.ts';
 import { planifica } from '../src/nucleo/ia.ts';
 import { distancia, enP, rombo } from '../src/nucleo/rejilla.ts';
@@ -144,12 +144,12 @@ describe('luz', () => {
   it('a oscuras se dobla el golpe al desprevenido', () => {
     const j = sala('buzo');
     const s = pon(j, SIMPLE, este, { vida: 90, alerta: 0 });
-    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(10);
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(Math.round(10 * AJUSTE.buzo.dano));
     j.jug.farol = 0;
     j.cambiaVision();
-    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(20);
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(Math.round(10 * EQ.golpeDesprevenido * AJUSTE.buzo.dano));
     s.alerta = 2;
-    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(10);
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(Math.round(10 * AJUSTE.buzo.dano));
   });
   it('a oscuras el botín es mejor y solo entonces salen objetos abisales', () => {
     const j = sala();
