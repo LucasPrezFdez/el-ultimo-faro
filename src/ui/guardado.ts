@@ -1,5 +1,8 @@
 // Persistencia. Recibe el almacén para poder probarse sin navegador.
 import { ALIADOS, CLASES, ENEMIGOS, HABILIDADES, JEFES, objeto, OBJETOS, PACTOS } from '../datos/catalogo.ts';
+import { CAMARAS } from '../datos/camaras.ts';
+import { PAGINAS } from '../datos/cuaderno.ts';
+import { MAX_GUARDIA } from '../nucleo/guardias.ts';
 import { Juego, MAX_CONSUMIBLES, MAX_RELIQUIAS, VERSION } from '../nucleo/motor.ts';
 import { CASILLAS, PLANTAS, S, T, type AccionOpcion, type Hueco, type Partida } from '../nucleo/tipos.ts';
 import { AJUSTES_BASE, type Ajustes } from './ajustes.ts';
@@ -48,14 +51,15 @@ const esObjeto = de(OBJETOS);
 const esPacto = de(PACTOS);
 const esSer = de([...ENEMIGOS, ...JEFES, ...ALIADOS]);
 const esClase = de(CLASES);
+const esCamara = de(CAMARAS);
 const enHueco = (x: unknown, ...huecos: Hueco[]) => esObjeto(x) && huecos.includes(objeto(x as string).hueco);
 const TERRENO_MAX = Math.max(...Object.values(T));
 const SUPERFICIE_MAX = Math.max(...Object.values(S));
 
 const esEstado = (x: unknown) => esObj(x) && Object.hasOwn(ESTADOS, x.e as string) && finito(x.turnos) && finito(x.pot);
 const esVenta = (x: unknown) => esObj(x) && esObjeto(x.objeto) && finito(x.precio, 0);
-const esRasgo = (x: unknown) => esObj(x) && Object.hasOwn(RASGOS, x.tipo as string) && casilla(x.p) && typeof x.usado === 'boolean' && (x.venta === undefined || lista(x.venta, esVenta));
-const enSuelo = (x: unknown) => esObj(x) && casilla(x.p) && (x.tipo === 'objeto' ? esObjeto(x.id) : (x.tipo === 'perlas' || x.tipo === 'aceite' || x.tipo === 'pagina') && finito(x.n, 0));
+const esRasgo = (x: unknown) => esObj(x) && Object.hasOwn(RASGOS, x.tipo as string) && casilla(x.p) && typeof x.usado === 'boolean' && (x.abisal === undefined || typeof x.abisal === 'boolean') && (x.venta === undefined || lista(x.venta, esVenta));
+const enSuelo = (x: unknown) => esObj(x) && casilla(x.p) && (x.tipo === 'objeto' ? esObjeto(x.id) : x.tipo === 'pagina' ? entero(x.n, 0, PAGINAS.length - 1) : (x.tipo === 'perlas' || x.tipo === 'aceite') && finito(x.n, 0));
 const esIntencion = (x: unknown) => esObj(x) && ['nada', 'mover', 'habilidad'].includes(x.tipo as string) && entero(x.hab, -1, 99) && lista(x.casillas, casilla) && finito(x.en) && finito(x.objetivo);
 const serEntero = (x: unknown): boolean =>
   esObj(x) &&
@@ -120,6 +124,8 @@ export function valida(x: unknown): { partida: Partida } | { error: string } {
   if (!Object.hasOwn(NOMBRE_BIOMA, n.bioma as string) || !casilla(n.entrada) || !casilla(n.salida) || !lista(n.ordenMarea, casilla)) return { error: 'tiene el mapa dañado' };
   if (![n.turnosAqui, n.marea, n.inundadas].every((v) => finito(v, 0))) return { error: 'tiene el mapa dañado' };
 
+  if (n.camara !== undefined && !(esObj(n.camara) && esCamara(n.camara.tipo) && lista(n.camara.casillas, casilla) && typeof n.camara.vista === 'boolean')) return { error: 'tiene el mapa dañado' };
+
   // Contenido: cada id se busca en su propio catálogo.
   if (![j.reliquias, j.consumibles, j.pactos, j.habilidades, j.estados, n.rasgos, n.suelo].every(Array.isArray) || !esObj(j.cont)) return { error: 'está incompleta' };
   const contenido =
@@ -150,6 +156,7 @@ export function valida(x: unknown): { partida: Partida } | { error: string } {
     [g.semilla, g.azar, g.sigId].every((v) => finito(v)) &&
     entero(g.turno, 0, 1e9) &&
     finito(g.ayuda, 0) &&
+    (g.guardia === undefined || entero(g.guardia, 0, MAX_GUARDIA)) &&
     [m.bajas, m.danoHecho, m.danoRecibido, m.luzGastada, m.turnosOscuro, m.cofres].every((v) => finito(v, 0)) &&
     [m.jefes, m.vistos, m.objetos].every((l) => lista(l, (i) => typeof i === 'string')) &&
     esObj(m.usos) &&

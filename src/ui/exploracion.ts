@@ -79,7 +79,7 @@ export function exploraPaso(j: Juego): Exploracion {
   // Rasgos: se acerca, pero abrirlos es decisión de la persona.
   const rasgos = n.rasgos.filter((r) => !r.usado && n.explorado[r.p]);
   const junto = rasgos.find((r) => VECINOS[r.p]!.includes(o));
-  if (junto) return { alto: `Has llegado: ${NOMBRE_RASGO[junto.tipo]}. Avanza hacia él para usarlo.` };
+  if (junto) return { alto: `Has llegado: ${junto.abisal ? 'un cofre abisal' : NOMBRE_RASGO[junto.tipo]}. Avanza hacia él para usarlo.` };
   const lado = cerca(rasgos.flatMap((r) => [...VECINOS[r.p]!]));
   if (lado !== undefined) return va(lado, 'rasgo');
   if (o === n.salida) return { alto: 'Todo explorado. Estás en la escalera.' };
@@ -87,4 +87,4 @@ export function exploraPaso(j: Juego): Exploracion {
   return { alto: 'No queda nada seguro por explorar.' };
 }
 
-export const NOMBRE_RASGO = { cofre: 'un cofre', fanal: 'un fanal apagado', mercader: 'el buhonero', altar: 'un altar', forja: 'una forja', santuario: 'un santuario' } as const;
+const NOMBRE_RASGO = { cofre: 'un cofre', fanal: 'un fanal apagado', mercader: 'el buhonero', altar: 'un altar', forja: 'una forja', santuario: 'un santuario' } as const;

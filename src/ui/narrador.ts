@@ -1,11 +1,14 @@
 // Convierte estado y sucesos en frases: bitácora, lector de pantalla y fichas.
+import { camara } from '../datos/camaras.ts';
 import { defSer, esJefe, habilidad, objeto } from '../datos/catalogo.ts';
+import { PAGINAS } from '../datos/cuaderno.ts';
 import { describeIntencion } from '../datos/textos.ts';
 import { deteccion } from '../nucleo/ia.ts';
 import { EQ } from '../nucleo/equilibrio.ts';
 import { esMalo, Juego } from '../nucleo/motor.ts';
 import { distancia, xDe, yDe } from '../nucleo/rejilla.ts';
-import { S, T, type Bioma, type Estado, type NombreSuperficie, type Ser, type Suceso, type TipoRasgo } from '../nucleo/tipos.ts';
+import { S, T, type Bioma, type Estado, type NombreSuperficie, type Ser, type Suceso, type EnSuelo, type Rasgo, type TipoRasgo } from '../nucleo/tipos.ts';
+import { finalDe } from './finales.ts';
 import { PRESAGIO, presagio } from './prevision.ts';
 import { num, plural } from './texto.ts';
 
@@ -39,6 +42,12 @@ export const RASGOS: Record<TipoRasgo, { nombre: string; texto: string; usado: s
   forja: { nombre: 'Forja del torrero', texto: 'Mejora un talento, o recoge las brasas.', usado: 'Está fría.' },
   santuario: { nombre: 'Santuario de los ahogados', texto: 'Devuelve vida o luz, a elegir.', usado: 'Los cuencos están vacíos.' },
 };
+const ABISAL = { nombre: 'Cofre abisal', texto: 'Avanza hacia él para abrirlo. Con luz o sin ella, eliges entre dos objetos mejores.', usado: RASGOS.cofre.usado };
+export const deRasgo = (r: Rasgo) => (r.abisal ? ABISAL : RASGOS[r.tipo]);
+const nombreSuelto = (x: EnSuelo): string => (x.tipo === 'objeto' ? objeto(x.id).nombre : { aceite: 'Aceite', perlas: 'Perlas', pagina: 'Página del cuaderno' }[x.tipo]);
+/** Quién la firma y qué dice. */
+export const textoPagina = (n: number): string => `${PAGINAS[n]!.firma}: «${PAGINAS[n]!.texto}»`;
+export const textoCamara = (t: Parameters<typeof camara>[0]): string => `${camara(t).nombre}. ${camara(t).texto}`;
 const TERRENOS: Record<number, [string, string]> = {
   [T.muro]: ['Muro', 'No se puede pasar ni ver a través.'],
   [T.suelo]: ['Suelo', ''],
@@ -89,8 +98,8 @@ export function fichaCasilla(j: Juego, p: number): FichaCasilla {
   const visto = s ? j.ve(s) : 0;
   const r = n.rasgos[j.rasgoEn(p)];
   const suelo = n.suelo.filter((x) => x.p === p);
-  for (const x of suelo) lineas.push(x.tipo === 'objeto' ? `Hay algo: ${objeto(x.id).nombre}.` : x.tipo === 'aceite' ? `Aceite: +${x.n} de luz.` : `${plural(x.n, 'perla')}.`);
-  if (r) lineas.push(r.usado ? RASGOS[r.tipo].usado : RASGOS[r.tipo].texto);
+  for (const x of suelo) lineas.push(x.tipo === 'objeto' ? `Hay algo: ${objeto(x.id).nombre}.` : x.tipo === 'aceite' ? `Aceite: +${x.n} de luz.` : x.tipo === 'pagina' ? 'Una página del cuaderno de guardia. Pasa por encima para leerla.' : `${plural(x.n, 'perla')}.`);
+  if (r) lineas.push(r.usado ? deRasgo(r).usado : deRasgo(r).texto);
   const [t, tt] = TERRENOS[n.terreno[p]!] ?? ['Suelo', ''];
   const avisos: string[] = [];
   if (n.terreno[p] === T.escalera && j.jefeVivo()) avisos.push('Sellada mientras viva el jefe.');
@@ -104,7 +113,7 @@ export function fichaCasilla(j: Juego, p: number): FichaCasilla {
   if (s && visto === 2) return { titulo: `${defSer(s.def).nombre}${s.elite ? ' de élite' : ''}`, lineas: [...lineas, ...avisos], ser: s, legible: true };
   if (s && visto === 1) return { titulo: 'Un bulto en la oscuridad', lineas: [`${PRESAGIO[presagio(j, s)]} Ilumínalo para saber qué es y qué hará.`], ser: s, legible: false };
   if (p === j.jug.p) lineas.unshift('Estás aquí.');
-  return { titulo: r ? (r.tipo === 'fanal' && r.usado ? 'Fanal encendido' : RASGOS[r.tipo].nombre) : t, lineas: r ? lineas : [...lineas, ...avisos], banal: !r && !sup && !suelo.length && BANALES.has(n.terreno[p]!) };
+  return { titulo: r ? (r.tipo === 'fanal' && r.usado ? 'Fanal encendido' : deRasgo(r).nombre) : t, lineas: r ? lineas : [...lineas, ...avisos], banal: !r && !sup && !suelo.length && BANALES.has(n.terreno[p]!) };
 }
 const BANALES: ReadonlySet<number> = new Set([T.suelo, T.muro, T.puerta, T.columna, T.cristal]);
 
@@ -138,8 +147,8 @@ export function leeEntorno(j: Juego): string {
   f.push(libres.length ? `Paso libre: ${libres.join(', ')}.` : 'No hay ningún paso libre y sin amenaza.');
   const v = j.vision().ve;
   const cosas = [
-    ...n.rasgos.filter((r) => !r.usado && n.explorado[r.p]).map((r) => ({ p: r.p, t: RASGOS[r.tipo].nombre })),
-    ...n.suelo.filter((x) => v[x.p]).map((x) => ({ p: x.p, t: x.tipo === 'objeto' ? objeto(x.id).nombre : x.tipo === 'aceite' ? 'Aceite' : 'Perlas' })),
+    ...n.rasgos.filter((r) => !r.usado && n.explorado[r.p]).map((r) => ({ p: r.p, t: deRasgo(r).nombre })),
+    ...n.suelo.filter((x) => v[x.p]).map((x) => ({ p: x.p, t: nombreSuelto(x) })),
   ].sort((a, b) => distancia(a.p, jug.p) - distancia(b.p, jug.p));
   if (cosas.length) f.push(cosas.slice(0, 5).map((c) => `${c.t}, ${rumbo(jug.p, c.p)}.`).join(' '));
   if (n.explorado[n.salida]) f.push(`Escalera, ${rumbo(jug.p, n.salida)}${j.jefeVivo() ? ', sellada' : ''}.`);
@@ -254,6 +263,12 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
       case 'objeto':
         di(`Consigues ${objeto(s.id).nombre}.`, 'bueno');
         break;
+      case 'camara':
+        di(textoCamara(s.tipo), 'aviso');
+        break;
+      case 'pagina':
+        di(`Recoges una página. ${textoPagina(s.n)}`, 'aviso');
+        break;
       case 'fase':
         di(`${nombre(s.id)}: ${s.nombre}.`, 'aviso');
         break;
@@ -269,7 +284,7 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
         break;
       case 'fin':
         // Lo último que se lee, aunque el golpe traiga más señales detrás.
-        cierre = () => void di(s.resultado === 'victoria' ? 'La lámpara del fondo prende.' : `Has caído. Causa: ${j.g.causa}.`, s.resultado === 'victoria' ? 'bueno' : 'malo');
+        cierre = () => void di(s.resultado === 'victoria' ? finalDe(j).linea : `Has caído. Causa: ${j.g.causa}.`, s.resultado === 'victoria' ? 'bueno' : 'malo');
         break;
     }
   }

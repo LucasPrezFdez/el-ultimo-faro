@@ -1,5 +1,6 @@
 // Pantalla de juego: une motor, lienzo, sonido, entrada y paneles.
 import { defSer, esJefe, habilidad, objeto } from '../datos/catalogo.ts';
+import { GUARDIAS } from '../nucleo/guardias.ts';
 import { describeHabilidad, describeIntencion, describeObjeto } from '../datos/textos.ts';
 import { EQ } from '../nucleo/equilibrio.ts';
 import { esPisoJefe } from '../nucleo/mapa.ts';
@@ -11,12 +12,13 @@ import type { App } from './app.ts';
 import { abreAyuda, abreOpciones, copiaTexto } from './menus.ts';
 import { consejoPara } from './consejos.ts';
 import { abreDialogo, confirma, hayDialogo, type Dialogo } from './dialogo.ts';
+import { diaDe, fechaLarga, fechaLocal } from './dia.ts';
 import { h, rellena } from './dom.ts';
 import { caminoHasta, enemigosALaVista, exploraPaso, recogido } from './exploracion.ts';
 import { botonOpcion, estadosEl, fichaDeCasilla, fichaHabilidad, fichaObjeto, fichaPacto, iconoHabilidad, iconoObjeto, NOMBRE_HUECO } from './fichas.ts';
 import { borraPartida, exporta, guardaPartida } from './guardado.ts';
 import { Lienzo, type CapaPunteria } from './lienzo.ts';
-import { fichaCasilla, leeEntorno, narra, NOMBRE_BIOMA, NOMBRE_FAROL, type Linea } from './narrador.ts';
+import { fichaCasilla, leeEntorno, narra, NOMBRE_BIOMA, NOMBRE_FAROL, textoCamara, textoPagina, type Linea } from './narrador.ts';
 import { afectaSinApuntar, amenazas, cifrasReales, danoLimpio, previsionDano, previsionGolpe, protagonista, zonaPrevista, type Apuntable } from './prevision.ts';
 import { abandona, anota, nuevosLogros } from './progreso.ts';
 import { ordenDe, teclaDe, type Orden } from './teclas.ts';
@@ -120,7 +122,11 @@ export class PantallaPartida {
       cancelAnimationFrame(marco);
     });
     this.recuerdaNombres();
-    this.apunta([{ texto: `Planta ${this.j.nivel.piso + 1}. ${NOMBRE_BIOMA[this.j.nivel.bioma]}.`, tono: 'aviso' }]);
+    const guardia = this.j.g.guardia ?? 0;
+    this.apunta([
+      { texto: `Planta ${this.j.nivel.piso + 1}. ${NOMBRE_BIOMA[this.j.nivel.bioma]}.`, tono: 'aviso' },
+      ...(guardia ? [{ texto: `Guardia ${guardia}. ${reglasDe(guardia).join(' ')}`, tono: 'aviso' as const }] : []),
+    ]);
     this.refresca();
     this.musica();
     if (this.j.eleccion) this.abreEleccion();
@@ -164,7 +170,7 @@ export class PantallaPartida {
       this.salidas.finTutorial();
       return [];
     }
-    this.app.cierraNota();
+    this.app.cierraNota(this.el.dataset.hueco === 'no' && matchMedia('(max-width: 860px)').matches);
     this.recuerdaNombres();
     const previos = new Set(j.jug.estados.map((e) => e.e));
     this.modo = { t: 'normal' };
@@ -210,10 +216,20 @@ export class PantallaPartida {
     } else if (j.eleccion) {
       this.para();
       void Promise.race([animado, espera(900)]).then(() => !this.cerrada && this.abreEleccion());
-    } else this.aconseja();
+    } else if (!this.rotulaHallazgo(s)) this.aconseja();
     return s;
   }
 
+  /** Página o cámara: la bitácora ya lo cuenta al lector de pantalla; aquí solo se enseña. */
+  private rotulaHallazgo(s: Suceso[]): boolean {
+    for (const x of s) {
+      if (x.t === 'pagina') this.app.rotula(textoPagina(x.n), 'aviso-pagina', 12000);
+      else if (x.t === 'camara') this.app.rotula(textoCamara(x.tipo), 'aviso-camara', 6000);
+      else continue;
+      return true;
+    }
+    return false;
+  }
   private trasTutorial(s: Suceso[]): void {
     const t = this.tutorial!;
     recuerda(t.m, s, this.j);
@@ -663,8 +679,10 @@ export class PantallaPartida {
       const suelo = this.j.nivel.suelo;
       const s = this.actua({ t: 'mover', a: p });
       const cosa = explora ? recogido(suelo, this.j, s) : '';
-      if (cosa) this.app.avisa(`Recoges ${cosa}. Te detienes.`, '', 2200);
-      if (this.auto !== ficha || cosa) break;
+      // Una página o una cámara ya traen su propio rótulo.
+      const hallazgo = s.some((x) => x.t === 'pagina' || x.t === 'camara');
+      if (cosa && !hallazgo) this.app.avisa(`Recoges ${cosa}. Te detienes.`, '', 2200);
+      if (this.auto !== ficha || cosa || hallazgo) break;
       if (!s.length || s.some((x) => x.t === 'invalida' || x.t === 'golpe' || x.t === 'baja' || (x.t === 'marea' && x.inicio)) || this.j.jug.vida < vida || this.j.eleccion) break;
       const ahora = new Set(enemigosALaVista(this.j));
       if ([...ahora].some((id) => !vistos.has(id))) {
@@ -811,12 +829,13 @@ export class PantallaPartida {
     const n = j.nivel;
     const m = n.marea - n.turnosAqui;
     const sube = m <= 0;
+    const guardia = j.g.guardia ?? 0;
     rellena(this.z.planta, `${n.piso}|${Math.max(m, -1)}|${n.inundadas}|${j.jug.perlas}|${!!j.jefeVivo()}`, () => {
       const agua = h('div', { clase: `marea ${sube ? 'marea-sube' : m <= 20 ? 'marea-cerca' : ''}` }, h('i'), h('span', { texto: this.tutorial ? 'Sin marea' : sube ? 'La marea sube' : `Marea en ${plural(m, 'turno')}` }));
       (agua.firstElementChild as HTMLElement).style.width = `${this.tutorial ? 0 : sube ? 100 : Math.max(2, (1 - m / n.marea) * 100)}%`;
       return [
         h('div', { clase: 'plomada', role: 'img', 'aria-label': `Planta ${n.piso + 1} de ${PLANTAS}` }, ...Array.from({ length: PLANTAS }, (_, i) => h('i', { clase: `${i < n.piso ? 'pasada' : i === n.piso ? 'actual' : ''} ${esPisoJefe(i) ? 'de-jefe' : ''}` }))),
-        h('div', { clase: 'planta-texto' }, h('h2', { texto: this.tutorial ? 'Aprendizaje' : `Planta ${n.piso + 1}` }), h('p', { texto: NOMBRE_BIOMA[n.bioma] })),
+        h('div', { clase: 'planta-texto' }, h('h2', { texto: this.tutorial ? 'Aprendizaje' : `Planta ${n.piso + 1}` }), h('p', { texto: NOMBRE_BIOMA[n.bioma] }), guardia ? h('span', { clase: 'planta-guardia', title: reglasDe(guardia).join('\n'), texto: `Guardia ${guardia}` }) : null),
         h('p', { clase: 'perlas', title: 'Perlas: moneda del buhonero' }, h('b', { texto: String(j.jug.perlas) }), ' perlas'),
         agua,
       ];
@@ -1044,9 +1063,11 @@ export class PantallaPartida {
     const j = this.j;
     const cierra = () => this.dialogo?.cierra();
     const b = (t: string, f: () => void, clase = '') => h('button', { type: 'button', clase: `boton boton-lista ${clase}`, onclick: f }, t);
+    const guardia = j.g.guardia ?? 0;
+    const dia = this.tutorial ? undefined : diaDe(j.g, Object.keys(this.app.progreso.dias));
     this.dialogo = abreDialogo({
       titulo: 'Pausa',
-      intro: this.tutorial ? 'El aprendizaje no se guarda.' : `La partida se guarda sola en cada turno. Semilla ${this.j.g.semilla}.`,
+      intro: this.tutorial ? 'El aprendizaje no se guarda.' : `La partida se guarda sola en cada turno. ${dia ? `Faro del ${fechaLarga(dia)}` : `Semilla ${j.g.semilla}`}.`,
       clase: 'dialogo-corto',
       contenido: [
         h(
@@ -1059,7 +1080,7 @@ export class PantallaPartida {
             this.abreBitacora();
           }),
           b('Ayuda', () => abreAyuda(this.app)),
-          !this.tutorial && b('Copiar partida como texto', () => void exporta(this.j.g).then((t) => copiaTexto(this.app, t))),
+          !this.tutorial && b('Copiar partida como texto', () => void exporta(this.j.g).then((t) => copiaTexto(this.app, t, 'Partida copiada. Pégala en «Traer una partida» en otro equipo.'))),
           b(this.tutorial ? 'Dejar el aprendizaje' : 'Guardar y salir al menú', () => (cierra(), this.salidas.menu())),
           !this.tutorial &&
             b(
@@ -1076,6 +1097,7 @@ export class PantallaPartida {
               'boton-peligro',
             ),
         ),
+        guardia ? h('details', { clase: 'pausa-guardia' }, h('summary', { texto: `Reglas de la guardia ${guardia}` }), h('ul', { clase: 'reglas' }, ...reglasDe(guardia).map((x) => h('li', { texto: x })))) : null,
       ],
       alCerrar: this.alCerrarPanel,
     });
@@ -1100,4 +1122,5 @@ export class PantallaPartida {
 }
 
 const tactil = (): boolean => matchMedia('(pointer: coarse)').matches;
-export const hoy = (): string => new Date().toISOString().slice(0, 10);
+const hoy = (): string => fechaLocal();
+const reglasDe = (guardia: number): string[] => GUARDIAS.slice(0, guardia).map((x) => x.texto);

@@ -19,6 +19,7 @@ export interface Escena {
   /** Pone cerca enemigos en todos los estados de ánimo, objetos y superficies. */
   poblada?: boolean;
   superficies?: boolean;
+  hallazgos?: boolean;
   marea?: boolean;
   turnos?: number;
   /** Coloca a este jefe a dos casillas y marca con él una zona de `radio`. */
@@ -62,6 +63,11 @@ const banco = {
       (['comun', 'raro', 'epico'] as const).forEach((r, i) => n.suelo.push({ p: libres[(i * 5 + 1) % libres.length]!, tipo: 'objeto', id: OBJETOS.find((o) => o.rareza === r)!.id }));
       const f = n.rasgos.find((r) => r.tipo === 'fanal');
       if (f) f.usado = true;
+    }
+    if (e.hallazgos) {
+      const l = rombo(j.jug.p, 3).filter((p) => j.libre(p));
+      n.rasgos.push({ tipo: 'cofre', p: l[2]!, usado: false }, { tipo: 'cofre', p: l[5]!, usado: false, abisal: true }, { tipo: 'cofre', p: l[8]!, usado: true, abisal: true });
+      n.suelo.push({ p: l[3]!, tipo: 'pagina', n: 12 }, { p: l[6]!, tipo: 'perlas', n: 5 }, { p: l[9]!, tipo: 'aceite', n: 5 });
     }
     if (e.superficies) (['fuego', 'aceite', 'resplandor', 'tinta', 'esporas', 'sal'] as NombreSuperficie[]).forEach((s, i) => j.superficie(s, cerca.slice(i * 5, i * 5 + 4), 40));
     if (e.marea) {
