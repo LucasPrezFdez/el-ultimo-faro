@@ -281,3 +281,29 @@ Hechas: 224 · Pendientes: 3 · Total: 227
 - [ ] **T225** (P1) Medir el valor causal de talentos y objetos. *Criterio:* tabla con las 200 piezas frente a las mismas semillas.
 - [ ] **T226** (P1) Corregir lo que reste victorias. *Criterio:* ninguna pieza no maldita queda por debajo de −0,5 plantas en una segunda medida.
 - [x] **T227** (P2) Dos finales según cuánta luz quede al vencer. *Criterio:* textos y escena distintos.
+
+## Revisión 2: una persona nueva
+
+- [ ] **T228** (P0) La sorpresa a oscuras vale para un solo objetivo y quedarse a oscuras atrae rondas antes. *Criterio:* las habilidades de área no doblan el daño; test de rondas.
+- [ ] **T229** (P0) Apagar el farol no da ventajas hasta el turno siguiente. *Criterio:* encender para leer y apagar para golpear en el mismo turno no dobla el daño.
+- [ ] **T230** (P0) Toda zona anunciada con un turno se puede esquivar con un paso en terreno abierto. *Criterio:* test con todos los enemigos y jefes.
+- [ ] **T231** (P0) Botín con las reliquias llenas en dos pasos. *Criterio:* qué cojo y luego cuál quito; nunca más de cinco opciones.
+- [ ] **T232** (P1) El golpe de la Pirotécnica es físico y prende. *Criterio:* hace daño normal a los inmunes al fuego.
+- [ ] **T233** (P1) Rasgo de la Pirotécnica exacto. *Criterio:* dice que solo cubre suelo en llamas y quemaduras.
+- [ ] **T234** (P1) Los jefes de las etapas 3 y 4 aguantan más que los anteriores. *Criterio:* vida creciente por etapa y letalidad entre el 5 % y el 20 %.
+- [ ] **T235** (P1) Consumible con la bolsa llena. *Criterio:* se ofrece cambiar, fundir o dejar.
+- [ ] **T236** (P1) La tienda vende reliquias con los huecos llenos. *Criterio:* tras pagar se elige cuál quitar.
+- [ ] **T237** (P1) Un buhonero garantizado por etapa. *Criterio:* está en la segunda planta de cada bioma.
+- [ ] **T238** (P1) Santuario con dos opciones comparables. *Criterio:* el bot experto elige cada una al menos el 25 % de las veces.
+- [ ] **T239** (P1) Saltar o embestir cuenta como moverse. *Criterio:* el Rey de los Cimientos pierde la coraza tras su salto.
+- [ ] **T240** (P0) Intro nunca gasta un consumible que no se ha señalado. *Criterio:* navegador, tras usar uno con ratón.
+- [ ] **T241** (P0) Explorar avisa y para a 40 y 20 turnos de la marea y con poca luz. *Criterio:* test; va antes al cofre visto y no gasta aceite que no cabe.
+- [ ] **T242** (P0) Aviso «Te mata» y muerte explicada. *Criterio:* ataque, daño, vida que quedaba y tres últimos golpes en el final.
+- [ ] **T243** (P1) Previsión con choque, escudo y estados. *Criterio:* coincide con lo que ocurre.
+- [ ] **T244** (P1) Dormidos a la vista no bloquean los paseos. *Criterio:* explorar sigue si nadie está alerta; «Aún no conoces el camino».
+- [ ] **T245** (P1) Alcances y modificadores explicados en la ficha. *Criterio:* alcance en casillas, mojado y lento reflejados.
+- [ ] **T246** (P1) Indicador de iluminación propia. *Criterio:* «A oscuras» o «Iluminado por…», y la bitácora no nombra lo que no se ve.
+- [ ] **T247** (P1) No gastar en vacío. *Criterio:* confirmar dos veces una habilidad de daño sin objetivos; marca de consumible gratis.
+- [ ] **T248** (P2) Panel lateral con indicio de que hay más. *Criterio:* captura a 1280×800.
+- [ ] **T249** (P1) Teclas de consumibles rotuladas y anuncios legibles. *Criterio:* «una casilla a la izquierda», sin duplicados.
+- [ ] **T250** (P1) Tutorial y textos corregidos. *Criterio:* todos los de la lista de la revisión, con test de puntuación doble y artículos.
