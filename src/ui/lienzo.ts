@@ -126,6 +126,10 @@ export class Lienzo {
     this.sucio = true;
   }
 
+  /** Lado de una casilla en píxeles CSS. */
+  get ladoCss(): number {
+    return this.cCss;
+  }
   /** Casilla bajo unas coordenadas de cliente, o −1. */
   casillaEn(x: number, y: number): number {
     const r = this.canvas.getBoundingClientRect();

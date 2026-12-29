@@ -9,6 +9,9 @@ import type { Juego } from '../src/nucleo/motor.ts';
 import { rotulo, teclaPara } from '../src/ui/teclas.ts';
 import { PASOS } from '../src/ui/tutorial.ts';
 
+/** Un poco más de lo que tarda un diálogo permanente en aceptar elecciones. */
+const ESPERA = 320;
+
 const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
 const TURNOS = Number(arg('turnos') ?? 60);
 const PUERTO = Number(arg('puerto') ?? 5183);
@@ -94,9 +97,10 @@ async function juegaTurnos(p: Page, hasta: number): Promise<void> {
     });
     if (e.eleccion || (await p.locator('.dialogo').count())) {
       await p.waitForSelector('.dialogo', { timeout: 3000 });
+      // Lo recién abierto no acepta elecciones hasta que da tiempo a leerlo.
+      await p.waitForTimeout(ESPERA + 40);
       await p.keyboard.press('1');
       await p.waitForTimeout(80);
-      if (await p.locator('.dialogo button.opcion').count()) await p.keyboard.press('Enter');
       continue;
     }
     if (e.cerca.length) {
@@ -300,7 +304,7 @@ try {
   await k.keyboard.press('x');
   await k.keyboard.press('Enter');
   comprueba((await vida()) < v, 'examinar e Intro también golpea a distancia');
-  for (const [que, tecla] of [['Trueno enlatado', 'Shift+Digit1'], ['Tinta de la fosa', 'Shift+Digit1']] as const) {
+  for (const [que, tecla] of [['Trueno enlatado', 'Shift+Digit1'], ['Tinta de la fosa', 'Shift+Digit2']] as const) {
     v = await vida();
     const cuantos = () => k.evaluate(() => window.__faro!.juego()!.jug.consumibles.length);
     const n = await cuantos();
@@ -311,7 +315,10 @@ try {
     await foto(k, `15-previa-${n}`);
     await k.keyboard.press('Enter');
     comprueba((await cuantos()) === n - 1 && (await vida()) < v, `${que}: al confirmar se usa`);
-    if ((await k.locator('.dialogo').count()) > 0) await k.keyboard.press('1');
+    if ((await k.locator('.dialogo').count()) > 0) {
+      await k.waitForTimeout(ESPERA);
+      await k.keyboard.press('1');
+    }
   }
   // Las cifras de daño (peso 900) se pintan antes que los globos de intención (peso 800) en cada fotograma.
   await k.evaluate(() => {
@@ -381,6 +388,7 @@ try {
   await k.waitForSelector('.dialogo-eleccion');
   await pideAyuda('elección de botín');
   comprueba(await k.locator('.dialogo-eleccion').getByRole('button', { name: 'Ayuda', exact: true }).isVisible(), 'elección: botón de ayuda');
+  await k.waitForTimeout(ESPERA);
   await k.keyboard.press('1');
   await k.waitForTimeout(200);
   await k.evaluate(() => {
@@ -442,7 +450,11 @@ try {
     for (let k = 0; k < 3; k++) await r.keyboard.press('Enter');
     comprueba((await mira()).con === 'tinta_fosa,frasco_aceite' && (await r.locator('.orden-si').count()) === 0, `${n}: Intro tras usar uno con el ratón no toca el siguiente`);
     await huecos.nth(0).focus();
+    // El hueco del que se gastó queda libre: el siguiente conserva su tecla.
     await r.keyboard.press('Shift+Digit1');
+    comprueba((await r.locator('.orden-si').count()) === 0 && (await mira()).con === 'tinta_fosa,frasco_aceite', `${n}: repetir la tecla no gasta otra cosa`);
+    const deTinta = await r.getByRole('button', { name: /^Usar Tinta de la fosa/ }).getAttribute('data-foco');
+    await r.keyboard.press(`Shift+Digit${Number(deTinta!.slice(3)) + 1}`);
     const abierta = (await r.locator('.orden-si').count()) === 1;
     if (abierta) await r.locator('[data-foco="cancelar"]').focus();
     if (abierta) await r.keyboard.press('Enter');
@@ -612,6 +624,13 @@ try {
   await o.keyboard.press('Escape');
   await o.waitForTimeout(100);
   comprueba((await o.locator('.dialogo-eleccion').count()) === 1, 'al cerrar Equipo vuelve la elección pendiente');
+  // Recién abierta no acepta lo que se pulsa sin leer.
+  await o.keyboard.press('1');
+  await o.keyboard.press('Enter');
+  comprueba((await o.locator('.dialogo-eleccion').count()) === 1 && (await estado(o))!.eleccion, 'una elección recién abierta ignora la pulsación de antes');
+  await o.waitForTimeout(ESPERA);
+  await o.keyboard.press('Enter');
+  comprueba((await o.locator('.dialogo-eleccion').count()) === 1, 'ninguna opción viene enfocada: Intro no elige');
   await o.keyboard.press('1');
   await o.waitForTimeout(1100);
   comprueba(!(await estado(o))!.eleccion && (await o.locator('.dialogo').count()) === 0, 'la elección se resuelve y se sigue jugando');
@@ -630,6 +649,7 @@ try {
   await o.getByRole('button', { name: 'Dejarlo como está' }).click();
   comprueba((await ayuda()) === 1 && (await dano.inputValue()) === '1', 'el modo sereno pide confirmación y se puede rechazar');
   await dano.selectOption('0.5');
+  await o.waitForTimeout(ESPERA);
   await o.getByRole('button', { name: 'Activar', exact: true }).click();
   comprueba((await ayuda()) === 0.5, 'al confirmar se activa el modo sereno');
   // Como una partida empezada en normal con el ajuste ya en sereno.
@@ -675,7 +695,33 @@ try {
     comprueba(pie.y >= 0 && pie.y + pie.height <= viewport.height, `${n}: «Despedirse» siempre a la vista`);
     const ancho = await q.locator('.eleccion-mercader .opcion-regla').first().evaluate((e) => e.getBoundingClientRect().width / parseFloat(getComputedStyle(e).fontSize));
     comprueba(ancho > 11, `${n}: el texto de la tienda no va en una columna estrecha (${ancho.toFixed(1)} em)`);
-    await q.getByRole('button', { name: /Despedirse/ }).click();
+    // Bolsa llena: al decidir qué se deja se ve lo que entra, y Escape vuelve y luego cierra.
+    await q.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      j.jug.consumibles = ['vendas', 'vendas', 'vendas', 'frasco_aceite', 'saco_sal', 'galleta_barco'];
+      const e = j.eleccion!;
+      j.nivel.rasgos[e.rasgo!]!.venta!.unshift({ objeto: 'trueno_enlatado', precio: 5 });
+      window.__faro!.actua({ t: 'elegir', i: e.opciones.length - 1 });
+      window.__faro!.actua({ t: 'mover', a: j.nivel.rasgos[e.rasgo!]!.p });
+    });
+    await q.keyboard.press('Escape');
+    await q.waitForTimeout(1100);
+    await q.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      if (!j.eleccion) window.__faro!.actua({ t: 'mover', a: j.nivel.rasgos.at(-1)!.p });
+    });
+    await q.waitForTimeout(1300);
+    await q.locator('.eleccion-mercader .opcion').first().click();
+    await q.waitForSelector('.lo-nuevo');
+    await q.waitForTimeout(ESPERA);
+    comprueba(((await q.locator('.lo-nuevo').textContent()) ?? '').includes('Trueno enlatado'), `${n}: «¿qué dejas?» enseña lo nuevo`);
+    await foto(q, `30b-que-dejas-${n}`);
+    await q.keyboard.press('Escape');
+    await q.waitForTimeout(1100);
+    comprueba((await q.locator('.dialogo h2').textContent()) === 'Buhonero de la marea', `${n}: Escape vuelve a la tienda`);
+    await q.keyboard.press('Escape');
+    await q.waitForTimeout(200);
+    comprueba((await q.locator('.dialogo').count()) === 0, `${n}: Escape cierra la tienda`);
     // Forja: antes → después.
     await q.evaluate(() => {
       const F = window.__faro!;
@@ -690,6 +736,7 @@ try {
     await q.waitForTimeout(250);
     comprueba(((await q.locator('.regla-cambia').first().textContent()) ?? '').includes('→'), `${n}: la forja enseña antes → después`);
     await foto(q, `31-forja-${n}`);
+    await q.waitForTimeout(ESPERA);
     await q.locator('.eleccion-forja .opcion').first().click();
     await q.waitForTimeout(300);
     // Planta de jefe con el jefe a la vista y a punto de golpear.
@@ -750,6 +797,17 @@ try {
     } else {
       const chicos = await q.evaluate(() => [...document.querySelectorAll<HTMLElement>('.farol-modo, .con, .orden, .hab, .boton-cauterizar')].filter((b) => b.tagName === 'BUTTON' && b.getBoundingClientRect().height < 43.5).map((b) => b.className));
       comprueba(chicos.length === 0, `${n}: botones de 44 px ${chicos.join('; ')}`);
+      // Casillas finas en combate: el primer toque señala y el segundo actúa.
+      const jefe = await q.evaluate(() => window.__faro!.centro(window.__faro!.juego()!.jefeVivo()!.p));
+      const turno = async () => (await estado(q))!.turno;
+      const antes = await turno();
+      await q.touchscreen.tap(jefe!.x, jefe!.y);
+      await q.waitForTimeout(150);
+      comprueba((await turno()) === antes && /Toca otra vez/.test((await q.locator('.previa').textContent()) ?? ''), `${n}: con casillas finas el primer toque solo señala`);
+      await foto(q, `33-senala-${n}`);
+      await q.touchscreen.tap(jefe!.x, jefe!.y);
+      await q.waitForTimeout(500);
+      comprueba((await turno()) > antes, `${n}: el segundo toque actúa`);
     }
     await foto(q, `32-jefe-${n}`);
     await cj.close();
@@ -810,8 +868,9 @@ try {
     const fuera = async (que: string, clase: string) => {
       const a = (await f.locator(clase).boundingBox())!;
       const o = (await f.locator('.ojo').boundingBox())!;
-      const libre = a.y >= o.y + o.height - 1 || a.x + a.width <= o.x + 1;
-      comprueba(libre && a.y + a.height <= viewport.height && a.x >= 0, `${n}: ${que} no tapa el tablero`);
+      const mando = (await f.locator('.mando').boundingBox())!;
+      const libre = (a.y >= o.y + o.height - 1 || a.x + a.width <= o.x + 1 || a.y + a.height <= o.y + 1) && (a.y + a.height <= mando.y + 1 || a.x + a.width <= mando.x + 1);
+      comprueba(libre && a.y + a.height <= viewport.height && a.x >= 0, `${n}: ${que} no tapa el tablero ni los mandos`);
     };
     if (queda) {
       await foto(f, `51-pagina-${n}`);
@@ -964,6 +1023,51 @@ try {
   await foto(m, '22b-movil-consejo');
   await m.locator('.aviso-consejo').tap();
   comprueba((await m.locator('.aviso-consejo').count()) === 0, 'móvil: el consejo se quita al tocarlo');
+  // El tablero no se mueve al ganar o perder estados, y se puede leer la bitácora.
+  const sitio = async () => JSON.stringify(await m.locator('.ojo').boundingBox());
+  const ponEstados = (l: string[]) => m.evaluate((l) => {
+    const j = window.__faro!.juego()!;
+    j.g.seres = [];
+    j.jug.vida = j.vidaMax();
+    j.jug.estados = l.map((e) => ({ e, turnos: 9, pot: 1 })) as typeof j.jug.estados;
+    j.refresca();
+    window.__faro!.actua({ t: 'esperar' });
+  }, l);
+  await ponEstados([]);
+  await m.waitForTimeout(150);
+  const sin = await sitio();
+  await ponEstados(['debil', 'lento', 'fragil']);
+  await m.waitForTimeout(150);
+  comprueba((await sitio()) === sin && (await m.locator('.zona-estados .estado').count()) === 3, 'móvil: el tablero no se mueve al cambiar los estados');
+  await foto(m, '22c-movil-estados');
+  await ponEstados([]);
+  await m.locator('.ver-bitacora').tap();
+  comprueba((await m.locator('.dialogo h2').textContent()) === 'Bitácora', 'móvil: la bitácora se abre desde el tablero');
+  await m.locator('.dialogo .cierra').tap();
+  // Golpe y talento dicen lo que hacen antes de gastarlos.
+  await m.evaluate(() => {
+    const j = window.__faro!.juego()!;
+    const q = [1, -1, 21, -21].map((d) => j.jug.p + d).find((x) => j.libre(x))!;
+    Object.assign(j.invoca('sanguijuela', q, 'enemigo', -1)!, { vida: 90, vidaMax: 90, alerta: 2 });
+    j.jug.luz = j.luzMax();
+    j.jug.farol = 2;
+    j.refresca();
+    window.__faro!.actua({ t: 'esperar' });
+  });
+  await m.waitForTimeout(700);
+  await foto(m, '22d-movil-golpe');
+  await m.locator('.hab').first().tap();
+  await m.waitForTimeout(200);
+  const previa = (await m.locator('.previa').textContent()) ?? '';
+  comprueba((await m.locator('.previa').isVisible()) && /\d+ de (daño|vida).*de luz/.test(previa) && (await sitio()) === sin, `móvil: al apuntar se lee el efecto y el coste «${previa}»`);
+  await foto(m, '22e-movil-previa');
+  await m.getByRole('button', { name: /^Cancelar/ }).tap();
+  await m.evaluate(() => {
+    const j = window.__faro!.juego()!;
+    j.g.seres = [];
+    j.refresca();
+    window.__faro!.actua({ t: 'esperar' });
+  });
   await m.getByRole('button', { name: /^Explorar/ }).tap();
   await m.waitForTimeout(2500);
   await foto(m, '23-movil-explora');

@@ -2,7 +2,7 @@
 import { camara } from '../datos/camaras.ts';
 import { ALIADOS, defSer, ENEMIGOS, esJefe, habilidad, JEFES, objeto } from '../datos/catalogo.ts';
 import { PAGINAS } from '../datos/cuaderno.ts';
-import { conArticulo, de, describeIntencion, enPlural } from '../datos/textos.ts';
+import { conArticulo, de, describeIntencion, enPlural, NOMBRE_ESTADO, NOMBRE_RASGO_ENEMIGO } from '../datos/textos.ts';
 import { deteccion } from '../nucleo/ia.ts';
 import { EQ } from '../nucleo/equilibrio.ts';
 import { esMalo, Juego } from '../nucleo/motor.ts';
@@ -10,30 +10,40 @@ import { disco } from '../nucleo/luz.ts';
 import { distancia, hayLinea, xDe, yDe } from '../nucleo/rejilla.ts';
 import { S, T, type Bioma, type Estado, type NombreSuperficie, type Ser, type Suceso, type EnSuelo, type Rasgo, type TipoRasgo } from '../nucleo/tipos.ts';
 import { finalDe } from './finales.ts';
-import { PRESAGIO, presagio } from './prevision.ts';
+import { PRESAGIO, presagio, zonaVista } from './prevision.ts';
 import { conPunto, mayus, num, plural } from './texto.ts';
 
 export const NOMBRE_BIOMA: Record<Bioma, string> = { galeria: 'Galería de la Linterna', viviendas: 'Viviendas Anegadas', maquinas: 'Sala de Máquinas', coral: 'Cimientos de Coral', fosa: 'Fosa Abisal' };
 export const NOMBRE_FAROL = ['apagado', 'tenue', 'pleno'] as const;
-export const ESTADOS: Record<Estado, { nombre: string; texto: (pot: number) => string }> = {
-  quemado: { nombre: 'Quemado', texto: (n) => `Pierde ${n} de vida por turno y da luz.` },
-  veneno: { nombre: 'Envenenado', texto: (n) => `Pierde ${n} de vida por turno sin que la armadura ayude.` },
-  sangrado: { nombre: 'Sangrado', texto: (n) => `Pierde ${n} de vida al moverse.` },
-  mojado: { nombre: 'Mojado', texto: () => 'El rayo le hace un 50 % más y el fuego la mitad.' },
-  aturdido: { nombre: 'Aturdido', texto: () => 'Pierde el turno.' },
-  raices: { nombre: 'Sujeto', texto: () => 'No puede moverse.' },
-  lento: { nombre: 'Lento', texto: () => 'Tú no puedes moverte dos turnos seguidos; un enemigo solo actúa uno de cada dos.' },
-  cegado: { nombre: 'Cegado', texto: () => 'Solo ve lo que tiene pegado.' },
-  marcado: { nombre: 'Marcado', texto: (n) => `Recibe un ${n} % más de daño.` },
-  debil: { nombre: 'Débil', texto: () => 'Hace un 30 % menos de daño.' },
-  fragil: { nombre: 'Frágil', texto: () => 'Su armadura no cuenta.' },
-  miedo: { nombre: 'Aterrado', texto: () => 'Huye.' },
-  furia: { nombre: 'Furia', texto: (n) => `+${n} de ataque.` },
-  coraza: { nombre: 'Coraza', texto: (n) => `+${n} de armadura.` },
-  regenera: { nombre: 'Regeneración', texto: (n) => `Recupera ${n} de vida por turno.` },
-  oculto: { nombre: 'Oculto', texto: () => 'Los enemigos no lo detectan. Atacar lo delata.' },
-  velado: { nombre: 'Velado', texto: () => 'Invisible fuera de la luz.' },
-  espejo: { nombre: 'Espejo', texto: () => 'Devuelve el próximo golpe.' },
+/** Qué hace cada estado. El nombre es el mismo que usan las reglas. */
+export const ESTADOS: Record<Estado, { nombre: string; texto: (pot: number) => string }> = conNombre({
+  quemado: { texto: (n) => `Pierde ${n} de vida por turno y da luz.` },
+  veneno: { texto: (n) => `Pierde ${n} de vida por turno sin que la armadura ayude.` },
+  sangrado: { texto: (n) => `Pierde ${n} de vida al moverse.` },
+  mojado: { texto: () => 'El rayo le hace un 50 % más y el fuego la mitad.' },
+  aturdido: { texto: () => 'Pierde el turno.' },
+  raices: { texto: () => 'No puede moverse.' },
+  lento: { texto: () => 'Tú no puedes moverte dos turnos seguidos; un enemigo solo actúa uno de cada dos.' },
+  cegado: { texto: () => 'Solo ve lo que tiene pegado.' },
+  marcado: { texto: (n) => `Recibe un ${n} % más de daño.` },
+  debil: { texto: () => 'Hace un 30 % menos de daño.' },
+  fragil: { texto: () => 'Su armadura no cuenta.' },
+  miedo: { texto: () => 'Huye.' },
+  furia: { texto: (n) => `+${n} de ataque.` },
+  coraza: { texto: (n) => `+${n} de armadura.` },
+  regenera: { texto: (n) => `Recupera ${n} de vida por turno.` },
+  oculto: { texto: () => 'Los enemigos no lo detectan. Atacar lo delata.' },
+  velado: { texto: () => 'Invisible fuera de la luz.' },
+  espejo: { texto: () => 'Devuelve el próximo golpe.' },
+});
+function conNombre(l: Record<Estado, { texto: (pot: number) => string }>): Record<Estado, { nombre: string; texto: (pot: number) => string }> {
+  return Object.fromEntries((Object.entries(l) as [Estado, { texto: (pot: number) => string }][]).map(([k, v]) => [k, { nombre: mayus(NOMBRE_ESTADO[k]), ...v }])) as ReturnType<typeof conNombre>;
+}
+/** Lo que cuenta la bitácora cuando un estado te llega a ti. */
+const TE_PASA: Record<Estado, string> = {
+  quemado: 'Empiezas a arder.', veneno: 'Sufres veneno.', sangrado: 'Empiezas a sangrar.', mojado: 'Te mojas.', aturdido: 'Un aturdimiento te hace perder el turno.', raices: 'Unas raíces te sujetan.',
+  lento: 'Sufres lentitud.', cegado: 'Sufres ceguera.', marcado: 'Llevas una marca: recibes más daño.', debil: 'Quedas débil.', fragil: 'Quedas frágil.', miedo: 'Sufres miedo.',
+  furia: 'Te llenas de furia.', coraza: 'Te cubre una coraza.', regenera: 'Empiezas a regenerarte.', oculto: 'Te ocultas.', velado: 'Te cubre un velo.', espejo: 'Devolverás el próximo golpe.',
 };
 export const RASGOS: Record<TipoRasgo, { nombre: string; texto: string; usado: string }> = {
   cofre: { nombre: 'Cofre', texto: 'Avanza hacia él para abrirlo. Si estás a oscuras, eliges entre dos objetos mejores.', usado: 'Ya está vacío.' },
@@ -136,15 +146,16 @@ export function fichaCasilla(j: Juego, p: number): FichaCasilla {
     avisos.push(k === 1 ? 'Saltará al acabar este turno.' : `Saltará en ${k} turnos.`);
   }
   const sup = nombreSuperficie(n.superficie[p]!);
-  if (sup) avisos.push(`${SUPERFICIES[sup][0]} (${plural(n.supTurnos[p]!, 'turno')}): ${SUPERFICIES[sup][1]}`);
-  if (s && visto === 2) return { titulo: `${defSer(s.def).nombre}${s.elite ? ' de élite' : ''}`, lineas: [...lineas, ...avisos], ser: s, legible: true };
+  if (sup) avisos.push(`${SUPERFICIES[sup][0]}${n.supTurnos[p]! < 200 ? ` (${plural(n.supTurnos[p]!, 'turno')})` : ''}: ${SUPERFICIES[sup][1]}`);
+  if (s && visto === 2) return { titulo: `${esCria(s) ? 'Cría de ' : ''}${defSer(s.def).nombre}${s.elite ? ' de élite' : ''}`, lineas: [...lineas, ...avisos], ser: s, legible: true };
   if (s && visto === 1) return { titulo: 'Un bulto en la oscuridad', lineas: [`${PRESAGIO[presagio(j, s)]} Ilumínalo para saber qué es y qué hará.`], ser: s, legible: false };
   if (p === j.jug.p) lineas.unshift('Estás aquí.');
   return { titulo: r ? (r.tipo === 'fanal' && r.usado ? 'Fanal encendido' : deRasgo(r).nombre) : t, lineas: r ? lineas : [...lineas, ...avisos], banal: !r && !sup && !suelo.length && BANALES.has(n.terreno[p]!) };
 }
 const BANALES: ReadonlySet<number> = new Set([T.suelo, T.muro, T.puerta, T.columna, T.cristal]);
 
-export const ALERTA = ['Dormido: aún no sabe que estás aquí.', 'Patrulla: aún no te ha visto.', ''] as const;
+/** Lo que deja al partirse quien se divide: ya no se parte más. */
+export const esCria = (s: Ser): boolean => s.turnos === -2;
 export function estadosTexto(j: { estados: { e: Estado; turnos: number; pot: number }[] }): string {
   return j.estados.map((e) => `${ESTADOS[e.e].nombre.toLowerCase()} ${e.turnos}`).join(', ');
 }
@@ -154,7 +165,7 @@ export function leeEntorno(j: Juego): string {
   const { jug, nivel: n } = j;
   const f: string[] = [];
   f.push(`Vida ${jug.vida} de ${j.vidaMax()}. Luz ${num(jug.luz)} de ${j.luzMax()}, farol ${NOMBRE_FAROL[jug.farol]}${j.oscuro() ? ', a oscuras' : ''}.`);
-  if (jug.estados.length) f.push(`Estás: ${estadosTexto(jug)}.`);
+  if (jug.estados.length) f.push(`Tienes ${estadosTexto(jug)}.`);
   const vis = j.enemigos().filter((s) => j.ve(s) > 0).sort((a, b) => distancia(a.p, jug.p) - distancia(b.p, jug.p));
   if (!vis.length) f.push('Ningún enemigo a la vista.');
   for (const s of vis) {
@@ -164,9 +175,10 @@ export function leeEntorno(j: Juego): string {
     }
     const it = s.intencion;
     const fijada = it.tipo === 'habilidad' && j.habsDe(s)[it.hab]?.modo === 'fijado' && it.casillas.includes(jug.p);
-    f.push(`${defSer(s.def).nombre}${s.elite ? ` de élite (${s.extra ?? 'sin rasgo'})` : ''}, ${rumbo(jug.p, s.p)}, vida ${s.vida} de ${s.vidaMax}${s.estados.length ? `, ${estadosTexto(s)}` : ''}. ${s.alerta < 2 ? ALERTA[s.alerta] : describeIntencion(j, s)}${fijada ? ' Estás en la zona marcada: apártate.' : ''}`);
+    f.push(`${defSer(s.def).nombre}${s.elite ? ` de élite${s.extra ? ` (${NOMBRE_RASGO_ENEMIGO[s.extra]})` : ''}` : ''}, ${rumbo(jug.p, s.p)}, vida ${s.vida} de ${s.vidaMax}${s.estados.length ? `, ${estadosTexto(s)}` : ''}. ${describeIntencion(j, s)}${fijada ? ' Estás en la zona marcada: apártate.' : ''}`);
   }
   const amenazas = zonaAmenazada(j);
+  if (amenazas.has(jug.p) && !vis.some((s) => j.ve(s) === 2 && zonaVista(j, s).includes(jug.p))) f.push('Estás en la zona marcada de un jefe que no ves: apártate.');
   const libres = (['norte', 'este', 'sur', 'oeste'] as const).filter((_, i) => {
     const q = jug.p + [-21, 1, 21, -1][i]!;
     return j.libre(q) && !amenazas.has(q);
@@ -183,12 +195,11 @@ export function leeEntorno(j: Juego): string {
   f.push(m > 0 ? `La marea llega en ${plural(m, 'turno')}.` : 'La marea está subiendo.');
   return f.join(' ');
 }
-/** Casillas fijadas por enemigos legibles que caen en la próxima fase o la siguiente. */
+/** Casillas fijadas que se saben, incluidas las iluminadas de un jefe que no se ve. */
 export function zonaAmenazada(j: Juego): Set<number> {
   const z = new Set<number>();
   for (const s of j.enemigos()) {
-    if (j.ve(s) !== 2 || s.intencion.tipo !== 'habilidad') continue;
-    if (j.habsDe(s)[s.intencion.hab]?.modo === 'fijado') for (const p of s.intencion.casillas) z.add(p);
+    for (const p of zonaVista(j, s)) z.add(p);
   }
   return z;
 }
@@ -219,6 +230,8 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
   let atacante = '';
   let espinas = ''; // a quién has golpeado, por si pincha
   let pinchado = '';
+  let ultimo: { id: number; def: string } | null = null;
+  const partidos = new Set<number>();
   let cierre: (() => void) | null = null;
   const recibidos = new Map<string, { n: number; abs: number }>();
   const dichos = new Set(previos);
@@ -249,7 +262,8 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
         di(s.id === -1 ? 'Esquivas el golpe.' : `${el(s.id)} lo ${pl(s.id, 'esquiva', 'esquivan')}.`, 'bueno');
         break;
       case 'falla':
-        di(`${el(s.id)} ya no te ${pl(s.id, 'alcanza', 'alcanzan')}.`, 'bueno');
+        // De quien lucha a tu lado no es noticia para ti.
+        if (j.ser(s.id)?.bando !== 'aliado') di(`${el(s.id)} ya no te ${pl(s.id, 'alcanza', 'alcanzan')}.`, 'bueno');
         break;
       case 'cura':
         if (s.id === -1) cura += s.n;
@@ -265,13 +279,19 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
         perlas += s.n;
         break;
       case 'estado':
-        if (s.id === -1 && !dichos.has(s.e)) di(`${esMalo(s.e) ? 'Sufres' : 'Ganas'}: ${ESTADOS[s.e].nombre.toLowerCase()}.`, esMalo(s.e) ? 'malo' : 'bueno');
+        if (s.id === -1 && !dichos.has(s.e)) di(TE_PASA[s.e], esMalo(s.e) ? 'malo' : 'bueno');
         if (s.id === -1) dichos.add(s.e);
         break;
       case 'muere':
         muertos.add(s.id);
+        ultimo = s;
         break;
       case 'aparece':
+        // Lo que sale de quien se divide se cuenta con su caída.
+        if (ultimo?.def === s.def && defSer(s.def).rasgos?.includes('divide')) {
+          partidos.add(ultimo.id);
+          break;
+        }
         // Lo que aparece fuera de la luz no tiene nombre todavía.
         di(j.ser(s.id) && j.ve(j.ser(s.id)!) === 2 ? `Aparece ${conArticulo(defSer(s.def).nombre)}.` : 'Algo se mueve en la oscuridad.', 'aviso');
         break;
@@ -324,7 +344,7 @@ export function narra(sucesos: readonly Suceso[], j: Juego, nombre: (id: number)
     }
   }
   for (const [id, d] of dano) {
-    if (muertos.has(id)) di(`${el(id)} ${pl(id, 'cae', 'caen')}${d.critico ? ' de un golpe crítico' : ''}.`, 'bueno');
+    if (muertos.has(id)) di(`${el(id)} ${pl(id, 'cae', 'caen')}${d.critico ? ' de un golpe crítico' : ''}${partidos.has(id) ? ` y se ${pl(id, 'parte', 'parten')} en dos` : ''}.`, 'bueno');
     else if (d.n > 0) di(`${el(id)} ${pl(id, 'pierde', 'pierden')} ${d.n} de vida${d.abs ? ` y ${d.abs} de escudo` : ''}${d.critico ? ' (crítico)' : ''}.`);
     else if (d.abs > 0) di(`El escudo ${de(nombre(id))} lo para.`);
   }
