@@ -128,8 +128,14 @@ function paseo(j: Juego, azar: Azar, a: Afan, rumbo: Rumbo): Accion {
     const e = explora();
     if (e) return e;
   }
+  // Sin vencer al jefe no se baja: a por él.
+  const jefe = j.jefeVivo();
+  if (jefe) {
+    const p = hacia(j, [jefe.p], 999, true);
+    if (p >= 0 && !esSolido(n.terreno[p]!)) return { t: 'mover', a: p };
+  }
   if (n.explorado[n.salida]) {
-    if (g.p === n.salida) return j.jefeVivo() ? { t: 'esperar' } : { t: 'bajar' };
+    if (g.p === n.salida) return jefe ? { t: 'esperar' } : { t: 'bajar' };
     for (const ciego of [false, true]) {
       const p = hacia(j, [n.salida], 999, ciego);
       if (p >= 0 && !esSolido(n.terreno[p]!)) return { t: 'mover', a: p };
@@ -187,6 +193,23 @@ class Novato implements Bot {
 }
 
 // ───────────── Medio y experto: prueban jugadas ─────────────
+
+/** Pesos de la evaluación; se ajustan con el simulador (--pb clave=valor). */
+export const PESOS = {
+  vidaRaiz: 120,
+  vida: 0.8,
+  luz: 0.45,
+  luzRaiz: 18,
+  amenaza: 1.6,
+  herir: 1.1,
+  herirJefe: 2.2,
+  fijado: 0.45,
+  seguido: 0.6,
+  acoso: 0.9,
+  acosoJefe: 2,
+  apuro: 40,
+  futuro: 0.65,
+};
 
 interface Perfil {
   ramas: number; // jugadas que se exploran a segundo nivel (0 = solo una)
@@ -331,7 +354,7 @@ class Pensador implements Bot {
           const c = prueba(x.c, a);
           if (c) mejor = Math.max(mejor, this.evalua(c, base));
         }
-        x.v = x.v * 0.35 + mejor * 0.65;
+        x.v = x.v * (1 - PESOS.futuro) + mejor * PESOS.futuro;
       }
       for (const x of l.slice(this.p.ramas)) x.v = -Infinity;
     }
@@ -366,15 +389,17 @@ class Pensador implements Bot {
     let previsto = 0;
     let enemigos = 0;
     let dmin = 99;
+    let jefe = false;
     if (c.nivel.piso === base.piso) {
       for (const s of c.enemigos()) {
         if (!base.enemigos.has(s.id) && s.alerta < 2) continue;
         const def = defSer(s.def);
         const d = distancia(s.p, g.p);
         dmin = Math.min(dmin, d);
+        if (esJefe(def)) jefe = true;
         const peligroso = s.ataque * (def.peso === 3 ? 1.4 : 1);
         // Rematar vale más que repartir; los estados restan amenaza.
-        let amenaza = peligroso * 1.6 + (s.vida + s.escudo) * (esJefe(def) ? 1.3 : 0.75);
+        let amenaza = peligroso * PESOS.amenaza + (s.vida + s.escudo) * (esJefe(def) ? PESOS.herirJefe : PESOS.herir);
         for (const e of s.estados) {
           if (e.e === 'veneno' || e.e === 'quemado') amenaza -= Math.min(s.vida, e.pot * e.turnos) * 0.4;
           else if (e.e === 'aturdido') amenaza -= peligroso * 1.2;
@@ -385,7 +410,7 @@ class Pensador implements Bot {
         if (s.intencion.tipo === 'habilidad') {
           const h = c.habsDe(s)[s.intencion.hab];
           if (h && h.uso === undefined || h?.uso === 'atacar') {
-            if (h!.modo === 'fijado' ? s.intencion.casillas.includes(g.p) : true) previsto += c.danoHab(s, h!) * (h!.modo === 'fijado' ? 0.45 : 0.6);
+            if (h!.modo === 'fijado' ? s.intencion.casillas.includes(g.p) : true) previsto += c.danoHab(s, h!) * (h!.modo === 'fijado' ? PESOS.fijado : PESOS.seguido);
           }
         }
       }
@@ -393,13 +418,19 @@ class Pensador implements Bot {
     const vida = Math.max(0, g.vida + g.escudo * 0.6 - previsto * this.p.previsor);
     const f = vida / max;
     // Utilidad cóncava: perder vida duele más cuanta menos queda.
-    let v = 120 * Math.sqrt(Math.max(0, f)) + vida * 0.8;
-    if (g.vida <= previsto) v -= 40 * this.p.previsor;
+    let v = PESOS.vidaRaiz * Math.sqrt(Math.max(0, f)) + vida * PESOS.vida;
+    if (g.vida <= previsto) v -= PESOS.apuro * this.p.previsor;
     const luz = g.luz / c.luzMax();
-    v += g.luz * 0.32 + 18 * Math.sqrt(luz);
+    v += g.luz * PESOS.luz + PESOS.luzRaiz * Math.sqrt(luz);
     v -= enemigos;
-    if (dmin < 99) v -= Math.min(dmin, 8) * 0.9 * (c.alcanceGolpe() > 1 ? 0.3 : 1);
+    if (dmin < 99) v -= Math.min(dmin, 8) * (jefe ? PESOS.acosoJefe : PESOS.acoso) * (c.alcanceGolpe() > 1 ? 0.3 : 1);
     v += c.g.marcas.bajas * 3;
+    // Con poca luz, un fanal apagado es un objetivo en sí mismo.
+    if (luz < 0.4 && c.nivel.piso === base.piso) {
+      let df = 99;
+      for (const r of c.nivel.rasgos) if (r.tipo === 'fanal' && !r.usado && c.nivel.explorado[r.p]) df = Math.min(df, distancia(r.p, g.p));
+      if (df < 99) v -= Math.min(df, 12) * (0.4 - luz) * 5;
+    }
     for (const e of g.estados) {
       if (e.e === 'veneno' || e.e === 'quemado') v -= e.pot * e.turnos * 0.8;
       else if (e.e === 'aturdido') v -= 14;

@@ -13,10 +13,10 @@ const beberLlama = golpe('Beber la llama', [dano(0.9), { t: 'apagaLuz', n: 3 }])
 const vendaval: HabEnemigo = { id: 'vendaval', nombre: 'Vendaval de alas', modo: 'fijado', forma: 'nova', alcance: 3, radio: 3, recarga: 5, carga: 2, efectos: [dano(1.8), { t: 'empuja', n: 3 }] };
 const picado: HabEnemigo = { id: 'picado', nombre: 'Caída a la llama', modo: 'fijado', forma: 'linea', alcance: 7, recarga: 3, efectos: [{ t: 'embiste' }, dano(1.6)] };
 
-const haz = (carga: 1 | 2, esc: number): HabEnemigo => ({ id: 'haz', nombre: 'Haz de Fresnel', modo: 'fijado', forma: 'linea', alcance: 12, recarga: 2, carga, efectos: [dano(esc, 'luz')] });
-const foco: HabEnemigo = { id: 'foco', nombre: 'Foco al rojo', modo: 'fijado', forma: 'area', alcance: 9, radio: 1, recarga: 2, efectos: [dano(1.4, 'luz')] };
-const repeler: HabEnemigo = { id: 'repeler', nombre: 'Fulgor', modo: 'fijado', forma: 'nova', alcance: 2, radio: 2, recarga: 3, efectos: [dano(1.3, 'luz'), { t: 'empuja', n: 2 }] };
-const punzada: HabEnemigo = { id: 'punzada', nombre: 'Punzada de luz', modo: 'seguido', forma: 'ser', alcance: 6, recarga: 1, efectos: [dano(0.7, 'luz')] };
+const haz = (carga: 1 | 2, esc: number): HabEnemigo => ({ id: 'haz', nombre: 'Haz de Fresnel', modo: 'fijado', forma: 'linea', alcance: 12, recarga: 4, carga, efectos: [dano(esc, 'luz')] });
+const foco: HabEnemigo = { id: 'foco', nombre: 'Foco al rojo', modo: 'fijado', forma: 'area', alcance: 7, radio: 1, recarga: 4, efectos: [dano(1.4, 'luz')] };
+const repeler: HabEnemigo = { id: 'repeler', nombre: 'Fulgor', modo: 'fijado', forma: 'nova', alcance: 2, radio: 2, recarga: 5, efectos: [dano(1.3, 'luz'), { t: 'empuja', n: 2 }] };
+const punzada: HabEnemigo = { id: 'punzada', nombre: 'Punzada de luz', modo: 'seguido', forma: 'ser', alcance: 4, recarga: 2, efectos: [dano(0.7, 'luz')] };
 
 // ── Viviendas ──
 const fregar: HabEnemigo = { id: 'fregar', nombre: 'Fregar el suelo', modo: 'fijado', forma: 'cono', alcance: 3, recarga: 4, efectos: [dano(1, 'frio'), { t: 'estado', e: 'mojado', turnos: 5 }, { t: 'empuja', n: 1 }] };

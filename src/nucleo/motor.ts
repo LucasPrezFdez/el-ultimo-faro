@@ -1063,7 +1063,8 @@ export class Juego {
     const n = this.nivel;
     const p = c.p;
     const piso = n.piso;
-    const t = n.terreno[p];
+    // Con todo inundado, ni la escalera queda a salvo.
+    const t = n.terreno[p] === T.escalera && n.inundadas > 0 && n.inundadas >= n.ordenMarea.length ? T.profunda : n.terreno[p];
     const f = s ? 1 : Math.max(0, 1 + this.stat('danoSuperficies') / 100);
     const herir = (d: number, tipo: TipoDano, causa: string) => {
       if (d * f < 0.5) return;

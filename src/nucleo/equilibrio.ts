@@ -14,7 +14,7 @@ export const EQ = {
   /** Escalado enemigo por planta. */
   vidaPorPiso: 0.17,
   danoPorPiso: 0.085,
-  vidaJefe: 1,
+  vidaJefe: 0.65,
   danoOscuro: 1.3,
   golpeDesprevenido: 2,
   /** Presupuesto de enemigos: base + porPiso × planta. */

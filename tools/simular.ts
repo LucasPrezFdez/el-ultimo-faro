@@ -3,14 +3,19 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { creaBot, juega, type NivelBot } from '../src/bots/bots.ts';
+import { creaBot, juega, PESOS, type NivelBot } from '../src/bots/bots.ts';
 import { CLASES, HABILIDADES, OBJETOS } from '../src/datos/catalogo.ts';
 import { AJUSTE, EQ } from '../src/nucleo/equilibrio.ts';
 import { Juego } from '../src/nucleo/motor.ts';
 import type { Clase } from '../src/nucleo/tipos.ts';
 
 /** Ajustes de prueba: --eq vidaJefe=0.6,marea=180 --aj farero.vida=1.1 */
-function ajusta(eq: string, aj: string): void {
+function ajusta(eq: string, aj: string, pb: string): void {
+  for (const x of pb.split(',').filter(Boolean)) {
+    const [k, v] = x.split('=');
+    if (!(k! in PESOS)) throw new Error('No existe PESOS.' + k);
+    (PESOS as Record<string, number>)[k!] = Number(v);
+  }
   for (const x of eq.split(',').filter(Boolean)) {
     const [k, v] = x.split('=');
     if (!(k! in EQ)) throw new Error('No existe EQ.' + k);
@@ -44,8 +49,8 @@ interface Ficha extends Encargo {
 }
 
 if (!isMainThread) {
-  const { lista, eq, aj } = workerData as { lista: Encargo[]; eq: string; aj: string };
-  ajusta(eq, aj);
+  const { lista, eq, aj, pb } = workerData as { lista: Encargo[]; eq: string; aj: string; pb: string };
+  ajusta(eq, aj, pb);
   for (const e of lista) {
     const j = Juego.nueva(e.semilla, e.clase);
     const r = juega(j, creaBot(e.nivel, e.semilla));
@@ -73,7 +78,7 @@ if (!isMainThread) {
   const fichas: Ficha[] = [];
   await Promise.all(
     Array.from({ length: hilos }, (_, h) => {
-      const w = new Worker(new URL(import.meta.url), { workerData: { lista: encargos.filter((_, i) => i % hilos === h), eq: arg('eq', ''), aj: arg('aj', '') } });
+      const w = new Worker(new URL(import.meta.url), { workerData: { lista: encargos.filter((_, i) => i % hilos === h), eq: arg('eq', ''), aj: arg('aj', ''), pb: arg('pb', '') } });
       w.on('message', (f: Ficha) => fichas.push(f));
       return new Promise<void>((ok, mal) => {
         w.on('error', mal);
@@ -95,6 +100,7 @@ if (!isMainThread) {
       const err = 196 * Math.sqrt((p * (1 - p)) / Math.max(1, k.length));
       console.log(`  ${c.padEnd(15)} ${pct(v, k.length).padStart(7)} ±${err.toFixed(1)}  (${k.length})  planta media ${(media(k.map((f) => f.piso)) + 1).toFixed(1)}`);
     }
+    console.log(`  planta media global ${(media(l.map((f) => f.piso)) + 1).toFixed(2)}`);
     if (process.argv.includes('--breve')) continue;
     const mu = l.filter((f) => !f.gana);
     const porPiso = Array.from({ length: 15 }, (_, p) => mu.filter((f) => f.piso === p).length);
