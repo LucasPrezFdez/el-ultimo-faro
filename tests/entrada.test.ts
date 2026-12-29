@@ -267,6 +267,22 @@ describe('previsión y cifras reales', () => {
     expect(pre.size).toBeGreaterThan(1);
     for (const [p, n] of pre) expect(real.get(casa.get(p)!)).toBe(n);
   });
+  it('a oscuras se sabe si van a golpear, pero no quién ni cuánto', () => {
+    const j = aOscuras([]);
+    const s = pon(j, ENEMIGOS[0]!.id, C + 2, { vida: 50, alerta: 2 });
+    j.refresca();
+    expect(j.ve(s)).toBe(1);
+    const hab = j.habsDe(s).findIndex((h) => h.efectos.some((e) => e.t === 'dano'));
+    const lee = (tipo: 'mover' | 'habilidad', en = 1) => {
+      s.intencion = { tipo, hab: Math.max(0, hab), casillas: [C], en, objetivo: -1 };
+      return `${fichaCasilla(j, s.p).lineas.join(' ')} ${leeEntorno(j)}`;
+    };
+    expect(lee('habilidad')).toMatch(/va a golpear/);
+    expect(lee('habilidad')).not.toContain(ENEMIGOS[0]!.nombre);
+    expect(lee('habilidad')).not.toMatch(/\d+ de daño/);
+    expect(lee('habilidad', 2)).not.toMatch(/va a golpear/);
+    expect(lee('mover')).toMatch(/Sabe que estás aquí/);
+  });
   it('la ficha enseña el coste y la recarga con lo que llevas', () => {
     const j = sala('farero');
     j.jug.habilidades = [{ id: 'far_destello', nivel: 1, recarga: 0 }];

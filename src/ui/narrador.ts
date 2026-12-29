@@ -6,6 +6,7 @@ import { EQ } from '../nucleo/equilibrio.ts';
 import { esMalo, Juego } from '../nucleo/motor.ts';
 import { distancia, xDe, yDe } from '../nucleo/rejilla.ts';
 import { S, T, type Bioma, type Estado, type NombreSuperficie, type Ser, type Suceso, type TipoRasgo } from '../nucleo/tipos.ts';
+import { PRESAGIO, presagio } from './prevision.ts';
 import { num, plural } from './texto.ts';
 
 export const NOMBRE_BIOMA: Record<Bioma, string> = { galeria: 'Galería de la Linterna', viviendas: 'Viviendas Anegadas', maquinas: 'Sala de Máquinas', coral: 'Cimientos de Coral', fosa: 'Fosa Abisal' };
@@ -101,7 +102,7 @@ export function fichaCasilla(j: Juego, p: number): FichaCasilla {
   const sup = nombreSuperficie(n.superficie[p]!);
   if (sup) avisos.push(`${SUPERFICIES[sup][0]} (${plural(n.supTurnos[p]!, 'turno')}): ${SUPERFICIES[sup][1]}`);
   if (s && visto === 2) return { titulo: `${defSer(s.def).nombre}${s.elite ? ' de élite' : ''}`, lineas: [...lineas, ...avisos], ser: s, legible: true };
-  if (s && visto === 1) return { titulo: 'Un bulto en la oscuridad', lineas: ['Ilumínalo para saber qué es y qué va a hacer.'], ser: s, legible: false };
+  if (s && visto === 1) return { titulo: 'Un bulto en la oscuridad', lineas: [`${PRESAGIO[presagio(j, s)]} Ilumínalo para saber qué es y qué hará.`], ser: s, legible: false };
   if (p === j.jug.p) lineas.unshift('Estás aquí.');
   return { titulo: r ? (r.tipo === 'fanal' && r.usado ? 'Fanal encendido' : RASGOS[r.tipo].nombre) : t, lineas: r ? lineas : [...lineas, ...avisos], banal: !r && !sup && !suelo.length && BANALES.has(n.terreno[p]!) };
 }
@@ -122,7 +123,7 @@ export function leeEntorno(j: Juego): string {
   if (!vis.length) f.push('Ningún enemigo a la vista.');
   for (const s of vis) {
     if (j.ve(s) === 1) {
-      f.push(`Un bulto, ${rumbo(jug.p, s.p)}.`);
+      f.push(`Un bulto, ${rumbo(jug.p, s.p)}. ${PRESAGIO[presagio(j, s)]}`);
       continue;
     }
     const it = s.intencion;

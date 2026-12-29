@@ -1,5 +1,6 @@
 // Pintor del tablero. Solo lee el estado; nunca lo cambia.
 import { defSer, esJefe } from '../datos/catalogo.ts';
+import { presagio } from './prevision.ts';
 import { Juego } from '../nucleo/motor.ts';
 import { distancia, xDe, yDe } from '../nucleo/rejilla.ts';
 import { CASILLAS, LADO, S, T, type Estado, type Ser, type Suceso } from '../nucleo/tipos.ts';
@@ -808,7 +809,7 @@ export class Lienzo {
     }
     ctx.globalAlpha = a.alfa;
     if (a.ve === 1) {
-      // Un bulto: ni qué es ni qué hará.
+      // Un bulto: solo se nota si va a golpear.
       ctx.strokeStyle = '#93a8dc';
       ctx.lineWidth = Math.max(1, c * 0.04);
       ctx.setLineDash([c * 0.1, c * 0.1]);
@@ -816,7 +817,9 @@ export class Lienzo {
       ctx.arc(x + c / 2, y + c / 2, c * 0.44, 0, TAU);
       ctx.stroke();
       ctx.setLineDash([]);
-      texto(ctx, '?', x + c * 0.5, y + c * 0.5, c * 0.46, '#c6d4ff', av.tinta);
+      // Forma y color distintos: el aviso de golpe no depende solo del tono.
+      const pr = presagio(j, a.ser);
+      texto(ctx, pr === 'golpe' ? '!' : '?', x + c * 0.5, y + c * 0.5, c * (pr === 'golpe' ? 0.62 : 0.46), pr === 'golpe' ? '#ff9a86' : pr === 'acecho' ? '#ffe9a8' : '#c6d4ff', av.tinta);
       ctx.globalAlpha = 1;
       return;
     }

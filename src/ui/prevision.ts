@@ -65,6 +65,21 @@ export const legible = (j: Juego, id: number): boolean => {
   const s = j.ser(id);
   return !!s && j.ve(s) === 2;
 };
+/**
+ * Lo que delata a un bulto a oscuras: si se prepara para golpear en su próximo
+ * turno. No dice quién es, qué hará ni cuánto daño hace.
+ */
+export function presagio(j: Juego, s: Ser): 'golpe' | 'acecho' | 'calma' {
+  if (s.alerta < 2) return 'calma';
+  const it = s.intencion;
+  if (it.tipo !== 'habilidad' || it.en > 1 || j.tiene(s, 'aturdido')) return 'acecho';
+  return j.habsDe(s)[it.hab]?.efectos.some((e) => e.t === 'dano') ? 'golpe' : 'acecho';
+}
+export const PRESAGIO = {
+  golpe: 'Coge aire: va a golpear.',
+  acecho: 'Sabe que estás aquí.',
+  calma: 'No se ha fijado en ti.',
+} as const;
 export const nombreSer = (def: string): string => defSer(def).nombre;
 
 export interface Amenaza {

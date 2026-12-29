@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 148 · Pendientes: 67 · Total: 215
+Hechas: 152 · Pendientes: 64 · Total: 216
 
 ## Cimientos
 
@@ -195,11 +195,11 @@ Hechas: 148 · Pendientes: 67 · Total: 215
 - [ ] **T148** (P0) Prueba automática en navegador. *Criterio:* arranca, juega 50 turnos y falla con errores de consola.
 - [ ] **T149** (P1) Prueba de rendimiento. *Criterio:* dibujo medio por debajo de 8 ms.
 - [ ] **T150** (P1) Fuzzing del motor. *Criterio:* 10.000 acciones al azar sin invariantes rotas.
-- [ ] **T151** (P1) Revisión crítica por subagente. *Criterio:* hallazgos añadidos al backlog.
-- [ ] **T152** (P1) README con capturas y enlace. *Criterio:* capturas actuales y enlace que funciona.
+- [x] **T151** (P1) Revisión crítica por subagente. *Criterio:* hallazgos añadidos al backlog.
+- [x] **T152** (P1) README con capturas y enlace. *Criterio:* capturas actuales y enlace que funciona.
 - [ ] **T153** (P1) INFORME.md. *Criterio:* resultados finales, equilibrio y limitaciones.
-- [ ] **T154** (P2) Icono y metadatos. *Criterio:* favicon por código y descripción para compartir.
-- [ ] **T155** (P2) Funciona sin conexión. *Criterio:* segunda visita sin red carga el juego.
+- [x] **T154** (P2) Icono y metadatos. *Criterio:* favicon por código y descripción para compartir.
+- [x] **T155** (P2) Funciona sin conexión. *Criterio:* segunda visita sin red carga el juego.
 - [ ] **T156** (P2) Peso del paquete. *Criterio:* menos de 300 kB comprimido.
 
 ## Revisión 1: código
@@ -241,8 +241,8 @@ Hechas: 148 · Pendientes: 67 · Total: 215
 - [x] **T188** (P0) Jefes sin recortar en tablero y ficha. *Criterio:* captura de los diez jefes enteros.
 - [x] **T189** (P0) Menos tedio al explorar. *Criterio:* al menos el 40 % de los turnos con enemigos a la vista y 60-110 turnos por planta normal.
 - [ ] **T190** (P0) Dificultad creciente entre jefes. *Criterio:* parejas de bioma parecidas y los dos finales entre los que más matan.
-- [ ] **T191** (P1) Los jefes no repiten siempre el mismo ataque. *Criterio:* ninguna habilidad pasa del 45 % de sus intenciones.
-- [ ] **T192** (P1) La oscuridad ofrece juego propio. *Criterio:* a oscuras se sabe si alguien va a golpear, aunque no quién ni cuánto.
+- [x] **T191** (P1) Los jefes no repiten siempre el mismo ataque. *Criterio:* ninguna habilidad pasa del 45 % de sus intenciones.
+- [x] **T192** (P1) La oscuridad ofrece juego propio. *Criterio:* a oscuras se sabe si alguien va a golpear, aunque no quién ni cuánto.
 - [x] **T193** (P1) La ficha lateral prioriza a quien más daño te va a hacer y muestra el total del turno. *Criterio:* test de la prioridad.
 - [x] **T194** (P1) Pasar por suelo vacío no borra la ficha de la amenaza. *Criterio:* comprobado en navegador.
 - [x] **T195** (P1) El personaje se distingue siempre. *Criterio:* contorno claro y cifra de daño fuera del cuerpo.
@@ -266,4 +266,4 @@ Hechas: 148 · Pendientes: 67 · Total: 215
 - [x] **T213** (P2) Barra de talentos con coste y recarga rotulados. *Criterio:* captura.
 - [x] **T214** (P2) Botones táctiles de 44 px. *Criterio:* medido en navegador.
 - [x] **T215** (P2) Códice con siluetas y revelado por etapas. *Criterio:* captura al empezar.
-- [ ] **T216** (P1) El tablero aprovecha el espacio en plantas compactas. *Criterio:* casillas al menos un 15 % mayores y puntería exacta con ratón y dedo.
+- [x] **T216** (P1) El tablero aprovecha el espacio en plantas compactas. *Criterio:* casillas al menos un 15 % mayores y puntería exacta con ratón y dedo.
