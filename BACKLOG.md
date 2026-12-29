@@ -1,0 +1,203 @@
+# Backlog
+
+Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
+
+Hechas: 4 · Pendientes: 152 · Total: 156
+
+## Cimientos
+
+- [x] **T001** (P0) Repo público, licencia, .gitignore y correo noreply. *Criterio:* el primer commit usa el correo noreply y `npm run privacidad` pasa.
+- [x] **T002** (P0) CI con privacidad, build y tests. *Criterio:* el flujo termina en verde en `main`.
+- [x] **T003** (P0) Despliegue en Pages. *Criterio:* la URL pública responde con el build.
+- [x] **T004** (P0) Azar con semilla. *Criterio:* misma semilla, misma secuencia; el estado se restaura.
+- [ ] **T005** (P0) Tipos del estado de partida. *Criterio:* `Partida` pasa por JSON sin perder datos.
+- [ ] **T006** (P0) Geometría de rejilla y distancias. *Criterio:* tests de vecinos y bordes.
+- [ ] **T007** (P0) Campo de visión y línea de visión simétrica. *Criterio:* si A ve a B, B ve a A en 200 mapas.
+- [ ] **T008** (P0) Mapa de iluminación. *Criterio:* farol, fanales, fuego y resplandor iluminan con obstáculos.
+- [ ] **T009** (P0) Búsqueda de caminos por BFS. *Criterio:* camino mínimo y respeta peligros.
+- [ ] **T010** (P0) Clonado rápido de partida. *Criterio:* clonar y jugar no altera el original.
+
+## Mapas
+
+- [ ] **T011** (P0) Máscara circular y muros exteriores. *Criterio:* ninguna casilla transitable toca el borde.
+- [ ] **T012** (P0) Generador de anillos (Galería). *Criterio:* 200 semillas conexas.
+- [ ] **T013** (P0) Generador de salas (Viviendas). *Criterio:* 200 semillas conexas.
+- [ ] **T014** (P0) Generador de máquinas con columnas y vapor. *Criterio:* 200 semillas conexas.
+- [ ] **T015** (P0) Generador de cuevas (Coral). *Criterio:* 200 semillas conexas.
+- [ ] **T016** (P0) Generador de fosa con simas. *Criterio:* 200 semillas conexas sin cruzar simas.
+- [ ] **T017** (P0) Entrada y salida alejadas. *Criterio:* distancia de camino ≥ 14 en todas las plantas normales.
+- [ ] **T018** (P0) Arena de jefe. *Criterio:* espacio abierto alrededor del jefe y salida cerrada hasta vencerlo.
+- [ ] **T019** (P1) Colocación de cofres y fanales. *Criterio:* 2-4 cofres y 1-3 fanales por planta, siempre alcanzables.
+- [ ] **T020** (P1) Salas especiales. *Criterio:* mercader, altar, forja y santuario aparecen con la frecuencia prevista.
+- [ ] **T021** (P1) Reparto de enemigos lejos de la entrada. *Criterio:* ninguno a menos de 6 pasos al llegar.
+- [ ] **T022** (P1) Marea que inunda hacia la salida. *Criterio:* la salida es la última casilla en inundarse.
+
+## Motor
+
+- [ ] **T023** (P0) Mover, esperar y bajar. *Criterio:* acciones inválidas no gastan turno.
+- [ ] **T024** (P0) Golpe básico y gasto de luz. *Criterio:* gasta 1; sin luz hace la mitad.
+- [ ] **T025** (P0) Tres modos de farol. *Criterio:* radio, gasto y detección según la tabla.
+- [ ] **T026** (P0) Cauterizar. *Criterio:* cambia luz por vida y se rechaza sin luz o con vida llena.
+- [ ] **T027** (P0) Daño, armadura, crítico y resistencias. *Criterio:* tests con valores exactos.
+- [ ] **T028** (P0) Estados con duración. *Criterio:* cada estado tiene test de inicio, efecto y final.
+- [ ] **T029** (P0) Intérprete de efectos. *Criterio:* cada tipo de `Efecto` tiene test.
+- [ ] **T030** (P0) Formas de puntería. *Criterio:* objetivo, línea, cono, área y cruz devuelven las casillas esperadas.
+- [ ] **T031** (P0) Empujones y choques. *Criterio:* chocar daña; caer a una sima elimina.
+- [ ] **T032** (P0) Superficies. *Criterio:* el fuego prende el aceite, el agua apaga el fuego.
+- [ ] **T033** (P0) Disparadores de objetos y pasivas. *Criterio:* cada momento de disparo tiene test.
+- [ ] **T034** (P0) Condiciones. *Criterio:* cada condición tiene test.
+- [ ] **T035** (P0) Regla de oscuridad. *Criterio:* +30 % de daño recibido, golpe doble a desprevenidos y mejor botín.
+- [ ] **T036** (P1) Botín por rareza y planta. *Criterio:* la rareza media sube a oscuras de forma medible.
+- [ ] **T037** (P1) Equipar o fundir. *Criterio:* fundir da luz según rareza.
+- [ ] **T038** (P1) Elección de talento al bajar. *Criterio:* siempre 3 opciones válidas y distintas, o renunciar por luz.
+- [ ] **T039** (P1) Mejoras de habilidad. *Criterio:* niveles 1 a 3 con números mayores en cada uno.
+- [ ] **T040** (P1) Mercader. *Criterio:* compra descuenta perlas y no permite deuda.
+- [ ] **T041** (P1) Altar de pactos. *Criterio:* cada pacto muestra coste y beneficio antes de aceptar.
+- [ ] **T042** (P1) Forja. *Criterio:* mejora una habilidad a elegir.
+- [ ] **T043** (P1) Santuario. *Criterio:* ofrece vida o luz, no ambas.
+- [ ] **T044** (P1) Vapor cíclico. *Criterio:* el aviso aparece un turno antes.
+- [ ] **T045** (P1) Resucitar con reliquia. *Criterio:* funciona una sola vez.
+- [ ] **T046** (P0) Fin de partida y resumen. *Criterio:* victoria y derrota registran causa, turnos y clase.
+
+## Enemigos
+
+- [ ] **T047** (P0) Detección y estados de alerta. *Criterio:* dormido, patrulla y alerta según la luz.
+- [ ] **T048** (P0) Planificar y ejecutar intenciones. *Criterio:* siempre hay un turno del jugador entre plan y golpe.
+- [ ] **T049** (P0) Golpe fijado frente a seguido. *Criterio:* el fijado falla si te apartas; el seguido no.
+- [ ] **T050** (P0) Comportamiento cuerpo a cuerpo. *Criterio:* se acerca por el camino más corto.
+- [ ] **T051** (P0) Comportamiento a distancia. *Criterio:* guarda la distancia y busca línea.
+- [ ] **T052** (P1) Comportamiento de emboscada. *Criterio:* se oculta hasta que te acercas.
+- [ ] **T053** (P1) Comportamiento de apoyo. *Criterio:* cura o escuda a aliados heridos.
+- [ ] **T054** (P1) Comportamiento cobarde y errático. *Criterio:* huye con poca vida; se mueve al azar.
+- [ ] **T055** (P1) Rasgos ligados a la luz. *Criterio:* unos la temen, otros la persiguen, otros la devoran.
+- [ ] **T056** (P0) 12 enemigos de la Galería. *Criterio:* válidos, con intención legible y presentes en simulación.
+- [ ] **T057** (P0) 12 enemigos de las Viviendas. *Criterio:* igual que la anterior.
+- [ ] **T058** (P0) 12 enemigos de las Máquinas. *Criterio:* igual que la anterior.
+- [ ] **T059** (P0) 12 enemigos del Coral. *Criterio:* igual que la anterior.
+- [ ] **T060** (P0) 12 enemigos de la Fosa. *Criterio:* igual que la anterior.
+- [ ] **T061** (P0) 2 jefes de la Galería. *Criterio:* dos fases y al menos un golpe fijado cada uno.
+- [ ] **T062** (P0) 2 jefes de las Viviendas. *Criterio:* igual que la anterior.
+- [ ] **T063** (P0) 2 jefes de las Máquinas. *Criterio:* igual que la anterior.
+- [ ] **T064** (P0) 2 jefes del Coral. *Criterio:* igual que la anterior.
+- [ ] **T065** (P0) 2 jefes de la Fosa. *Criterio:* igual que la anterior.
+- [ ] **T066** (P2) Enemigos de élite. *Criterio:* variantes con un rasgo extra y mejor botín.
+
+## Clases y habilidades
+
+- [ ] **T067** (P0) Definición de 6 clases. *Criterio:* cada una inicia con equipo y habilidades propias.
+- [ ] **T068** (P0) 10 habilidades del Farero. *Criterio:* todas usables en test.
+- [ ] **T069** (P0) 10 habilidades de la Arponera. *Criterio:* igual que la anterior.
+- [ ] **T070** (P0) 10 habilidades del Buzo. *Criterio:* igual que la anterior.
+- [ ] **T071** (P0) 10 habilidades de la Pirotécnica. *Criterio:* igual que la anterior.
+- [ ] **T072** (P0) 10 habilidades de la Contrabandista. *Criterio:* igual que la anterior.
+- [ ] **T073** (P0) 10 habilidades de la Médium. *Criterio:* igual que la anterior.
+- [ ] **T074** (P0) 20 habilidades comunes. *Criterio:* igual que la anterior.
+- [ ] **T075** (P1) Aliados invocados. *Criterio:* actúan, reciben golpes y desaparecen al acabar.
+- [ ] **T076** (P1) Descripciones generadas. *Criterio:* cada habilidad y objeto produce texto sin huecos.
+
+## Objetos
+
+- [ ] **T077** (P0) 20 armas. *Criterio:* cada una cambia la forma de jugar, no solo números.
+- [ ] **T078** (P0) 16 abrigos. *Criterio:* igual que la anterior.
+- [ ] **T079** (P0) 14 faroles. *Criterio:* cada uno altera la economía de la luz.
+- [ ] **T080** (P0) 40 reliquias. *Criterio:* cada una con disparador o condición propia.
+- [ ] **T081** (P0) 30 consumibles. *Criterio:* cada uno usable en test.
+- [ ] **T082** (P1) Objetos abisales. *Criterio:* solo salen a oscuras y tienen contrapartida.
+- [ ] **T083** (P1) Prueba de unicidad. *Criterio:* no hay dos objetos con los mismos datos.
+
+## Bots y equilibrio
+
+- [ ] **T084** (P0) Bot novato. *Criterio:* termina partidas sin acciones inválidas.
+- [ ] **T085** (P0) Bot medio. *Criterio:* gana más que el novato.
+- [ ] **T086** (P0) Bot experto con anticipación. *Criterio:* gana más que el medio.
+- [ ] **T087** (P0) Simulador en hilos. *Criterio:* 2.000 partidas en menos de 15 minutos con informe por clase.
+- [ ] **T088** (P0) Sin bloqueos. *Criterio:* ninguna partida supera el límite de turnos.
+- [ ] **T089** (P0) Equilibrio inicial de clases. *Criterio:* experto entre 40 % y 60 % en todas.
+- [ ] **T090** (P1) Informe de uso de habilidades y objetos. *Criterio:* lista las que nadie elige y las que siempre ganan.
+- [ ] **T091** (P1) Informe de muertes por enemigo y planta. *Criterio:* detecta picos de dificultad.
+- [ ] **T092** (P1) Ajuste de curva por planta. *Criterio:* ninguna planta concentra más del 20 % de las muertes.
+- [ ] **T093** (P1) Duración media. *Criterio:* 900-1.600 turnos en partidas ganadas.
+- [ ] **T094** (P2) Test de equilibrio reducido en CI. *Criterio:* muestra pequeña con márgenes amplios y semilla fija.
+
+## Gráficos
+
+- [ ] **T095** (P0) Dibujo del mapa por bioma. *Criterio:* cinco paletas y texturas reconocibles.
+- [ ] **T096** (P0) Iluminación cálida con penumbra. *Criterio:* la luz del farol se degrada y respeta los muros.
+- [ ] **T097** (P0) Sprites de las 6 clases. *Criterio:* distinguibles a 32 px.
+- [ ] **T098** (P0) Sprites de 60 enemigos. *Criterio:* ninguno repite dibujo.
+- [ ] **T099** (P0) Sprites de 10 jefes. *Criterio:* más grandes y con silueta propia.
+- [ ] **T100** (P1) Iconos de 120 objetos. *Criterio:* cada uno con forma según su tipo y color de rareza.
+- [ ] **T101** (P1) Iconos de 80 habilidades. *Criterio:* cada una reconocible.
+- [ ] **T102** (P0) Dibujo de intenciones. *Criterio:* flecha, golpe, casillas fijadas y daño.
+- [ ] **T103** (P1) Animación de movimiento y golpe. *Criterio:* menos de 200 ms y se puede acelerar.
+- [ ] **T104** (P1) Números de daño y partículas. *Criterio:* no tapan las intenciones.
+- [ ] **T105** (P1) Superficies animadas. *Criterio:* fuego, aceite, tinta, esporas, sal y resplandor.
+- [ ] **T106** (P1) Agua y marea. *Criterio:* se ve qué casillas se inundarán.
+- [ ] **T107** (P2) Fondo de la torre y burbujas. *Criterio:* sin coste apreciable por fotograma.
+- [ ] **T108** (P2) Transición de bajada. *Criterio:* menos de un segundo y omitible.
+
+## Interfaz
+
+- [ ] **T109** (P0) Panel de vida, luz, farol y planta. *Criterio:* se actualiza en cada turno.
+- [ ] **T110** (P0) Barra de habilidades con recarga y coste. *Criterio:* muestra por qué no se puede usar una.
+- [ ] **T111** (P0) Puntería con vista previa. *Criterio:* muestra casillas y daño antes de confirmar.
+- [ ] **T112** (P0) Ficha de casilla y enemigo. *Criterio:* al pasar el ratón o con el cursor de teclado.
+- [ ] **T113** (P0) Menú principal. *Criterio:* continuar, nueva, opciones, códice y ayuda.
+- [ ] **T114** (P0) Selección de clase. *Criterio:* rasgo, estadísticas y habilidades iniciales.
+- [ ] **T115** (P0) Diálogos de elección. *Criterio:* manejables con teclado y ratón.
+- [ ] **T116** (P0) Final de partida. *Criterio:* resumen con causa, turnos y botón de repetir.
+- [ ] **T117** (P1) Registro de sucesos. *Criterio:* últimos mensajes y panel completo.
+- [ ] **T118** (P1) Inventario y reliquias. *Criterio:* detalles de cada hueco.
+- [ ] **T119** (P1) Movimiento al hacer clic. *Criterio:* se detiene al aparecer un enemigo.
+- [ ] **T120** (P1) Exploración automática. *Criterio:* se detiene ante peligro u objeto.
+- [ ] **T121** (P1) Control táctil. *Criterio:* partida completa jugable a 390 px de ancho.
+- [ ] **T122** (P1) Códice. *Criterio:* enemigos, objetos y habilidades descubiertos.
+- [ ] **T123** (P2) Semilla compartible. *Criterio:* misma semilla, mismo faro.
+- [ ] **T124** (P2) Estadísticas históricas. *Criterio:* victorias por clase y mejor planta.
+- [ ] **T125** (P2) Logros. *Criterio:* al menos 20 con progreso guardado.
+
+## Guardado
+
+- [ ] **T126** (P0) Guardado automático. *Criterio:* recargar la página continúa en el mismo turno.
+- [ ] **T127** (P0) Versión y migración. *Criterio:* un guardado antiguo o corrupto no rompe el juego.
+- [ ] **T128** (P1) Exportar e importar partida. *Criterio:* texto copiable que se restaura.
+
+## Tutorial
+
+- [ ] **T129** (P0) Planta guiada. *Criterio:* enseña mover, farol, intenciones, atacar, curar y bajar.
+- [ ] **T130** (P1) Consejos contextuales. *Criterio:* cada uno sale una vez y se pueden desactivar.
+- [ ] **T131** (P1) Ayuda con reglas. *Criterio:* accesible en todo momento.
+
+## Sonido
+
+- [ ] **T132** (P0) Motor WebAudio y volúmenes. *Criterio:* sin archivos; respeta el silencio y el primer gesto.
+- [ ] **T133** (P0) Efectos por suceso. *Criterio:* al menos 25 sonidos distintos.
+- [ ] **T134** (P1) Música generativa por bioma. *Criterio:* cinco ambientes distintos sin cortes.
+- [ ] **T135** (P1) Música de jefe. *Criterio:* entra y sale con fundido.
+- [ ] **T136** (P2) Sonido según la luz. *Criterio:* filtro más cerrado a oscuras.
+
+## Accesibilidad
+
+- [ ] **T137** (P0) Juego completo con teclado. *Criterio:* una partida entera sin ratón.
+- [ ] **T138** (P0) Teclas configurables. *Criterio:* sin conflictos y con restaurar.
+- [ ] **T139** (P0) Región viva para lector de pantalla. *Criterio:* anuncia sucesos importantes en español.
+- [ ] **T140** (P1) Descripción textual del entorno. *Criterio:* una tecla lee enemigos, distancias e intenciones.
+- [ ] **T141** (P1) Alto contraste. *Criterio:* bordes y fondo distinguibles.
+- [ ] **T142** (P1) Paletas para daltonismo. *Criterio:* ninguna información depende solo del color.
+- [ ] **T143** (P1) Tamaño de texto. *Criterio:* de 85 % a 150 % sin solapes.
+- [ ] **T144** (P1) Movimiento reducido. *Criterio:* respeta la preferencia del sistema.
+- [ ] **T145** (P1) Subtítulos de sonido. *Criterio:* opción que muestra los sonidos relevantes.
+- [ ] **T146** (P2) Modo sereno. *Criterio:* daño recibido ajustable y marcado en el resumen.
+- [ ] **T147** (P1) Foco visible y roles. *Criterio:* navegación por tabulador en todas las pantallas.
+
+## Calidad y publicación
+
+- [ ] **T148** (P0) Prueba automática en navegador. *Criterio:* arranca, juega 50 turnos y falla con errores de consola.
+- [ ] **T149** (P1) Prueba de rendimiento. *Criterio:* dibujo medio por debajo de 8 ms.
+- [ ] **T150** (P1) Fuzzing del motor. *Criterio:* 10.000 acciones al azar sin invariantes rotas.
+- [ ] **T151** (P1) Revisión crítica por subagente. *Criterio:* hallazgos añadidos al backlog.
+- [ ] **T152** (P1) README con capturas y enlace. *Criterio:* capturas actuales y enlace que funciona.
+- [ ] **T153** (P1) INFORME.md. *Criterio:* resultados finales, equilibrio y limitaciones.
+- [ ] **T154** (P2) Icono y metadatos. *Criterio:* favicon por código y descripción para compartir.
+- [ ] **T155** (P2) Funciona sin conexión. *Criterio:* segunda visita sin red carga el juego.
+- [ ] **T156** (P2) Peso del paquete. *Criterio:* menos de 300 kB comprimido.
