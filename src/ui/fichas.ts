@@ -1,6 +1,6 @@
 // Fragmentos visuales reutilizados: fichas de objeto, talento y enemigo.
 import { clase, defSer, esJefe, habilidad, objeto, pacto } from '../datos/catalogo.ts';
-import { comparaLineas, describeAtaques, describeCaracter, describeHabilidad, describeIntencion, describeObjeto, describePacto, type CifraDano } from '../datos/textos.ts';
+import { comparaLineas, describeAtaques, describeCaracter, textoRasgo, describeHabilidad, describeIntencion, describeObjeto, describePacto, type CifraDano } from '../datos/textos.ts';
 import { habilidadNivel, type Juego } from '../nucleo/motor.ts';
 import type { Clase, Habilidad, Hueco, Opcion, Rareza, Ser } from '../nucleo/tipos.ts';
 import { dibujo, h, mete } from './dom.ts';
@@ -82,7 +82,7 @@ export function fichaDeCasilla(j: Juego, f: FichaCasilla): HTMLElement {
     esJefe(d) ? h('p', { clase: 'sabor ficha-consejo', texto: d.sabor }) : null,
     s.bando === 'enemigo' ? h('p', { clase: s.alerta < 2 || s.intencion.tipo !== 'habilidad' ? 'intencion intencion-tranquila' : 'intencion', texto: s.alerta < 2 ? ALERTA[s.alerta] : describeIntencion(j, s) }) : h('p', { clase: 'intencion intencion-tranquila', texto: s.turnos > 0 ? `Lucha a tu lado ${plural(s.turnos, 'turno')} más.` : 'Lucha a tu lado.' }),
     estadosEl(s.estados),
-    h('ul', { clase: 'reglas reglas-menores' }, ...reglas(describeCaracter(s.def)), ...(esJefe(d) ? [] : reglas(ataques))),
+    h('ul', { clase: 'reglas reglas-menores' }, ...(s.extra ? [h('li', { clase: 'regla-elite', texto: `De élite. ${textoRasgo(s.extra)}` })] : []), ...reglas(describeCaracter(s.def)), ...(esJefe(d) ? [] : reglas(ataques))),
     esJefe(d) ? h('details', { clase: 'ficha-ataques', open: ataquesAbiertos, ontoggle: (e: Event) => (ataquesAbiertos = (e.target as HTMLDetailsElement).open) }, h('summary', { texto: 'Todos sus ataques' }), h('ul', { clase: 'reglas reglas-menores' }, ...reglas(ataques))) : null,
     d.sabor && !esJefe(d) ? h('p', { clase: 'sabor', texto: d.sabor }) : null,
     f.lineas.length ? h('ul', { clase: 'reglas reglas-menores' }, ...reglas(f.lineas)) : null,

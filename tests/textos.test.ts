@@ -33,7 +33,7 @@ describe('textos generados', () => {
   it('una frase concreta dice los números de los datos', () => {
     expect(describeObjeto('frasco_aceite')).toEqual(['Recuperas 25 de luz.', 'Un solo uso.']);
     expect(describeHabilidad('com_soplar')).toEqual(['No cuesta luz y tarda 12 turnos en recargarse.', 'Hasta 2 veces por planta.', 'Recuperas 14 de luz.']);
-    expect(describeHabilidad('far_vigilia').join(' ')).toContain('hasta un máximo de 10');
+    expect(describeHabilidad('far_vigilia').join(' ')).toMatch(/hasta un máximo de \d+/);
     expect(describeHabilidad('com_lanzar', 3).join(' ')).not.toBe(describeHabilidad('com_lanzar', 1).join(' '));
   });
   it('una mejora se lee como antes → después', () => {

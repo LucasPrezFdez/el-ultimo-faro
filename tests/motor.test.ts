@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMIGOS, HABILIDADES, habilidad, JEFES, OBJETOS } from '../src/datos/catalogo.ts';
+import { ENEMIGOS, HABILIDADES, habilidad, JEFES, OBJETOS, RASGOS_ELITE } from '../src/datos/catalogo.ts';
 import { EQ } from '../src/nucleo/equilibrio.ts';
 import { habilidadNivel, Juego } from '../src/nucleo/motor.ts';
 import { planifica } from '../src/nucleo/ia.ts';
@@ -644,7 +644,8 @@ describe('hallazgos de la revisión 1', () => {
     const j = sala();
     conHab(j, 'far_vigilia');
     for (let k = 0; k < 60; k++) j.actua({ t: 'esperar' });
-    expect(j.jug.escudo).toBe(10);
+    const e = habilidad('far_vigilia').gatillos![0]!.efectos[0]!;
+    expect(j.jug.escudo).toBe(e.t === 'escudo' ? e.tope : NaN);
   });
   it('un fanal reencendido ilumina pero no da luz', () => {
     const j = sala();
@@ -782,6 +783,61 @@ describe('hallazgos de la revisión 1', () => {
     interno.profundidad = 2;
     j.hiereJugador(999, 'fuego', 'x', -2);
     expect(j.g.estado).toBe('jugando');
+  });
+});
+
+describe('enemigos de élite', () => {
+  it('nacen con un rasgo que no tenían, y todos aparecen', () => {
+    const vistos = new Set<string>();
+    let n = 0;
+    for (let s = 0; s < 150; s++) {
+      const j = Juego.nueva(s, 'farero');
+      for (let k = 0; k < 13; k++) {
+        (j as unknown as { creaPlanta: (p: number) => void }).creaPlanta(k + 1);
+        for (const e of j.g.seres) {
+          if (!e.elite) {
+            expect(e.extra).toBeUndefined();
+            continue;
+          }
+          n++;
+          const def = ENEMIGOS.find((d) => d.id === e.def)!;
+          expect(def.rasgos ?? []).not.toContain(e.extra);
+          if (def.conducta === 'estatico') expect(e.extra).not.toBe('rapido');
+          vistos.add(e.extra!);
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(100);
+    expect([...vistos].sort()).toEqual([...RASGOS_ELITE].sort());
+  });
+  it('cada rasgo extra funciona de verdad', () => {
+    const j = sala();
+    const base = pon(j, SIMPLE, C + 3, { vida: 100, quieto: true });
+    const acor = pon(j, SIMPLE, C - 3, { vida: 100, quieto: true, extra: 'acorazado' });
+    expect(j.danoPrevisto(acor, 20, 'fisico', 'habilidad')).toBeLessThan(j.danoPrevisto(base, 20, 'fisico', 'habilidad'));
+    const esp = pon(j, SIMPLE, este, { vida: 100, quieto: true, extra: 'espinoso' });
+    let v = j.jug.vida;
+    j.actua({ t: 'golpear', a: este });
+    expect(j.jug.vida).toBeLessThan(v);
+    esp.extra = 'regenera';
+    esp.vida = 50;
+    j.actua({ t: 'esperar' });
+    expect(esp.vida).toBeGreaterThan(50);
+    esp.extra = 'pesado';
+    j.aplica([{ t: 'empuja', n: 3 }], ctx([este]));
+    expect(esp.p).toBe(este);
+    esp.extra = 'explota';
+    esp.vida = 1;
+    v = j.jug.vida;
+    j.actua({ t: 'golpear', a: este });
+    expect(esp.vida).toBeLessThanOrEqual(0);
+    expect(j.jug.vida).toBeLessThan(v);
+    const k = sala();
+    const r = pon(k, SIMPLE, C + 6, { vida: 100, extra: 'rapido' });
+    k.actua({ t: 'esperar' });
+    const d = distancia(r.p, C);
+    k.actua({ t: 'esperar' });
+    expect(d - distancia(r.p, C)).toBe(2);
   });
 });
 

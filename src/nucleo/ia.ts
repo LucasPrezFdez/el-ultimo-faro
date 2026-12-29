@@ -1,6 +1,6 @@
 // Turnos de enemigos y aliados. Regla de oro: un enemigo planifica al acabar su
 // turno y ejecuta en el siguiente, así que la persona siempre puede responder.
-import { defSer, esJefe } from '../datos/catalogo.ts';
+import { defSer, esJefe, tieneRasgo } from '../datos/catalogo.ts';
 import { EQ } from './equilibrio.ts';
 import { casillasForma } from './formas.ts';
 import type { Cuerpo, Juego } from './motor.ts';
@@ -128,7 +128,7 @@ function vaga(J: Juego, s: Ser, def: DefEnemigo): void {
 }
 
 function mueve(J: Juego, s: Ser, def: DefEnemigo): void {
-  const pasos = def.rasgos?.includes('rapido') || (def.rasgos?.includes('nada') && J.nivel.terreno[s.p] === T.agua) ? 2 : 1;
+  const pasos = tieneRasgo(s, 'rapido') || (def.rasgos?.includes('nada') && J.nivel.terreno[s.p] === T.agua) ? 2 : 1;
   for (let k = 0; k < pasos && s.vida > 0; k++) {
     const obj = elegido(J, s);
     if (J.tiene(s, 'miedo') || (def.conducta === 'cobarde' && s.vida < s.vidaMax * 0.4)) {
@@ -256,7 +256,7 @@ export function turnoSer(J: Juego, s: Ser): void {
 
 function actuaSer(J: Juego, s: Ser, def: DefEnemigo, pierde: boolean): void {
   s.movido = false;
-  if (def.rasgos?.includes('regenera') && !J.tiene(s, 'quemado')) J.curaSer(s, s.vidaMax * 0.04);
+  if (tieneRasgo(s, 'regenera') && !J.tiene(s, 'quemado')) J.curaSer(s, s.vidaMax * 0.04);
   if (pierde) {
     s.intencion = nada();
     if (s.alerta === 2 || s.bando === 'aliado') planifica(J, s);

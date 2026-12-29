@@ -407,6 +407,8 @@ export interface Ser {
   intencion: Intencion;
   fase: number;
   elite: boolean;
+  /** Rasgo de más que llevan los de élite. */
+  extra?: RasgoEnemigo;
   /** Aliados temporales; −1 = permanente. */
   turnos: number;
   movido: boolean;

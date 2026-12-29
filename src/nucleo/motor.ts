@@ -1,5 +1,5 @@
 // Motor de juego: aplica acciones sobre una `Partida` y emite sucesos.
-import { clase as defClase, defSer, ENEMIGOS, esJefe, habilidad, HABILIDADES, JEFES, objeto, OBJETOS, pacto, PACTOS } from '../datos/catalogo.ts';
+import { clase as defClase, defSer, ENEMIGOS, esJefe, habilidad, HABILIDADES, JEFES, objeto, OBJETOS, pacto, PACTOS, RASGOS_ELITE, tieneRasgo } from '../datos/catalogo.ts';
 import { Azar } from './azar.ts';
 import { AJUSTE, EQ } from './equilibrio.ts';
 import { casillasForma } from './formas.ts';
@@ -527,7 +527,7 @@ export class Juego {
     if (this.tiene(s, 'marcado')) d *= 1 + this.pot(s, 'marcado') / 100;
     if (this.tiene(s, 'mojado')) d *= tipo === 'rayo' ? 1.5 : tipo === 'fuego' ? 0.5 : 1;
     d *= 1 - (def.resiste?.[tipo] ?? 0) / 100;
-    if (def.rasgos?.includes('acorazado') && !s.movido) d *= 0.6;
+    if (tieneRasgo(s, 'acorazado') && !s.movido) d *= 0.6;
     if (!perfora && tipo !== 'veneno' && tipo !== 'sombra' && !this.tiene(s, 'fragil')) d -= s.armadura + this.pot(s, 'coraza');
     return Math.max(1, Math.round(d));
   }
@@ -586,7 +586,7 @@ export class Juego {
         else if (this.azar.prob(0.14)) this.nivel.suelo.push({ p: s.p, tipo: 'aceite', n: this.azar.entero(4, 8) });
       }
     }
-    if (def.rasgos?.includes('explota') && autor !== -3) {
+    if (tieneRasgo(s, 'explota') && autor !== -3) {
       const zona = rombo(s.p, 1).filter((p) => !esSolido(this.nivel.terreno[p]!));
       this.emite({ t: 'golpe', de: s.id, a: s.p, casillas: zona });
       const n = Math.round(s.ataque * 0.9);
@@ -724,7 +724,7 @@ export class Juego {
     if (s) {
       if (s.vida <= 0) return;
       const d = defSer(s.def);
-      const duro = d.rasgos?.includes('pesado') || esJefe(d);
+      const duro = tieneRasgo(s, 'pesado') || esJefe(d);
       if (e === 'veneno' && (d.resiste?.veneno ?? 0) >= 100) return;
       if (duro && (e === 'aturdido' || e === 'miedo' || e === 'raices')) {
         // Los pesados y jefes lo sufren un turno y luego resisten cinco.
@@ -1051,7 +1051,7 @@ export class Juego {
   private empuja(c: Cuerpo, desde: number, n: number, ctx: Contexto): void {
     if (c.vida <= 0 || c.p === desde) return;
     const def = 'def' in c ? defSer(c.def) : null;
-    if (def && (def.rasgos?.includes('pesado') || def.conducta === 'estatico' || esJefe(def))) return;
+    if (def && (tieneRasgo(c as Ser, 'pesado') || def.conducta === 'estatico' || esJefe(def))) return;
     const vuela = def?.rasgos?.includes('vuela') ?? false;
     const d = n > 0 ? dirDominante(desde, c.p) : dirDominante(c.p, desde);
     let q = c.p;
@@ -1414,7 +1414,7 @@ export class Juego {
     this.mejoraActual = j.mejoraGolpe;
     j.mejoraGolpe = 0;
     this.emite({ t: 'golpe', de: -1, a: p, casillas: cas });
-    const espinoso = defSer(s.def).rasgos?.includes('espinoso') && distancia(p, j.p) === 1;
+    const espinoso = tieneRasgo(s, 'espinoso') && distancia(p, j.p) === 1;
     const efectos: Efecto[] = [{ t: 'dano', esc: 1, tipo }, ...(arma?.alGolpe ?? [])];
     // El coste se cobra después: con luz exacta el golpe sale entero.
     this.aplica(efectos, { autor: -1, origen: j.p, casillas: cas, fuente: 'golpe', nombre: arma?.nombre ?? 'golpe' });
@@ -1780,6 +1780,7 @@ export class Juego {
       const p = puestos[i++]!;
       if (!this.libre(p)) continue;
       const s = this.creaSer(def, p, 'enemigo', elite);
+      if (elite) s.extra = this.azar.elige(RASGOS_ELITE.filter((r) => !def.rasgos?.includes(r) && !(r === 'rapido' && def.conducta === 'estatico')));
       s.alerta = this.azar.prob(0.45) ? 1 : 0;
       g.seres.push(s);
       pres -= def.peso + (elite ? 1 : 0);

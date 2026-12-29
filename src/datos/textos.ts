@@ -377,7 +377,7 @@ function textoConducta(c: Conducta): string {
     default: return nunca(c);
   }
 }
-function textoRasgo(r: RasgoEnemigo): string {
+export function textoRasgo(r: RasgoEnemigo): string {
   switch (r) {
     case 'vuela': return 'Vuela: ignora el agua, las simas, el coral y las superficies.';
     case 'nada': return 'Nada: en el agua es más rápido y se cura.';

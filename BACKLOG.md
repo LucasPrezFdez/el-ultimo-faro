@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 152 · Pendientes: 64 · Total: 216
+Hechas: 156 · Pendientes: 60 · Total: 216
 
 ## Cimientos
 
@@ -80,7 +80,7 @@ Hechas: 152 · Pendientes: 64 · Total: 216
 - [x] **T063** (P0) 2 jefes de las Máquinas. *Criterio:* igual que la anterior.
 - [x] **T064** (P0) 2 jefes del Coral. *Criterio:* igual que la anterior.
 - [x] **T065** (P0) 2 jefes de la Fosa. *Criterio:* igual que la anterior.
-- [ ] **T066** (P2) Enemigos de élite. *Criterio:* variantes con un rasgo extra y mejor botín.
+- [x] **T066** (P2) Enemigos de élite. *Criterio:* variantes con un rasgo extra y mejor botín.
 
 ## Clases y habilidades
 
@@ -115,9 +115,9 @@ Hechas: 152 · Pendientes: 64 · Total: 216
 - [ ] **T089** (P0) Equilibrio inicial de clases. *Criterio:* experto entre 40 % y 60 % en todas.
 - [x] **T090** (P1) Informe de uso de habilidades y objetos. *Criterio:* lista las que nadie elige y las que siempre ganan.
 - [x] **T091** (P1) Informe de muertes por enemigo y planta. *Criterio:* detecta picos de dificultad.
-- [ ] **T092** (P1) Ajuste de curva por planta. *Criterio:* ninguna planta concentra más del 20 % de las muertes.
+- [x] **T092** (P1) Ajuste de curva por planta. *Criterio:* ninguna planta concentra más del 20 % de las muertes.
 - [ ] **T093** (P1) Duración media. *Criterio:* 900-1.600 turnos en partidas ganadas.
-- [ ] **T094** (P2) Test de equilibrio reducido en CI. *Criterio:* muestra pequeña con márgenes amplios y semilla fija.
+- [x] **T094** (P2) Test de equilibrio reducido en CI. *Criterio:* muestra pequeña con márgenes amplios y semilla fija.
 
 ## Gráficos
 
@@ -240,7 +240,7 @@ Hechas: 152 · Pendientes: 64 · Total: 216
 - [x] **T187** (P0) Avisos fuera del tablero, de uno en uno y que se cierren al actuar. *Criterio:* captura móvil sin tapar casillas ni diálogos.
 - [x] **T188** (P0) Jefes sin recortar en tablero y ficha. *Criterio:* captura de los diez jefes enteros.
 - [x] **T189** (P0) Menos tedio al explorar. *Criterio:* al menos el 40 % de los turnos con enemigos a la vista y 60-110 turnos por planta normal.
-- [ ] **T190** (P0) Dificultad creciente entre jefes. *Criterio:* parejas de bioma parecidas y los dos finales entre los que más matan.
+- [x] **T190** (P0) Dificultad creciente entre jefes. *Criterio:* parejas de bioma parecidas y los dos finales entre los que más matan.
 - [x] **T191** (P1) Los jefes no repiten siempre el mismo ataque. *Criterio:* ninguna habilidad pasa del 45 % de sus intenciones.
 - [x] **T192** (P1) La oscuridad ofrece juego propio. *Criterio:* a oscuras se sabe si alguien va a golpear, aunque no quién ni cuánto.
 - [x] **T193** (P1) La ficha lateral prioriza a quien más daño te va a hacer y muestra el total del turno. *Criterio:* test de la prioridad.

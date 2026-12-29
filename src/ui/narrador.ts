@@ -128,7 +128,7 @@ export function leeEntorno(j: Juego): string {
     }
     const it = s.intencion;
     const fijada = it.tipo === 'habilidad' && j.habsDe(s)[it.hab]?.modo === 'fijado' && it.casillas.includes(jug.p);
-    f.push(`${defSer(s.def).nombre}, ${rumbo(jug.p, s.p)}, vida ${s.vida} de ${s.vidaMax}${s.estados.length ? `, ${estadosTexto(s)}` : ''}. ${s.alerta < 2 ? ALERTA[s.alerta] : describeIntencion(j, s)}${fijada ? ' Estás en la zona marcada: apártate.' : ''}`);
+    f.push(`${defSer(s.def).nombre}${s.elite ? ` de élite (${s.extra ?? 'sin rasgo'})` : ''}, ${rumbo(jug.p, s.p)}, vida ${s.vida} de ${s.vidaMax}${s.estados.length ? `, ${estadosTexto(s)}` : ''}. ${s.alerta < 2 ? ALERTA[s.alerta] : describeIntencion(j, s)}${fijada ? ' Estás en la zona marcada: apártate.' : ''}`);
   }
   const amenazas = zonaAmenazada(j);
   const libres = (['norte', 'este', 'sur', 'oeste'] as const).filter((_, i) => {

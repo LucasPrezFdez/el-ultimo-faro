@@ -464,3 +464,4 @@ summary { cursor: pointer; font-family: var(--titulos); font-size: 1.12rem; }
 /* La guía crece lo justo para su paso más largo. */
 @media (min-width: 861px) { :root[data-grande='si'] .guia { height: 7.2rem; } }
 @media (max-width: 860px) { :root[data-grande='si'] .guia { height: 9.8rem; } }
+.regla-elite { color: var(--luz, #ffc75a); }
