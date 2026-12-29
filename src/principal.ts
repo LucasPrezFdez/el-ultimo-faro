@@ -2,9 +2,11 @@ import './estilo.css';
 import { Juego } from './nucleo/motor.ts';
 import type { Accion } from './nucleo/tipos.ts';
 import { App } from './ui/app.ts';
+import { hayDialogo, teclaAyuda } from './ui/dialogo.ts';
 import { guardaPartida } from './ui/guardado.ts';
-import { pantallaClases, pantallaFinal, pantallaMenu, type Navega } from './ui/menus.ts';
+import { abreAyuda, pantallaClases, pantallaFinal, pantallaMenu, type Navega } from './ui/menus.ts';
 import { PantallaPartida } from './ui/partida.ts';
+import { ordenDe, teclaDe } from './ui/teclas.ts';
 import { creaTutorial } from './ui/tutorial.ts';
 
 const app = new App(document.querySelector<HTMLElement>('#app')!);
@@ -17,7 +19,7 @@ function juega(j: Juego, tutorial = false): void {
     {
       menu: nav.menu,
       fin: (x) => {
-        app.muestra(pantallaFinal(x, nav), salir);
+        app.muestra(pantallaFinal(app, x, nav), salir);
         app.sonido.ambiente(null, false, x.g.estado === 'victoria' ? 1 : 0.2);
       },
       finTutorial: () => (app.progreso.tutorial ? nav.menu() : nav.tutorial()),
@@ -48,6 +50,21 @@ const nav: Navega = {
   continua: (g) => juega(new Juego(g)),
   tutorial: () => juega(creaTutorial(), true),
 };
+// La ayuda responde en cualquier pantalla y encima de cualquier diálogo.
+teclaAyuda.pulsa = (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const en = document.activeElement;
+  const escribe = en instanceof HTMLTextAreaElement || (en instanceof HTMLInputElement && en.type === 'text');
+  const t = teclaDe(e);
+  // El espacio sigue siendo de lo que tenga el foco.
+  if (escribe || (t === ' ' && en !== document.body) || ordenDe(app.ajustes.teclas, t) !== 'ayuda') return;
+  e.preventDefault();
+  abreAyuda(app);
+};
+// En partida, sin diálogo delante, la atiende el tablero.
+window.addEventListener('keydown', (e) => {
+  if (!actual && !hayDialogo()) teclaAyuda.pulsa(e);
+});
 nav.menu();
 if (app.almacen.temporal) app.avisa('Este navegador no deja guardar: la partida y el progreso se perderán al cerrar la pestaña.', 'aviso-malo', 9000);
 

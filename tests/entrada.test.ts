@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CLASES, ENEMIGOS } from '../src/datos/catalogo.ts';
+import { CLASES, ENEMIGOS, HABILIDADES, objeto, OBJETOS } from '../src/datos/catalogo.ts';
 import { Juego } from '../src/nucleo/motor.ts';
 import { distancia, VECINOS } from '../src/nucleo/rejilla.ts';
 import { S, T, type Estado } from '../src/nucleo/tipos.ts';
-import { caminoHasta, exploraPaso, peligrosa } from '../src/ui/exploracion.ts';
+import { caminoHasta, exploraPaso, peligrosa, recogido } from '../src/ui/exploracion.ts';
 import { describeHabilidad } from '../src/datos/textos.ts';
 import { C, pon, sala } from './ayudas.ts';
 import { fichaCasilla, leeEntorno, narra, rumbo } from '../src/ui/narrador.ts';
-import { amenazas, cifrasReales, previsionDano, previsionGolpe, protagonista } from '../src/ui/prevision.ts';
+import { afectaSinApuntar, amenazas, cifrasReales, previsionDano, previsionGolpe, protagonista, zonaPrevista } from '../src/ui/prevision.ts';
 import { asigna, ordenDe, ORDENES, sanea, teclaDe, teclaPara, type Mapa } from '../src/ui/teclas.ts';
 
 describe('teclas', () => {
@@ -29,6 +29,13 @@ describe('teclas', () => {
     expect(asigna({}, 'farol', 'arrowup')).toHaveProperty('error');
     expect(sanea({ farol: 'c', nada: 'z' })).toEqual({});
     expect(sanea({ farol: 'k', nada: 'z' })).toEqual({ farol: 'k' });
+  });
+  it('una orden nueva no tira las teclas que ya se habían cambiado (T137)', () => {
+    const g = teclaPara({}, 'golpear');
+    const m = sanea({ farol: g });
+    expect(m.farol).toBe(g);
+    expect(m.golpear).toBeDefined();
+    expect(new Set(ORDENES.map((o) => teclaPara(m, o.id))).size).toBe(ORDENES.length);
   });
   it('los dígitos no dependen de la distribución', () => {
     expect(teclaDe({ key: '"', code: 'Digit2', shiftKey: true })).toBe('may+d2');
@@ -80,6 +87,20 @@ describe('caminos', () => {
       expect(e.alto).toMatch(/escalera/);
       expect(j.jug.p).toBe(j.nivel.salida);
     }
+  });
+  it('sabe qué se acaba de recoger, para detenerse (T120)', () => {
+    const j = sala();
+    const id = OBJETOS.find((o) => o.hueco === 'consumible')!.id;
+    j.jug.consumibles = [];
+    j.jug.luz = 10;
+    j.nivel.suelo = [{ p: C + 1, tipo: 'objeto', id }, { p: C + 2, tipo: 'aceite', n: 5 }];
+    const da = (p: number) => {
+      const antes = j.nivel.suelo;
+      return recogido(antes, j, j.actua({ t: 'mover', a: p }));
+    };
+    expect(da(C + 1)).toBe(objeto(id).nombre);
+    expect(da(C + 2)).toBe('aceite');
+    expect(da(C + 3)).toBe('');
   });
   it('se detiene con enemigos a la vista', () => {
     const j = Juego.nueva(1, 'farero');
@@ -266,6 +287,29 @@ describe('previsión y cifras reales', () => {
     const real = heridas(() => j.actua({ t: 'habilidad', i: 0, a: C }));
     expect(pre.size).toBeGreaterThan(1);
     for (const [p, n] of pre) expect(real.get(casa.get(p)!)).toBe(n);
+  });
+  // Todo lo que hiere sin apuntar: ahora mismo, dos consumibles y «Rasgar el velo».
+  const sueltos = [...OBJETOS.filter((o) => o.hueco === 'consumible'), ...HABILIDADES.filter((h) => h.tipo === 'activa')].filter((x) => afectaSinApuntar(x) && x.efectos!.some((e) => e.t === 'dano'));
+  it.each(sueltos.flatMap((x) => [[x.id, 90], [x.id, 5]] as const))('%s con %i de luz: se ve a quién daña y cuánto antes de gastarlo (T111)', (id, luz) => {
+    const j = sala('medium');
+    const stat = j.stat.bind(j);
+    j.stat = (k) => (k === 'critico' ? 0 : stat(k));
+    const l = [C + 1, C - 42, C + 4].map((p) => pon(j, ENEMIGOS[0]!.id, p, { vida: 500, alerta: 2, quieto: true }));
+    j.jug.luz = luz;
+    const cosa = sueltos.find((x) => x.id === id)!;
+    const esObjeto = 'hueco' in cosa;
+    if (esObjeto) j.jug.consumibles = [id];
+    else j.jug.habilidades = [{ id, nivel: 1, recarga: 0 }];
+    j.refresca();
+    const def = esObjeto ? cosa : j.hab(0);
+    const a = cosa.forma === 'casilla' ? C - 1 : C;
+    const casillas = j.casillas(def, a);
+    const pre = previsionDano(j, def, casillas, esObjeto ? 'consumible' : 'habilidad');
+    if (luz === 90) expect(pre.size).toBeGreaterThan(0);
+    const zona = zonaPrevista(j, def, casillas);
+    for (const p of pre.keys()) expect(zona).toContain(p);
+    const real = heridas(() => j.actua(esObjeto ? { t: 'consumir', i: 0, a } : { t: 'habilidad', i: 0, a }));
+    expect(l.map((s) => pre.get(s.p) ?? 0)).toEqual(l.map((s) => real.get(s.id) ?? 0));
   });
   it('a oscuras se sabe si van a golpear, pero no quién ni cuánto', () => {
     const j = aOscuras([]);

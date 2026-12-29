@@ -193,6 +193,23 @@ describe('guardado', () => {
     expect(await importa(t.slice(0, -8))).toHaveProperty('error');
     expect(await importa('hola')).toHaveProperty('error');
   });
+  it('movimiento reducido: manda el sistema mientras no se elija a mano (T144)', () => {
+    const a = almacenMemoria();
+    const x = cargaAjustes(a, false);
+    x.volumenMusica = 0.1;
+    guardaAjustes(a, x);
+    expect(cargaAjustes(a, true)).toMatchObject({ movimientoReducido: true, movimientoElegido: false, volumenMusica: 0.1 });
+    expect(cargaAjustes(a, false).movimientoReducido).toBe(false);
+    for (const v of [true, false]) {
+      guardaAjustes(a, { ...x, movimientoReducido: v, movimientoElegido: true });
+      for (const sistema of [true, false]) expect(cargaAjustes(a, sistema)).toMatchObject({ movimientoReducido: v, movimientoElegido: true });
+    }
+    // Lo que guardaban las versiones anteriores: un «no» que nadie eligió.
+    a.setItem(CLAVES.ajustes, '{"movimientoReducido":false}');
+    expect(cargaAjustes(a, true).movimientoReducido).toBe(true);
+    a.setItem(CLAVES.ajustes, '{"movimientoReducido":true}');
+    expect(cargaAjustes(a, false).movimientoReducido).toBe(true);
+  });
   it('ajustes: conserva lo válido y corrige lo demás', () => {
     const a = almacenMemoria();
     expect(cargaAjustes(a, true).movimientoReducido).toBe(true);

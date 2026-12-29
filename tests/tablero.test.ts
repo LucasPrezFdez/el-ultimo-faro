@@ -6,7 +6,8 @@ import { avisos, ruido } from '../src/ui/tablero/paleta.ts';
 import { Azar } from '../src/nucleo/azar.ts';
 import { esPisoJefe, generaPlanta } from '../src/nucleo/mapa.ts';
 import { esSolido, xDe, yDe } from '../src/nucleo/rejilla.ts';
-import { CASILLAS, LADO, T } from '../src/nucleo/tipos.ts';
+import { CASILLAS, LADO, S, T } from '../src/nucleo/tipos.ts';
+import { pintaSuperficie } from '../src/ui/tablero/rasgos.ts';
 import { aumento, casillaDe, encuadra, RADIO_MARCO } from '../src/ui/tablero/encuadre.ts';
 import { AJUSTES_BASE } from '../src/ui/ajustes.ts';
 
@@ -122,5 +123,20 @@ describe('encuadre', () => {
     terreno[10 * LADO + 1] = T.suelo;
     const k = aumento({ terreno, esJefe: false });
     expect(9.5 * k).toBeLessThan(RADIO_MARCO);
+  });
+});
+
+describe('superficies animadas (T105)', () => {
+  /** Contexto que solo apunta lo que se le pide dibujar. */
+  const dibuja = (s: number, t: number) => {
+    const l: string[] = [];
+    const ctx = new Proxy({}, { get: (_, m) => (...a: unknown[]) => void l.push(`${String(m)}(${a.join()})`), set: (_, m, v) => (l.push(`${String(m)}=${v}`), true) });
+    pintaSuperficie(ctx as CanvasRenderingContext2D, s, 100, 40, t, 9);
+    return l.join('\n');
+  };
+  it.each(['fuego', 'aceite', 'tinta', 'esporas', 'sal', 'resplandor'] as const)('%s se mueve con el tiempo y se queda quieta con el reloj parado', (n) => {
+    const vistos = new Set([0, 0.4, 0.8, 1.2, 1.6, 2].map((t) => dibuja(S[n], t)));
+    expect(vistos.size).toBeGreaterThan(3);
+    expect(dibuja(S[n], 1)).toBe(dibuja(S[n], 1));
   });
 });

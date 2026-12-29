@@ -7,6 +7,8 @@ export interface Ajustes {
   /** Paleta de avisos: rojo/verde o azul/amarillo sustituidos. */
   paleta: 'normal' | 'rojoverde' | 'azulamarillo';
   movimientoReducido: boolean;
+  /** Elegido a mano. Si no, manda la preferencia del sistema. */
+  movimientoElegido: boolean;
   escalaTexto: number; // 0.85..1.5
   subtitulos: boolean;
   velocidad: 1 | 2 | 4; // de animación
@@ -21,6 +23,7 @@ export const AJUSTES_BASE: Ajustes = {
   altoContraste: false,
   paleta: 'normal',
   movimientoReducido: false,
+  movimientoElegido: false,
   escalaTexto: 1,
   subtitulos: false,
   velocidad: 1,

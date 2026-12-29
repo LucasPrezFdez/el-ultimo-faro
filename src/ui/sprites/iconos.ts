@@ -1,4 +1,5 @@
 // Iconos de habilidades y objetos. `c` es el color de acento (rareza o clase).
+import { DIBUJOS_HABILIDAD } from './iconosHabilidad.ts';
 import { DIBUJOS_OBJETO } from './iconosObjeto.ts';
 import { claro, el, mezcla, oscuro, poli, puntas, rec, TINTA, type Kit } from './kit.ts';
 
@@ -139,10 +140,11 @@ export const DIBUJOS: Record<string, Icono> = {
   linterna: (k, c) => { k.f(poli(60, 30, 99, 0, 99, 90, 60, 62), 'rgba(255,226,140,.35)').f(poli(60, 36, 99, 22, 99, 68, 60, 56), 'rgba(255,240,190,.55)'); lineas(k, 'M18 32Q30 8 46 30', H, 5); k.v(rec(6, 32, 44, 30, 6), c, { sombra: 7 }).v(poli(46, 34, 62, 20, 62, 74, 46, 60), O, { sombra: 5 }).f(el(63, 47, 5, 24), '#fffbe0').v(rec(14, 62, 16, 26, 4), M, { sombra: 4 }).f(el(24, 46, 4), TINTA); },
   candil: (k, c) => k.v('M8 54Q30 50 60 54L92 42Q92 66 70 76Q60 86 38 84Q12 80 8 54Z', O, { sombra: 7 }).l('M12 56Q-6 34 18 34Q28 38 22 52', O, 5).llama(88, 46, 36, c),
   lente: (k, c) => k.v(el(50, 46, 40), O, { sombra: 6 }).v(el(50, 46, 31), c, { sombra: 0 }).t(el(50, 46, 21), '#ffffff', 2.4).t(el(50, 46, 11), '#ffffff', 2.4).f(poli(28, 58, 54, 18, 64, 24, 36, 66), 'rgba(255,255,255,.7)').v(rec(30, 84, 40, 11, 3), O, { sombra: 3 }),
-  farolrojo: (k) => farolillo(k, '#7d4040', '#ff6a4a'),
-  farolnegro: (k) => farolillo(k, '#4a4a68', '#a27cf0'),
-  farolazul: (k) => farolillo(k, H, '#6ad2f2'),
-  farolverde: (k) => farolillo(k, '#5c7a5a', '#9be86a'),
+  // El armazón lleva el color de rareza; la llama, lo que distingue a cada uno.
+  farolrojo: (k, c) => farolillo(k, c, '#ff6a4a'),
+  farolnegro: (k, c) => farolillo(k, c, '#a27cf0'),
+  farolazul: (k, c) => farolillo(k, c, '#6ad2f2'),
+  farolverde: (k, c) => farolillo(k, c, '#9be86a'),
 
   // ───────── Reliquias ─────────
   concha: (k, c) => k.v('M50 90L36 80Q2 66 6 38Q14 10 50 8Q86 10 94 38Q98 66 64 80Z', c, { sombra: 8 }).t('M50 84V14M46 80L28 16M54 80L72 16M42 78L11 34M58 78L89 34', oscuro(c, 0.55), 3.4),
@@ -186,6 +188,7 @@ export const DIBUJOS: Record<string, Icono> = {
   polvora: (k, c) => k.v('M30 34Q8 56 16 82Q50 98 84 82Q92 56 70 34Z', M, { sombra: 8 }).v('M28 16Q50 26 72 16L68 36H32Z', M, { sombra: 3 }).t('M30 35H70', c, 7).f(el(50, 62, 13), TINTA).f(puntas(50, 62, 11, 5, 8), '#ffb03a'),
   ascua: (k, c) => k.brillo(50, 54, 48, c, 0.8).v(poli(24, 72, 18, 44, 42, 22, 76, 32, 84, 62, 60, 84), mezcla(c, '#7a2a1a', 0.5), { sombra: 7 }).t('M34 60L46 44L60 56L72 44M46 44L48 30M60 56L56 74', '#ffe07a', 5),
   ...DIBUJOS_OBJETO,
+  ...DIBUJOS_HABILIDAD,
   generico: (k, c) => k.v('M30 32Q12 52 14 72Q18 92 50 92Q82 92 86 72Q88 52 70 32Z', M, { sombra: 8 }).v('M28 14Q40 22 50 14Q60 22 72 14L68 32H32Z', M, { sombra: 3 }).t('M30 33H70', c, 7).v(puntas(50, 64, 16, 7, 4), c, { sombra: 3 }),
 };
 

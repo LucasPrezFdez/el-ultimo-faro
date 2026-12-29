@@ -4,6 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { createServer, type ViteDevServer } from 'vite';
+import { Azar } from '../src/nucleo/azar.ts';
 import type { Juego } from '../src/nucleo/motor.ts';
 
 const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
@@ -48,6 +49,37 @@ const maqueta = (p: Page) =>
     return malos;
   });
 
+/** Espera a que nadie esté andando: un paseo da un paso cada 130 ms. */
+async function reposa(p: Page): Promise<Awaited<ReturnType<typeof estado>>> {
+  for (let e = await estado(p); ; ) {
+    await p.waitForTimeout(450);
+    const n = await estado(p);
+    if (n?.turno === e?.turno && n?.p === e?.p && n?.estado === e?.estado) return n;
+    e = n;
+  }
+}
+/** Lo que se sale por los lados en un diálogo o una pantalla. */
+const desbordes = (p: Page, raiz: string) =>
+  // El ancho pedido, no `innerWidth`: en móvil crece si la página desborda.
+  p.evaluate(([raiz, innerWidth]) => {
+    const malos: string[] = [];
+    if (document.documentElement.scrollWidth > innerWidth + 1) malos.push(`página ${document.documentElement.scrollWidth}`);
+    for (const caja of document.querySelectorAll<HTMLElement>(raiz))
+      for (const e of [caja, ...caja.querySelectorAll<HTMLElement>('*')]) {
+        const r = e.getBoundingClientRect();
+        // Los dibujos llevan un 30 % de aire transparente.
+        if (!r.width || e.closest('.solo-lector, svg, canvas')) continue;
+        if (r.right > innerWidth + 1 || r.left < -1) malos.push(`${e.tagName}.${e.className} ${Math.round(r.left)}–${Math.round(r.right)}`);
+        else if (!e.matches('.codice-casilla') && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX !== 'visible') {
+          const fin = r.left + e.clientLeft + e.clientWidth;
+          const quien = [...e.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > fin + 1).at(-1);
+          malos.push(`${e.className} corta ${e.scrollWidth - e.clientWidth} px por ${quien?.tagName}.${quien?.className} «${quien?.textContent?.slice(0, 30)}»`);
+        }
+      }
+    return [...new Set(malos)].slice(0, 6);
+  }, [raiz, p.viewportSize()!.width] as const);
+/** Siempre las mismas pulsaciones: un fallo se puede repetir. */
+const azar = new Azar(20);
 /** Juega con pulsaciones reales. */
 async function juegaTurnos(p: Page, hasta: number): Promise<void> {
   for (let k = 0; k < hasta * 6; k++) {
@@ -71,7 +103,7 @@ async function juegaTurnos(p: Page, hasta: number): Promise<void> {
     } else if (!e.enemigos && k % 3 === 0) {
       await p.keyboard.press('o');
       await p.waitForTimeout(500);
-    } else await p.keyboard.press(['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', ' '][Math.floor(Math.random() * 5)]!);
+    } else await p.keyboard.press(['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', ' '][azar.entero(0, 4)]!);
     await p.waitForTimeout(40);
   }
 }
@@ -169,7 +201,7 @@ try {
   await foto(p, '11-equipo');
   await p.keyboard.press('Escape');
   await juegaTurnos(p, TURNOS);
-  await p.waitForTimeout(300);
+  await reposa(p);
   await foto(p, '12-partida-fin');
   const antes = await estado(p);
   comprueba(!!antes && (antes.turno >= Math.min(50, TURNOS) || antes.estado !== 'jugando'), `se juega por teclado (${antes?.turno} turnos)`);
@@ -193,6 +225,203 @@ try {
   await foto(p, '13-final');
   comprueba(await p.getByText('Se apagó el farol').isVisible(), 'la derrota lleva al resumen');
   await ctx.close();
+
+  // ── Lo que se decide con el teclado: golpe a distancia, vista previa y ayuda ──
+  const ck = await nav.newContext({ viewport: { width: 1366, height: 768 }, locale: 'es-ES' });
+  const k = await ck.newPage();
+  vigila(k, 'teclado');
+  await k.addInitScript(() => localStorage.setItem('faro:ajustes', '{"consejos":false}'));
+  await k.goto(url, { waitUntil: 'load' });
+  const titulos = async () => (await k.locator('.dialogo h2').allTextContents()).join(' > ');
+  const pideAyuda = async (donde: string) => {
+    const antes = await titulos();
+    await k.keyboard.press('?');
+    const con = await titulos();
+    await k.keyboard.press('Escape');
+    comprueba(con === [antes, 'Manual del torrero'].filter(Boolean).join(' > ') && (await titulos()) === antes, `la ayuda se abre y se cierra en: ${donde}`);
+  };
+  await pideAyuda('menú');
+  await k.getByRole('button', { name: 'Opciones', exact: true }).click();
+  await pideAyuda('opciones');
+  await k.keyboard.press('Escape');
+  await k.getByRole('button', { name: /Nueva guardia/ }).click();
+  await pideAyuda('elección de clase');
+  comprueba(await k.getByRole('button', { name: 'Ayuda', exact: true }).isVisible(), 'elección de clase: botón de ayuda');
+  await k.locator('#c-arponera').check({ force: true });
+  await k.locator('#semilla').focus();
+  await k.keyboard.type('a?');
+  comprueba((await k.inputValue('#semilla')) === 'a?' && (await titulos()) === '', 'escribir ? en la semilla no abre la ayuda');
+  await k.fill('#semilla', '7');
+  await k.getByRole('button', { name: 'Empezar a bajar' }).click();
+  await k.waitForSelector('.partida');
+  await k.waitForTimeout(500);
+  await pideAyuda('partida');
+  await k.keyboard.press('Escape');
+  await pideAyuda('pausa');
+  await k.locator('.lista-botones').getByText('Bitácora').click();
+  comprueba((await titulos()) === 'Bitácora' && (await k.locator('.bitacora-larga li').count()) > 0, 'la bitácora se abre desde la pausa');
+  await k.keyboard.press('Escape');
+  /** Sala despejada con un enemigo al alcance del arpón, pero no pegado. */
+  const escena = () =>
+    k.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      const n = j.nivel;
+      const s = j.g.seres.find((x) => x.bando === 'enemigo')!;
+      j.g.seres = [s];
+      for (let y = 7; y <= 13; y++) for (let x = 7; x <= 13; x++) (n.terreno[y * 21 + x] = 2), (n.superficie[y * 21 + x] = 0), (n.explorado[y * 21 + x] = 1);
+      n.rasgos = [];
+      n.suelo = [];
+      j.jug.p = 10 * 21 + 10;
+      j.jug.luz = j.luzMax();
+      j.jug.vida = j.vidaMax();
+      j.jug.farol = 2;
+      s.p = 10 * 21 + 12;
+      s.vida = s.vidaMax = 400;
+      s.alerta = 2;
+      s.estados = [{ e: 'aturdido', turnos: 99, pot: 0 }];
+      j.jug.consumibles = ['trueno_enlatado', 'tinta_fosa'];
+      j.refresca();
+      window.__faro!.actua({ t: 'esperar' });
+      return s.id;
+    });
+  const id = await escena();
+  const vida = () => k.evaluate((id) => window.__faro!.juego()!.ser(id)!.vida, id);
+  let v = await vida();
+  await k.keyboard.press('g');
+  await k.waitForTimeout(150);
+  comprueba((await vida()) === v && ((await k.locator('.orden-si').textContent()) ?? '').includes('Golpear'), 'G señala a quien alcanza el golpe, sin gastar turno');
+  await foto(k, '14-golpe-distancia');
+  await k.keyboard.press('Enter');
+  comprueba((await vida()) < v, 'Intro golpea a distancia');
+  v = await vida();
+  await k.keyboard.press('x');
+  await k.keyboard.press('Enter');
+  comprueba((await vida()) < v, 'examinar e Intro también golpea a distancia');
+  for (const [que, tecla] of [['Trueno enlatado', 'Shift+Digit1'], ['Tinta de la fosa', 'Shift+Digit1']] as const) {
+    v = await vida();
+    const cuantos = () => k.evaluate(() => window.__faro!.juego()!.jug.consumibles.length);
+    const n = await cuantos();
+    await k.keyboard.press(tecla);
+    await k.waitForTimeout(150);
+    const texto = (await k.locator('.ficha').textContent()) ?? '';
+    comprueba((await cuantos()) === n && /\d+ de daño/.test(texto), `${que}: enseña a quién daña antes de gastarse`);
+    await foto(k, `15-previa-${n}`);
+    await k.keyboard.press('Enter');
+    comprueba((await cuantos()) === n - 1 && (await vida()) < v, `${que}: al confirmar se usa`);
+    if ((await k.locator('.dialogo').count()) > 0) await k.keyboard.press('1');
+  }
+  // Las cifras de daño (peso 900) se pintan antes que los globos de intención (peso 800) en cada fotograma.
+  await k.evaluate(() => {
+    const m = { juntos: 0, tapados: 0, fotograma: -1, aviso: false, cifra: false };
+    Object.assign(window, { __orden: m });
+    const original = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (...a) {
+      const t = Number(document.timeline.currentTime);
+      if (t !== m.fotograma) Object.assign(m, { fotograma: t, aviso: false, cifra: false });
+      if (this.font.startsWith('900')) {
+        m.cifra = true;
+        if (m.aviso) m.tapados++;
+      } else if (this.font.startsWith('800')) {
+        if (m.cifra && !m.aviso) m.juntos++;
+        m.aviso = true;
+      }
+      return original.apply(this, a);
+    };
+  });
+  await k.evaluate((id) => {
+    const j = window.__faro!.juego()!;
+    const s = j.ser(id)!;
+    s.p = j.jug.p + 1;
+    s.estados = [{ e: 'aturdido', turnos: 99, pot: 0 }];
+    j.jug.farol = 2;
+    j.jug.luz = j.luzMax();
+    j.jug.vida = j.vidaMax();
+    j.refresca();
+  }, id);
+  for (let n = 0; n < 4; n++) {
+    // Quieto en su sitio y con un golpe anunciado: así hay siempre globo que tapar.
+    await k.evaluate((id) => {
+      const j = window.__faro!.juego()!;
+      const s = j.ser(id)!;
+      window.__faro!.actua({ t: 'golpear', a: s.p });
+      s.intencion = { tipo: 'habilidad', hab: j.habsDe(s).findIndex((h) => h.efectos.some((e) => e.t === 'dano')), casillas: [j.jug.p], en: 1, objetivo: -1 };
+    }, id);
+    await k.waitForTimeout(n === 3 ? 480 : 800);
+    if (n === 3) await foto(k, '16-cifras');
+  }
+  const pintado = await k.evaluate(() => (window as unknown as { __orden: { juntos: number; tapados: number } }).__orden);
+  comprueba(pintado.juntos > 0 && pintado.tapados === 0, `las cifras de daño nunca tapan una intención (${pintado.juntos} fotogramas con ambas, ${pintado.tapados} tapadas)`);
+  // Explorar se detiene al recoger algo.
+  await k.evaluate(() => {
+    const j = window.__faro!.juego()!;
+    j.g.seres = [];
+    j.jug.p = 10 * 21 + 8;
+    j.jug.consumibles = [];
+    j.jug.luz = 20;
+    j.nivel.suelo = [{ p: 10 * 21 + 10, tipo: 'aceite', n: 5 }, { p: 10 * 21 + 12, tipo: 'objeto', id: 'trueno_enlatado' }];
+    j.refresca();
+    window.__faro!.actua({ t: 'esperar' });
+  });
+  for (const [que, p2] of [['aceite', 10 * 21 + 10], ['Trueno enlatado', 10 * 21 + 12]] as const) {
+    await k.keyboard.press('o');
+    await k.waitForTimeout(100);
+    const e = await reposa(k);
+    comprueba(e?.p === p2 && ((await k.locator('.aviso').allTextContents()).join().includes(`Recoges ${que}`)), `explorar se detiene al recoger ${que}`);
+  }
+  // Una elección pendiente sigue ahí al cerrar la ayuda.
+  await k.evaluate(() => {
+    const j = window.__faro!.juego()!;
+    j.nivel.rasgos.push({ tipo: 'cofre', p: j.jug.p + 1, usado: false });
+    j.refresca();
+    window.__faro!.actua({ t: 'mover', a: j.jug.p + 1 });
+  });
+  await k.waitForSelector('.dialogo-eleccion');
+  await pideAyuda('elección de botín');
+  comprueba(await k.locator('.dialogo-eleccion').getByRole('button', { name: 'Ayuda', exact: true }).isVisible(), 'elección: botón de ayuda');
+  await k.keyboard.press('1');
+  await k.waitForTimeout(200);
+  await k.evaluate(() => {
+    const j = window.__faro!.juego()!;
+    while (j.eleccion) window.__faro!.actua({ t: 'elegir', i: j.eleccion.opciones.length - 1 });
+    j.jug.vida = 1;
+    j.jug.estados.push({ e: 'veneno', turnos: 9, pot: 50 });
+    window.__faro!.actua({ t: 'esperar' });
+  });
+  await k.waitForSelector('.final', { timeout: 8000 });
+  await pideAyuda('resumen final');
+  comprueba(await k.getByRole('button', { name: 'Ayuda', exact: true }).isVisible(), 'resumen final: botón de ayuda');
+  await ck.close();
+
+  // ── Opciones: preferencia del sistema y restaurar ──
+  const cs = await nav.newContext({ viewport: { width: 1366, height: 768 }, locale: 'es-ES', reducedMotion: 'no-preference' });
+  const s = await cs.newPage();
+  vigila(s, 'sistema');
+  await s.goto(url, { waitUntil: 'load' });
+  const quieto = () => s.evaluate(() => document.documentElement.dataset.quieto);
+  await s.getByRole('button', { name: 'Opciones', exact: true }).click();
+  await s.getByLabel('Alto contraste').check();
+  await s.emulateMedia({ reducedMotion: 'reduce' });
+  await s.waitForTimeout(100);
+  comprueba((await quieto()) === 'si' && (await s.getByLabel('Reducir movimiento').isChecked()), 'movimiento reducido: sigue al sistema aunque se haya guardado otra opción');
+  await s.reload({ waitUntil: 'load' });
+  comprueba((await quieto()) === 'si', 'movimiento reducido: también al volver a entrar');
+  await s.getByRole('button', { name: 'Opciones', exact: true }).click();
+  await s.getByLabel('Reducir movimiento').uncheck();
+  await s.reload({ waitUntil: 'load' });
+  comprueba((await quieto()) === 'no', 'movimiento reducido: lo elegido a mano manda sobre el sistema');
+  await s.getByRole('button', { name: 'Opciones', exact: true }).click();
+  const controles = () => s.locator('.opciones-cols').evaluate((c) => [...c.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')].map((x) => (x instanceof HTMLInputElement && x.type === 'checkbox' ? String(x.checked) : x.value)).concat([...c.querySelectorAll('output')].map((x) => x.textContent ?? '')).join('|'));
+  await s.getByRole('button', { name: 'Restaurar todo' }).click();
+  const fabrica = await controles();
+  await s.getByLabel('Efectos', { exact: true }).fill('0.1');
+  await s.getByLabel('Tamaño del texto').fill('1.3');
+  await s.getByLabel('Alto contraste').check();
+  await s.getByLabel('Colores de aviso').selectOption('rojoverde');
+  await s.getByLabel(/^Daño que recibes/).selectOption('0.5');
+  const cambiados = await controles();
+  await s.getByRole('button', { name: 'Restaurar todo' }).click();
+  comprueba(cambiados !== fabrica && (await controles()) === fabrica && fabrica.includes('70 %') && (await quieto()) === 'si', '«Restaurar todo» deja los controles con los valores nuevos');
+  await cs.close();
 
   // ── Paneles, pausa y opciones en plena partida ──
   const co = await nav.newContext({ viewport: { width: 1366, height: 768 }, locale: 'es-ES' });
@@ -427,6 +656,63 @@ try {
   await foto(m, '23-movil-explora');
   if (await m.locator('.dialogo').count()) await foto(m, '24-movil-dialogo');
   await cm.close();
+
+  // ── Texto grande en móvil: ninguna pantalla ni diálogo se sale ──
+  for (const [ancho, escala] of [[390, 1.25], [390, 1.5], [360, 1.15], [360, 1.5], [390, 0.85]] as const) {
+    const cg = await nav.newContext({ viewport: { width: ancho, height: 844 }, locale: 'es-ES', isMobile: true, hasTouch: true });
+    const g = await cg.newPage();
+    const n = `${ancho}-${Math.round(escala * 100)}`;
+    vigila(g, n);
+    await g.addInitScript((e) => localStorage.setItem('faro:ajustes', JSON.stringify({ escalaTexto: e, consejos: false })), escala);
+    await g.goto(url, { waitUntil: 'load' });
+    const mide = async (que: string, raiz: string) => {
+      await g.waitForTimeout(250);
+      const x = await desbordes(g, raiz);
+      comprueba(x.length === 0, `${n} %: ${que} cabe a lo ancho ${x.join('; ')}`);
+      await foto(g, `40-${n}-${que.normalize('NFD').replace(/\W+/g, '').toLowerCase()}`);
+    };
+    await mide('menú', '.menu-hoja');
+    for (const t of ['Códice', 'Hoja de servicio', 'Opciones', 'Ayuda']) {
+      await g.getByRole('button', { name: t, exact: true }).click();
+      if (t === 'Opciones') await g.locator('.bloque-teclas summary').click();
+      await mide(t, '.dialogo');
+      await g.keyboard.press('Escape');
+    }
+    await g.getByRole('button', { name: /Nueva guardia/ }).click();
+    await mide('clases', '.clases');
+    await g.fill('#semilla', '7');
+    await g.getByRole('button', { name: 'Empezar a bajar' }).click();
+    await g.waitForSelector('.partida');
+    await g.evaluate(() => Object.assign(window.__faro!.juego()!.jug, { arma: 'vara_galvanica', abrigo: 'peto_remachado', reliquias: ['ojo_vidrio', 'polvora_seca'], consumibles: ['trueno_enlatado', 'tinta_fosa'] }));
+    await g.keyboard.press('i');
+    await mide('Equipo', '.dialogo');
+    await g.keyboard.press('Escape');
+    await g.getByRole('button', { name: /^Menú/ }).tap();
+    await mide('Pausa', '.dialogo');
+    await g.locator('.lista-botones').getByText('Bitácora').tap();
+    await mide('Bitácora', '.dialogo');
+    await g.locator('.dialogo .cierra').tap();
+    await g.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      j.g.seres = [];
+      const c = [1, -1, 21, -21].map((d) => j.jug.p + d).find((x) => j.libre(x))!;
+      j.nivel.rasgos.push({ tipo: 'cofre', p: c, usado: false });
+      j.refresca();
+      window.__faro!.actua({ t: 'mover', a: c });
+    });
+    await g.waitForSelector('.dialogo-eleccion');
+    await mide('elección', '.dialogo');
+    await g.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      while (j.eleccion) window.__faro!.actua({ t: 'elegir', i: j.eleccion.opciones.length - 1 });
+      j.jug.vida = 1;
+      j.jug.estados.push({ e: 'veneno', turnos: 9, pot: 50 });
+      window.__faro!.actua({ t: 'esperar' });
+    });
+    await g.waitForSelector('.final', { timeout: 8000 });
+    await mide('final', '.final-hoja');
+    await cg.close();
+  }
 
   // ── Texto al 150 % ──
   for (const [n, viewport] of [['escritorio', { width: 1366, height: 768 }], ['móvil', { width: 390, height: 844 }]] as const) {

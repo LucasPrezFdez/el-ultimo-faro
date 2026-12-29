@@ -85,7 +85,7 @@ export function pantallaClases(app: App, nav: Navega): HTMLElement {
   return h(
     'main',
     { clase: 'clases' },
-    h('header', { clase: 'pantalla-cabeza' }, boton('Volver', nav.menu, 'boton-menor'), h('h1', { texto: '¿Quién hace la guardia?' })),
+    h('header', { clase: 'pantalla-cabeza' }, boton('Volver', nav.menu, 'boton-menor'), h('h1', { texto: '¿Quién hace la guardia?' }), boton('Ayuda', () => abreAyuda(app), 'boton-menor')),
     h('form', { clase: 'clases-cuerpo', onsubmit: (e: Event) => (e.preventDefault(), baja()) },
       h('fieldset', { clase: 'clases-lista' }, h('legend', { clase: 'solo-lector', texto: 'Clase' }), ...radios),
       detalle,
@@ -94,7 +94,7 @@ export function pantallaClases(app: App, nav: Navega): HTMLElement {
   );
 }
 
-export function pantallaFinal(j: Juego, nav: Navega): HTMLElement {
+export function pantallaFinal(app: App, j: Juego, nav: Navega): HTMLElement {
   const g = j.g;
   const m = g.marcas;
   const gana = g.estado === 'victoria';
@@ -126,7 +126,7 @@ export function pantallaFinal(j: Juego, nav: Navega): HTMLElement {
       h('p', { clase: 'final-texto', texto: gana ? 'La lámpara del fondo prende. Arriba, en la superficie, alguien ve por primera vez en años un resplandor bajo el agua y cambia el rumbo.' : 'La torre sigue hundiéndose. Mañana habrá otra guardia.' }),
       h('dl', { clase: 'final-datos' }, ...datos.map(([k, v]) => h('div', {}, h('dt', { texto: k }), h('dd', { texto: v })))),
       h('div', { clase: 'final-equipo' }, ...[g.jugador.arma, g.jugador.abrigo, g.jugador.farolObj, ...g.jugador.reliquias].filter((x): x is string => !!x).map((id) => h('span', { clase: `hueco rareza-${objeto(id).rareza}`, title: objeto(id).nombre, role: 'img', 'aria-label': objeto(id).nombre }, iconoObjeto(id, 30))), ...g.jugador.habilidades.map((x) => h('span', { clase: 'hueco', title: `${habilidad(x.id).nombre}, nivel ${x.nivel}`, role: 'img', 'aria-label': habilidad(x.id).nombre }, iconoHabilidad(x.id, 30)))),
-      h('div', { clase: 'final-botones' }, boton('Repetir con la misma clase', () => nav.empieza(g.jugador.clase, Math.floor(Math.random() * 1e9)), 'boton-tinta-principal', { 'data-inicial': true }), boton('Otra clase', nav.clases, 'boton-tinta'), boton('Menú', nav.menu, 'boton-tinta')),
+      h('div', { clase: 'final-botones' }, boton('Repetir con la misma clase', () => nav.empieza(g.jugador.clase, Math.floor(Math.random() * 1e9)), 'boton-tinta-principal', { 'data-inicial': true }), boton('Otra clase', nav.clases, 'boton-tinta'), boton('Menú', nav.menu, 'boton-tinta'), boton('Ayuda', () => abreAyuda(app), 'boton-tinta')),
     ),
   );
 }
@@ -223,7 +223,7 @@ export function abreOpciones(app: App, { alCambiar, ayuda, alAyuda }: EnPartida 
   };
   const casilla = (t: string, k: 'altoContraste' | 'movimientoReducido' | 'subtitulos' | 'consejos', nota = '') => {
     const i = `op${++id}`;
-    return h('div', { clase: 'opcion-fila opcion-casilla' }, h('input', { id: i, type: 'checkbox', checked: a[k], onchange: (e: Event) => { a[k] = (e.target as HTMLInputElement).checked; guarda(); } }), h('label', { for: i }, t, nota ? h('small', { texto: nota }) : null));
+    return h('div', { clase: 'opcion-fila opcion-casilla' }, h('input', { id: i, type: 'checkbox', checked: a[k], onchange: (e: Event) => { a[k] = (e.target as HTMLInputElement).checked; if (k === 'movimientoReducido') a.movimientoElegido = true; guarda(); } }), h('label', { for: i }, t, nota ? h('small', { texto: nota }) : null));
   };
   const lista = <V extends string | number>(t: string, valor: V, ops: [V, string][], pon: (v: V) => void, nota = '', permite?: (v: V) => Promise<boolean>) => {
     const i = `op${++id}`;
@@ -267,29 +267,51 @@ export function abreOpciones(app: App, { alCambiar, ayuda, alAyuda }: EnPartida 
     return true;
   };
   cedeTeclado(captura);
+  let recibes = (ayuda as Ajustes['ayuda'] | undefined) ?? a.ayuda;
+  const controles = () => {
+    id = 0;
+    return [
+      h('fieldset', {}, h('legend', { texto: 'Sonido' }), rango('Efectos', 'volumenEfectos', 0, 1, 0.05), rango('Música', 'volumenMusica', 0, 1, 0.05), casilla('Subtítulos de sonido', 'subtitulos', 'Escribe en el tablero los sonidos importantes.')),
+      h('fieldset', {}, h('legend', { texto: 'Vista' }), rango('Tamaño del texto', 'escalaTexto', 0.85, 1.5, 0.05), casilla('Alto contraste', 'altoContraste'), lista('Colores de aviso', a.paleta, [['normal', 'De fábrica'], ['rojoverde', 'Para rojo y verde'], ['azulamarillo', 'Para azul y amarillo']], (v) => (a.paleta = v)), casilla('Reducir movimiento', 'movimientoReducido', 'Quita desplazamientos, vaivenes y destellos.'), lista('Velocidad de animación', a.velocidad, [[1, 'Normal'], [2, 'Doble'], [4, 'Cuádruple']], (v) => (a.velocidad = v))),
+      h('fieldset', {}, h('legend', { texto: 'Juego' }), casilla('Consejos durante la partida', 'consejos'), lista<Ajustes['ayuda']>('Daño que recibes', recibes, [[1, 'Normal'], [0.75, 'Sereno: tres cuartos'], [0.5, 'Muy sereno: la mitad']], (v) => (recibes = a.ayuda = v), 'El modo sereno consta en el resumen final. Dentro de una partida solo puede bajarse.', alAyuda), boton('Volver a enseñar los consejos', () => { app.progreso.consejos = []; app.guardaProgreso(); app.avisa('Los consejos volverán a salir.'); }, 'boton-menor')),
+    ];
+  };
+  const cols = h('div', { clase: 'opciones-cols' }, ...controles());
+  /** Vuelve a montar los controles con los valores de ahora. */
+  const repinta = () => {
+    const foco = document.activeElement?.id;
+    cols.replaceChildren(...controles());
+    pintaTeclas();
+    if (foco) document.getElementById(foco)?.focus();
+  };
+  app.alCambiarSistema = repinta;
   abreDialogo({
     titulo: 'Opciones',
     clase: 'dialogo-ancho opciones-dlg',
     contenido: [
-      h('div', { clase: 'opciones-cols' },
-        h('fieldset', {}, h('legend', { texto: 'Sonido' }), rango('Efectos', 'volumenEfectos', 0, 1, 0.05), rango('Música', 'volumenMusica', 0, 1, 0.05), casilla('Subtítulos de sonido', 'subtitulos', 'Escribe en el tablero los sonidos importantes.')),
-        h('fieldset', {}, h('legend', { texto: 'Vista' }), rango('Tamaño del texto', 'escalaTexto', 0.85, 1.5, 0.05), casilla('Alto contraste', 'altoContraste'), lista('Colores de aviso', a.paleta, [['normal', 'De fábrica'], ['rojoverde', 'Para rojo y verde'], ['azulamarillo', 'Para azul y amarillo']], (v) => (a.paleta = v)), casilla('Reducir movimiento', 'movimientoReducido', 'Quita desplazamientos, vaivenes y destellos.'), lista('Velocidad de animación', a.velocidad, [[1, 'Normal'], [2, 'Doble'], [4, 'Cuádruple']], (v) => (a.velocidad = v))),
-        h('fieldset', {}, h('legend', { texto: 'Juego' }), casilla('Consejos durante la partida', 'consejos'), lista<Ajustes['ayuda']>('Daño que recibes', (ayuda as Ajustes['ayuda'] | undefined) ?? a.ayuda, [[1, 'Normal'], [0.75, 'Sereno: tres cuartos'], [0.5, 'Muy sereno: la mitad']], (v) => (a.ayuda = v), 'El modo sereno consta en el resumen final. Dentro de una partida solo puede bajarse.', alAyuda), boton('Volver a enseñar los consejos', () => { app.progreso.consejos = []; app.guardaProgreso(); app.avisa('Los consejos volverán a salir.'); }, 'boton-menor')),
-      ),
+      cols,
       h('details', { clase: 'bloque-teclas' }, h('summary', { texto: 'Teclas' }), h('p', { clase: 'pista', texto: 'Las flechas siempre mueven. Si eliges una tecla ocupada, las dos órdenes la intercambian.' }), teclas, boton('Restaurar teclas', () => { a.teclas = {}; guarda(); pintaTeclas(); app.avisa('Teclas restauradas.'); }, 'boton-menor')),
     ],
     pie: [
-      boton('Restaurar todo', () => { Object.assign(a, { ...AJUSTES_BASE, movimientoReducido: matchMedia('(prefers-reduced-motion: reduce)').matches, teclas: {} }); guarda(); app.avisa('Opciones restauradas.'); }, 'boton-menor'),
+      boton('Restaurar todo', () => { Object.assign(a, { ...AJUSTES_BASE, movimientoReducido: matchMedia('(prefers-reduced-motion: reduce)').matches, teclas: {} }); recibes = a.ayuda; guarda(); repinta(); app.avisa('Opciones restauradas.'); }, 'boton-menor'),
     ],
-    alCerrar: () => cedeTeclado(null),
+    alCerrar: () => {
+      cedeTeclado(null);
+      app.alCambiarSistema = null;
+    },
   });
 }
+let ayudaAbierta = false;
+/** Se puede abrir encima de otro diálogo; al cerrarla se vuelve a él. */
 export function abreAyuda(app: App): void {
+  if (ayudaAbierta) return;
+  ayudaAbierta = true;
   const t = (o: (typeof ORDENES)[number]['id']) => app.tecla(o);
   const gasto = (k: 1 | 2) => EQ.farolGasto[k]!.toLocaleString('es-ES');
   const bloque = (titulo: string, ...p: string[]) => h('section', {}, h('h3', { texto: titulo }), ...p.map((x) => h('p', { texto: x })));
   abreDialogo({
     titulo: 'Manual del torrero',
+    alCerrar: () => (ayudaAbierta = false),
     clase: 'papel dialogo-ancho ayuda',
     contenido: [
       h('div', { clase: 'ayuda-cuerpo', tabindex: '0', 'data-inicial': true },

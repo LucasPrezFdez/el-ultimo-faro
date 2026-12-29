@@ -1,4 +1,5 @@
-// Capturas del tablero en escenas fijas. Uso: node tools/tablero.ts [filtro]
+// Capturas y rendimiento del tablero en escenas fijas. Sale con error si un dibujo pasa de media del límite.
+// Uso: node tools/tablero.ts [filtro] [--limite=8]
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -6,7 +7,10 @@ import type { Banco, Escena } from '../src/ui/tablero/prueba.ts';
 
 const SALIDA = 'capturas-tmp';
 mkdirSync(SALIDA, { recursive: true });
-const filtro = process.argv[2] ?? '';
+const args = process.argv.slice(2);
+const filtro = args.find((a) => !a.startsWith('--')) ?? '';
+/** Milisegundos por dibujo: medio fotograma a 60 por segundo. */
+const LIMITE = Number(args.find((a) => a.startsWith('--limite='))?.slice(9) ?? 8);
 const contraste = { altoContraste: true, paleta: 'rojoverde' as const };
 const escenas: [string, Escena, ('ser' | 'area' | 'camino')?][] = [
   ['galeria', { piso: 0, poblada: true, turnos: 2 }],
@@ -44,10 +48,18 @@ try {
       b.monta(e);
       if (capa) b.apunta(capa);
     }, [e, capa] as const);
-    await pag.waitForTimeout(900);
+    // El primer dibujo llena las cachés: no cuenta.
+    await pag.waitForTimeout(400);
+    await pag.evaluate(() => (window as unknown as { banco: Banco }).banco.reiniciaCoste());
+    await pag.waitForTimeout(700);
     const ms = await pag.evaluate(() => (window as unknown as { banco: Banco }).banco.coste);
     await pag.screenshot({ path: `${SALIDA}/${nombre}.png` });
     console.log(nombre.padEnd(12), `${ms.toFixed(2)} ms`);
+    // Sin medida tampoco vale: la prueba no habría probado nada.
+    if (!(ms > 0 && ms <= LIMITE)) {
+      mal++;
+      console.error(`RENDIMIENTO ${nombre}: ${ms.toFixed(2)} ms de media; el límite es ${LIMITE}`);
+    }
   }
   if (!filtro || 'anima'.includes(filtro)) {
     // Duración real de turnos con animación, y dos fotogramas intermedios.

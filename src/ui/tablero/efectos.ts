@@ -68,6 +68,8 @@ interface Numero {
   max: number;
   /** Desvío lateral para que no se amontonen. */
   dx: number;
+  /** Lo que se aparta de lado al subir, en casillas. */
+  deriva: number;
 }
 interface Estela {
   x0: number;
@@ -84,6 +86,9 @@ interface Destello {
   vida: number;
   max: number;
 }
+
+/** Las cifras de los enemigos suben en diagonal: justo encima va el globo con su intención. */
+export const DERIVA = 0.62;
 
 export class Efectos {
   private particulas: Particula[] = [];
@@ -113,10 +118,10 @@ export class Efectos {
       this.particulas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (o.sube ?? 0), vida: max, max, r: (o.r ?? 0.06) * (0.6 + Math.random() * 0.8), color, grav: o.grav ?? 6, forma: o.forma ?? 'punto' });
     }
   }
-  numero(x: number, y: number, s: string, color: string, tam: number): void {
+  numero(x: number, y: number, s: string, color: string, tam: number, deriva = 0): void {
     const cerca = this.numeros.filter((n) => n.x === x && Math.abs(n.y - y) < 1.4 && n.vida > n.max * 0.35).length;
     // En abanico: centro, izquierda, derecha y vuelta a empezar más arriba.
-    this.numeros.push({ x, y: y - Math.floor(cerca / 3) * 0.55 - (cerca % 3 ? 0.22 : 0), s, color, tam, vida: 750, max: 750, dx: [0, -0.68, 0.68][cerca % 3]! });
+    this.numeros.push({ x, y: y - Math.floor(cerca / 3) * 0.55 - (cerca % 3 ? 0.22 : 0), s, color, tam, vida: 750, max: 750, dx: [0, -0.68, 0.68][cerca % 3]!, deriva: cerca % 3 === 1 ? -deriva : deriva });
   }
   estela(x0: number, y0: number, x1: number, y1: number, color: string): void {
     this.estelas.push({ x0, y0, x1, y1, color, vida: 190, max: 190 });
@@ -198,7 +203,7 @@ export class Efectos {
       ctx.globalAlpha = Math.min(1, (n.vida / n.max) * 3);
       const pop = this.reducido ? 1 : k < 0.15 ? 0.7 + k * 3 : 1.15 - Math.min(0.15, (k - 0.15) * 0.5);
       const tam = n.tam * c * pop * this.escala;
-      const x = (n.x + n.dx * this.escala) * c;
+      const x = (n.x + n.dx * this.escala + n.deriva * (this.reducido ? 1 : suave(k))) * c;
       const y = (n.y - (this.reducido ? 0.2 : suave(k) * 0.7)) * c;
       ctx.font = `900 ${Math.round(tam)}px ${FUENTE}`;
       ctx.lineWidth = Math.max(3, tam * 0.26);

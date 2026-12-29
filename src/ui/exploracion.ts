@@ -3,7 +3,7 @@ import type { Juego } from '../nucleo/motor.ts';
 import { MAX_CONSUMIBLES } from '../nucleo/motor.ts';
 import { objeto } from '../datos/catalogo.ts';
 import { distancias, esSolido, VECINOS } from '../nucleo/rejilla.ts';
-import { S, T } from '../nucleo/tipos.ts';
+import { S, T, type EnSuelo, type Suceso } from '../nucleo/tipos.ts';
 
 /** Peligro conocido al pisar p. */
 export function peligrosa(j: Juego, p: number): boolean {
@@ -46,6 +46,13 @@ export function caminoHasta(j: Juego, meta: number, arriesga = false): number[] 
 }
 
 export const enemigosALaVista = (j: Juego): number[] => j.enemigos().filter((s) => j.ve(s) > 0).map((s) => s.id);
+
+/** Lo que se ha recogido entre dos momentos, con nombre; vacío si nada. Las ascuas y perlas no cuentan. */
+export function recogido(antes: readonly EnSuelo[], j: Juego, sucesos: readonly Suceso[]): string {
+  const objetos = sucesos.flatMap((s) => (s.t === 'objeto' ? [objeto(s.id).nombre] : []));
+  const aceite = antes.some((x) => x.tipo === 'aceite' && x.p === j.jug.p) && !j.nivel.suelo.some((x) => x.tipo === 'aceite' && x.p === j.jug.p);
+  return [...objetos, ...(aceite ? ['aceite'] : [])].join(' y ');
+}
 
 export type Exploracion = { paso: number; meta: number; que: 'recoger' | 'explorar' | 'rasgo' | 'salida' } | { alto: string };
 

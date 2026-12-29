@@ -7,7 +7,7 @@ import { CASILLAS, LADO, S, T, type Estado, type Ser, type Suceso } from '../nuc
 import type { Ajustes } from './ajustes.ts';
 import { pintaClase, pintaSer } from './sprites/indice.ts';
 import { aumento, casillaDe, encuadra, type Encuadre } from './tablero/encuadre.ts';
-import { Efectos, Secuencia, suave, vaiven } from './tablero/efectos.ts';
+import { DERIVA, Efectos, Secuencia, suave, vaiven } from './tablero/efectos.ts';
 import { MapaLuz } from './tablero/mapaLuz.ts';
 import { COLOR_ESTADO, pintaAnimo, pintaEstados, pintaFijadas, pintaFijadasNumeros, pintaIntencion, pintaPunteria, pintaVida, texto } from './tablero/marcas.ts';
 import { escalaCifras, tapa } from './tablero/cifras.ts';
@@ -84,8 +84,14 @@ export class Lienzo {
   private sucio = true;
   private vivo = true;
   private burbujas = Array.from({ length: 26 }, (_, i) => ({ a: ruido(i, 1) * TAU, d: ruido(i, 2), v: 0.03 + ruido(i, 3) * 0.05, r: 0.05 + ruido(i, 4) * 0.13, f: ruido(i, 5) }));
-  /** Milisegundos medios por dibujo, para las pruebas de rendimiento. */
-  coste = 0;
+  private medida = { n: 0, ms: 0 };
+  /** Milisegundos medios por dibujo desde la última puesta a cero, para las pruebas de rendimiento. */
+  get coste(): number {
+    return this.medida.n ? this.medida.ms / this.medida.n : 0;
+  }
+  reiniciaCoste(): void {
+    this.medida = { n: 0, ms: 0 };
+  }
 
   constructor(canvas: HTMLCanvasElement, ajustes: Ajustes) {
     this.canvas = canvas;
@@ -333,8 +339,8 @@ export class Lienzo {
               if (!v) return;
               const x = xDe(s.p) + 0.5;
               const y = yDe(s.p) + 0.25;
-              if (n > 0) ef.numero(x, y, `${mio ? '−' : ''}${n}${s.critico ? '!' : ''}`, mio ? av.peligro : COLOR_DANO[s.tipo], s.critico ? 0.66 : mio ? 0.56 : 0.48);
-              if (s.absorbido) ef.numero(x, y, `◈${s.absorbido}`, '#cfe9ff', 0.4);
+              if (n > 0) ef.numero(x, y, `${mio ? '−' : ''}${n}${s.critico ? '!' : ''}`, mio ? av.peligro : COLOR_DANO[s.tipo], s.critico ? 0.66 : mio ? 0.56 : 0.48, mio ? 0 : DERIVA);
+              if (s.absorbido) ef.numero(x, y, `◈${s.absorbido}`, '#cfe9ff', 0.4, mio ? 0 : DERIVA);
               ef.estallido(x, y + 0.25, s.tipo === 'fisico' ? (mio ? '#ff8f7d' : '#f4e6d0') : COLOR_DANO[s.tipo], s.critico ? 14 : 7, { forma: 'chispa', r: 0.07 });
               if (mio && !calma && n >= a!.vidaMax * 0.12) this.sacudida = Math.min(1, n / (a!.vidaMax * 0.35));
             },
@@ -495,7 +501,8 @@ export class Lienzo {
     this.sucio = sigue;
     const t0 = performance.now();
     this.pinta();
-    this.coste = this.coste * 0.95 + (performance.now() - t0) * 0.05;
+    this.medida.ms += performance.now() - t0;
+    this.medida.n++;
   };
 
   // ───────────── Dibujo ─────────────
@@ -567,10 +574,11 @@ export class Lienzo {
     // Seres, de arriba abajo.
     const orden = [...this.actores.values()].filter((a) => a.alfa > 0.02).sort((a, b) => Math.round(a.y) - Math.round(b.y) || +this.esJefe(b) - +this.esJefe(a) || b.id - a.id);
     for (const a of orden) this.pintaActor(j, a, t);
+    // Partículas y cifras antes que los avisos: nunca tapan una intención.
+    this.efectos.pintaSobre(ctx, c);
     for (const a of orden) this.pintaMarcas(j, a, t, quieto);
     if (quieto) pintaFijadasNumeros(ctx, j, c, av, this.ec);
     if (this.capa && quieto) pintaPunteria(ctx, { cursor: this.capa.cursor, validas: [], zona: [], ...(this.capa.dano ? { dano: this.capa.dano } : {}) }, c, av, t, this.ec);
-    this.efectos.pintaSobre(ctx, c);
 
     // Torre y mar por encima de cualquier desborde del círculo.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
