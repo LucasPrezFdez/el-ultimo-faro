@@ -270,3 +270,14 @@ Hechas: 203 · Pendientes: 16 · Total: 219
 - [ ] **T217** (P2) «Restaurar todo» actualiza el diálogo de opciones. *Criterio:* los controles muestran los valores nuevos.
 - [ ] **T218** (P1) La prueba de navegador es estable. *Criterio:* diez ejecuciones seguidas en verde.
 - [ ] **T219** (P2) La prueba de rendimiento falla si se pasa de 8 ms. *Criterio:* código de salida distinto de cero.
+
+## Tanda 2: rejugar y profundizar
+
+- [ ] **T220** (P1) Guardias: ocho grados de dificultad acumulativos. *Criterio:* cada grado baja las victorias del experto o las mantiene dentro del margen, y el octavo las deja por debajo de la mitad.
+- [ ] **T221** (P1) Ganar en un grado desbloquea el siguiente para esa clase. *Criterio:* test del progreso y selector en la elección de clase.
+- [ ] **T222** (P1) Faro del día. *Criterio:* misma semilla y clase para cualquiera en la misma fecha, con su mejor marca guardada.
+- [ ] **T223** (P1) Cámaras: salas con un problema propio (tesoro custodiado, polvorín, cisterna, nido, relicario a oscuras). *Criterio:* al menos seis tipos, conexas en 200 semillas y presentes en un tercio de las plantas o más.
+- [ ] **T224** (P2) Páginas del cuaderno de guardia. *Criterio:* 20 textos que se encuentran al jugar y se leen en el códice.
+- [ ] **T225** (P1) Medir el valor causal de talentos y objetos. *Criterio:* tabla con las 200 piezas frente a las mismas semillas.
+- [ ] **T226** (P1) Corregir lo que reste victorias. *Criterio:* ninguna pieza no maldita queda por debajo de −0,5 plantas en una segunda medida.
+- [ ] **T227** (P2) Dos finales según cuánta luz quede al vencer. *Criterio:* textos y escena distintos.
