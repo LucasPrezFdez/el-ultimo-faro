@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ALIADOS, CLASES, ENEMIGOS, HABILIDADES, JEFES, OBJETOS, PACTOS } from '../src/datos/catalogo.ts';
-import { describeEnemigo, describeHabilidad, describeIntencion, describeObjeto, describePacto, EXPLICA_ESTADO, NOMBRE_ESTADO, NOMBRE_STAT } from '../src/datos/textos.ts';
+import { comparaLineas, describeEnemigo, describeHabilidad, describeIntencion, describeObjeto, describePacto, EXPLICA_ESTADO, NOMBRE_ESTADO, NOMBRE_STAT } from '../src/datos/textos.ts';
 import { Juego } from '../src/nucleo/motor.ts';
 
 function sano(l: string[], quien: string): void {
   expect(l.length, quien).toBeGreaterThan(0);
   for (const f of l) {
     expect(f, quien).not.toMatch(/undefined|NaN|null|\[object|  | ,|\.\.|: ?\.|\(\)|-\d/);
-    expect(f, quien).toMatch(/^[A-ZÁÉÍÓÚÑ+−\d][\s\S]*\.$/);
+    expect(f, quien).toMatch(/^[«A-ZÁÉÍÓÚÑ+−\d][\s\S]*\.$/);
     expect(f, quien).not.toMatch(/\b1 (turnos|casillas|perlas|veces)\b|\b([02-9]|\d{2,}) (turno|casilla|perla|vez)\b|\bde el\b|\ba el\b/);
   }
 }
@@ -35,6 +35,12 @@ describe('textos generados', () => {
     expect(describeHabilidad('com_soplar')).toEqual(['No cuesta luz y tarda 12 turnos en recargarse.', 'Hasta 2 veces por planta.', 'Recuperas 14 de luz.']);
     expect(describeHabilidad('far_vigilia').join(' ')).toContain('hasta un máximo de 10');
     expect(describeHabilidad('com_lanzar', 3).join(' ')).not.toBe(describeHabilidad('com_lanzar', 1).join(' '));
+  });
+  it('una mejora se lee como antes → después', () => {
+    expect(comparaLineas(['Cuesta 5 de luz.', 'Ganas 9 de escudo.'], ['Cuesta 5 de luz.', 'Ganas 12 de escudo.'])).toEqual([{ texto: 'Cuesta 5 de luz.', cambia: false }, { texto: 'Ganas 9 → 12 de escudo.', cambia: true }]);
+    expect(comparaLineas(['Pega 3.'], ['Pega 4.'])[0]!.texto).toBe('Pega 3 → 4.');
+    // Ninguna mejora del catálogo queda sin contar qué cambia.
+    for (const h of HABILIDADES) for (const n of [2, 3]) expect(comparaLineas(describeHabilidad(h.id, n - 1), describeHabilidad(h.id, n)).some((x) => x.cambia), `${h.id} ${n}`).toBe(true);
   });
   it('las intenciones se leen en partida y dan el daño real', () => {
     let conDano = 0;

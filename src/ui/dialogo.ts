@@ -17,6 +17,8 @@ export interface Dialogo {
 }
 const pila: { caja: HTMLElement; tecla: (e: KeyboardEvent) => void }[] = [];
 export const hayDialogo = (): boolean => pila.length > 0;
+/** Avisa a quien pinta las notas flotantes: nunca deben tapar un diálogo. */
+export const alCambiarDialogos = { abre: (): void => {}, cierra: (): void => {} };
 let serie = 0;
 /** Quien espera una tecla concreta (reasignar) la recibe antes que el diálogo. */
 let cedido: ((e: KeyboardEvent) => boolean) | null = null;
@@ -88,8 +90,10 @@ export function abreDialogo(o: OpcionesDialogo): Dialogo {
     if (!pila.length) document.getElementById('app')!.inert = false;
     if (previo?.isConnected) previo.focus({ preventScroll: true });
     o.alCerrar?.();
+    if (!pila.length) alCambiarDialogos.cierra();
   };
   pila.push(entrada);
+  alCambiarDialogos.abre();
   document.getElementById('app')!.inert = true;
   document.body.append(velo);
   const primero = caja.querySelector<HTMLElement>('[data-inicial]') ?? caja.querySelector<HTMLElement>('button.opcion:not([disabled])') ?? caja;

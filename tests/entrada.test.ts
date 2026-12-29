@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { CLASES, ENEMIGOS } from '../src/datos/catalogo.ts';
 import { Juego } from '../src/nucleo/motor.ts';
 import { distancia, VECINOS } from '../src/nucleo/rejilla.ts';
-import { S, T } from '../src/nucleo/tipos.ts';
+import { S, T, type Estado } from '../src/nucleo/tipos.ts';
 import { caminoHasta, exploraPaso, peligrosa } from '../src/ui/exploracion.ts';
 import { describeHabilidad } from '../src/datos/textos.ts';
 import { C, pon, sala } from './ayudas.ts';
 import { fichaCasilla, leeEntorno, narra, rumbo } from '../src/ui/narrador.ts';
-import { cifrasReales, previsionDano, previsionGolpe } from '../src/ui/prevision.ts';
+import { amenazas, cifrasReales, previsionDano, previsionGolpe, protagonista } from '../src/ui/prevision.ts';
 import { asigna, ordenDe, ORDENES, sanea, teclaDe, teclaPara, type Mapa } from '../src/ui/teclas.ts';
 
 describe('teclas', () => {
@@ -145,6 +145,17 @@ describe('narrador', () => {
     const l = narra([{ t: 'dano', id: 5, p: 1, n: 3, tipo: 'fisico' }, { t: 'dano', id: 5, p: 1, n: 4, tipo: 'fuego' }, { t: 'muere', id: 6, p: 2, def: 'x' }, { t: 'dano', id: 6, p: 2, n: 9, tipo: 'fisico' }], j, (i) => `Ser${i}`).map((x) => x.texto);
     expect(l).toEqual(['Ser5 pierde 7 de vida.', 'Ser6 cae.']);
   });
+  it('dice de qué viene el daño y calla los estados que ya tenías', () => {
+    const j = Juego.nueva(4, 'farero');
+    const t = (s: Parameters<typeof narra>[0], previos?: Set<Estado>) => narra(s, j, () => 'Rata', previos).map((x) => x.texto);
+    const marea = { t: 'dano', id: -1, p: 1, n: 4, tipo: 'frio', causa: 'la marea' } as const;
+    expect(t([marea])).toEqual(['La marea te quita 4.']);
+    expect(t([{ ...marea, causa: 'las quemaduras' }])).toEqual(['Las quemaduras te quitan 4.']);
+    expect(t([{ ...marea, n: 0, absorbido: 4, causa: 'el vapor' }])).toEqual(['Tu escudo para el golpe del vapor.']);
+    const mojado = { t: 'estado', id: -1, p: 1, e: 'mojado' } as const;
+    expect(t([mojado, mojado])).toHaveLength(1);
+    expect(t([mojado], new Set<Estado>(['mojado']))).toEqual([]);
+  });
   it('los peligros del terreno aparecen en la ficha', () => {
     const j = Juego.nueva(4, 'farero');
     const p = VECINOS[j.jug.p]!.find((q) => j.nivel.terreno[q] === T.suelo && !j.nivel.suelo.some((x) => x.p === q))!;
@@ -154,7 +165,65 @@ describe('narrador', () => {
   });
 });
 
+describe('amenaza', () => {
+  it('manda quien más daño hará, no el más cercano, y se suma lo de todos', () => {
+    const j = sala();
+    const def = ENEMIGOS.find((e) => e.habilidades[0]!.modo === 'fijado' && !e.rasgos?.length && (e.habilidades[0]!.uso ?? 'atacar') === 'atacar' && e.habilidades[0]!.efectos.some((x) => x.t === 'dano'))!;
+    const prepara = (p: number, ataque: number, zona: number[]) => {
+      const s = pon(j, def.id, p, { vida: 50, ataque, alerta: 2 });
+      s.intencion = { tipo: 'habilidad', hab: 0, casillas: zona, en: 1, objetivo: -1 };
+      return s;
+    };
+    const cerca = prepara(C + 1, 5, [C]);
+    const lejos = prepara(C + 3, 30, [C]);
+    const otro = prepara(C - 1, 90, [C - 2]);
+    j.refresca();
+    expect(amenazas(j).map((a) => a.ser.id)).toEqual([lejos.id, cerca.id]);
+    expect(protagonista(j)?.id).toBe(lejos.id);
+    lejos.intencion.en = 2;
+    expect(protagonista(j)?.id).toBe(cerca.id);
+    cerca.intencion.casillas = [];
+    expect(amenazas(j)).toEqual([]);
+    expect([cerca.id, otro.id]).toContain(protagonista(j)?.id);
+  });
+  it('coincide con lo que pega de verdad quien te sigue', () => {
+    const j = sala();
+    const stat = j.stat.bind(j);
+    j.stat = (k) => (k === 'esquiva' ? 0 : stat(k));
+    const def = ENEMIGOS.find((e) => e.conducta === 'cuerpo' && !e.rasgos?.length && e.habilidades.length === 1 && e.habilidades[0]!.modo === 'seguido')!;
+    pon(j, def.id, C + 1, { vida: 90, alerta: 2 });
+    let vistas = 0;
+    for (let k = 0; k < 6; k++) {
+      const n = amenazas(j).reduce((x, a) => x + a.dano, 0);
+      const v = (j.jug.vida = j.vidaMax());
+      j.actua({ t: 'esperar' });
+      if (n) vistas++;
+      if (n) expect(v - j.jug.vida).toBeGreaterThanOrEqual(n);
+    }
+    expect(vistas).toBeGreaterThan(0);
+  });
+  it('el suelo sin nada no tapa la ficha; lo que importa, sí', () => {
+    const j = sala();
+    expect(fichaCasilla(j, C + 2).banal).toBe(true);
+    j.superficie('fuego', [C + 2], 3);
+    expect(fichaCasilla(j, C + 2).banal).toBe(false);
+  });
+});
+
 describe('previsión y cifras reales', () => {
+  it('la ficha dice en cifras lo que quita a quien no tiene defensas', () => {
+    const j = sala();
+    const def = ENEMIGOS.find((e) => !e.rasgos?.length && !e.resiste && !e.armadura)!;
+    const s = pon(j, def.id, C + 1, { vida: 500, alerta: 2 });
+    for (const id of ['far_destello', 'com_tajo']) {
+      j.jug.habilidades = [{ id, nivel: 1, recarga: 0 }];
+      const h = j.hab(0);
+      const e = h.efectos!.find((x) => x.t === 'dano')!;
+      const n = cifrasReales(j, h).dano(e as never);
+      expect(n).toBe(previsionDano(j, { ...h, efectos: [e] }, [s.p], 'habilidad').get(s.p));
+      expect(describeHabilidad(id, 1, cifrasReales(j, h)).join(' ')).toContain(`: ${n} (`);
+    }
+  });
   const aOscuras = (ids: string[]) => {
     const j = sala('contrabandista');
     j.jug.habilidades = ids.map((id) => ({ id, nivel: 1, recarga: 0 }));

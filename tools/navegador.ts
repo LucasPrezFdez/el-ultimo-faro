@@ -117,6 +117,7 @@ try {
   await p.keyboard.press('f');
   await p.waitForTimeout(500);
   await foto(p, '07-tutorial-luz');
+  comprueba((await p.locator('.guia').evaluate((e) => e.scrollHeight - e.clientHeight)) <= 1, 'la guía del tutorial cabe en su sitio');
   await p.keyboard.press('Escape');
   await p.getByRole('button', { name: 'Dejar el aprendizaje' }).click();
   // Partida
@@ -245,6 +246,113 @@ try {
   await o.keyboard.press('m');
   comprueba((await volumen()) === '0.2,0', 'M otra vez devuelve los volúmenes de antes');
   await co.close();
+
+  // ── Jefe, mejoras y tienda, en tres tamaños ──
+  for (const [n, viewport, escala] of [['escritorio', { width: 1366, height: 768 }, 1], ['escritorio-150', { width: 1366, height: 768 }, 1.5], ['movil', { width: 390, height: 844 }, 1], ['movil-150', { width: 390, height: 844 }, 1.5]] as const) {
+    const cj = await nav.newContext({ viewport, locale: 'es-ES', hasTouch: viewport.width < 500 });
+    const q = await cj.newPage();
+    vigila(q, n);
+    await q.addInitScript((e) => localStorage.setItem('faro:ajustes', JSON.stringify({ escalaTexto: e, consejos: false })), escala);
+    await q.goto(url, { waitUntil: 'load' });
+    await q.getByRole('button', { name: /Nueva guardia/ }).click();
+    await q.fill('#semilla', '7');
+    await q.getByRole('button', { name: 'Empezar a bajar' }).click();
+    await q.waitForSelector('.partida');
+    // Una venta de mentira con objetos de verdad: interesa la maqueta.
+    await q.evaluate(() => {
+      const F = window.__faro!;
+      const j = F.juego()!;
+      j.g.seres = [];
+      j.jug.perlas = 99;
+      const c = [1, -1, 21, -21].map((d) => j.jug.p + d).find((x) => j.libre(x))!;
+      j.nivel.rasgos.push({ tipo: 'mercader', p: c, usado: false });
+      j.refresca();
+      F.actua({ t: 'mover', a: c });
+    });
+    await q.waitForSelector('.eleccion-mercader');
+    await q.waitForTimeout(250);
+    await foto(q, `30-tienda-${n}`);
+    const pie = (await q.getByRole('button', { name: /Despedirse/ }).boundingBox())!;
+    comprueba(pie.y >= 0 && pie.y + pie.height <= viewport.height, `${n}: «Despedirse» siempre a la vista`);
+    const ancho = await q.locator('.eleccion-mercader .opcion-regla').first().evaluate((e) => e.getBoundingClientRect().width / parseFloat(getComputedStyle(e).fontSize));
+    comprueba(ancho > 11, `${n}: el texto de la tienda no va en una columna estrecha (${ancho.toFixed(1)} em)`);
+    await q.getByRole('button', { name: /Despedirse/ }).click();
+    // Forja: antes → después.
+    await q.evaluate(() => {
+      const F = window.__faro!;
+      const j = F.juego()!;
+      const c = [1, -1, 21, -21].map((d) => j.jug.p + d).find((x) => j.libre(x))!;
+      j.nivel.rasgos.push({ tipo: 'forja', p: c, usado: false });
+      F.actua({ t: 'mover', a: c });
+    });
+    await q.waitForSelector('.eleccion-forja');
+    await q.waitForTimeout(250);
+    comprueba(((await q.locator('.regla-cambia').first().textContent()) ?? '').includes('→'), `${n}: la forja enseña antes → después`);
+    await foto(q, `31-forja-${n}`);
+    await q.locator('.eleccion-forja .opcion').first().click();
+    await q.waitForTimeout(300);
+    // Planta de jefe con el jefe a la vista y a punto de golpear.
+    await q.evaluate(() => {
+      const F = window.__faro!;
+      const j = F.juego()!;
+      while (j.nivel.piso < 2) {
+        j.jug.p = j.nivel.salida;
+        j.jug.vida = j.vidaMax();
+        F.actua({ t: 'bajar' });
+        while (j.eleccion) F.actua({ t: 'elegir', i: j.eleccion.opciones.length - 1 });
+      }
+      const s = j.jefeVivo()!;
+      j.g.seres = [s];
+      const cerca = [];
+      for (let k = 0; k < 441; k++) if (j.libre(k) && Math.abs((k % 21) - (s.p % 21)) + Math.abs(Math.floor(k / 21) - Math.floor(s.p / 21)) === 2) cerca.push(k);
+      j.jug.p = cerca[0]!;
+      j.jug.luz = j.luzMax();
+      if (j.jug.farol !== 2) F.actua({ t: 'farol', modo: 2 });
+      s.alerta = 2;
+      j.refresca();
+      F.actua({ t: 'esperar' });
+      j.jug.habilidades[0]!.recarga = 3;
+      F.actua({ t: 'esperar' });
+      while (j.eleccion) F.actua({ t: 'elegir', i: j.eleccion.opciones.length - 1 });
+    });
+    await q.waitForTimeout(900);
+    // Algunos jefes ciegan: sin estados, la ficha vuelve a verlo.
+    await q.evaluate(() => {
+      const j = window.__faro!.juego()!;
+      j.jug.estados = [];
+      j.jug.vida = j.vidaMax();
+      j.refresca();
+    });
+    const medio = (await q.locator('.ojo').boundingBox())!;
+    await q.mouse.move(medio.x + medio.width / 2, medio.y + medio.height / 2);
+    await q.mouse.move(2, 2);
+    comprueba(await q.locator('.jefe-barra').isVisible(), `${n}: barra de jefe`);
+    const mal = await maqueta(q);
+    comprueba(mal.length === 0, `${n}: planta de jefe sin desbordes ${mal.join('; ')}`);
+    await foto(q, `32-jefe-${n}`);
+    if (viewport.width > 860) {
+      const c = (await q.locator('.ficha-consejo').boundingBox({ timeout: 3000 }))!;
+      const caja = (await q.locator('.ficha').boundingBox())!;
+      comprueba(c.y + c.height <= caja.y + caja.height, `${n}: la pista del jefe se ve sin desplazar`);
+      // El ratón sobre suelo vacío no borra la ficha del jefe.
+      const suelo = await q.evaluate(() => {
+        const j = window.__faro!.juego()!;
+        for (let k = 0; k < 441; k++) if (j.libre(k) && j.nivel.terreno[k] === 2 && !j.nivel.superficie[k] && j.nivel.explorado[k] && j.rasgoEn(k) < 0 && !j.nivel.suelo.some((x) => x.p === k)) return window.__faro!.centro(k);
+        return null;
+      });
+      if (suelo) {
+        const titulo = await q.locator('.ficha h3').textContent();
+        await q.mouse.move(suelo.x, suelo.y);
+        await q.waitForTimeout(80);
+        comprueba((await q.locator('.ficha h3').textContent()) === titulo, `${n}: pasar por el suelo mantiene la ficha`);
+      }
+    } else {
+      const chicos = await q.evaluate(() => [...document.querySelectorAll<HTMLElement>('.farol-modo, .con, .orden, .hab, .boton-cauterizar')].filter((b) => b.tagName === 'BUTTON' && b.getBoundingClientRect().height < 43.5).map((b) => b.className));
+      comprueba(chicos.length === 0, `${n}: botones de 44 px ${chicos.join('; ')}`);
+    }
+    await foto(q, `32-jefe-${n}`);
+    await cj.close();
+  }
 
   // ── Móvil ──
   const cm = await nav.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-ES' });

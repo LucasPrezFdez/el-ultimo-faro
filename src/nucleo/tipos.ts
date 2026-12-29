@@ -511,7 +511,7 @@ export type Accion =
 export type Suceso =
   | { t: 'mueve'; id: number; de: number; a: number; modo: 'paso' | 'empuje' | 'salto' }
   | { t: 'golpe'; de: number; a: number; hab?: string; casillas: number[] } // alguien ataca
-  | { t: 'dano'; id: number; p: number; n: number; tipo: TipoDano; critico?: boolean; absorbido?: number }
+  | { t: 'dano'; id: number; p: number; n: number; tipo: TipoDano; critico?: boolean; absorbido?: number; /** De qué viene, solo para la persona. */ causa?: string }
   | { t: 'falla'; id: number; p: number }
   | { t: 'esquiva'; id: number; p: number }
   | { t: 'cura'; id: number; p: number; n: number }
