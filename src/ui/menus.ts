@@ -391,7 +391,7 @@ export function abreAyuda(app: App): void {
         bloque('La marea', 'Pasado un tiempo el agua cubre la planta, de lo más lejano hacia la escalera. Hiere cada turno.'),
         h('section', {}, h('h3', { texto: 'Estados' }), h('dl', { clase: 'ayuda-estados' }, ...Object.values(ESTADOS).map((e) => h('div', {}, h('dt', { texto: e.nombre }), h('dd', { texto: e.texto(0).replace(/Pierde 0 de vida/, 'Pierde vida').replace(/Recupera 0 de vida/, 'Recupera vida').replace(/\+0 de/, 'Más').replace(/un 0 % más/, 'más') }))))),
         h('section', {}, h('h3', { texto: 'Teclas' }), h('dl', { clase: 'ayuda-teclas' }, ...ORDENES.filter((o) => !/^(hab|con)[2-6]$/.test(o.id)).map((o) => h('div', {}, h('dt', {}, h('kbd', { texto: o.id === 'hab1' ? `${t('hab1')} a ${t('hab6')}` : o.id === 'con1' ? `${t('con1')} a ${t('con6')}` : t(o.id) })), h('dd', { texto: o.id === 'hab1' ? 'Talentos; repite para confirmar' : o.id === 'con1' ? 'Consumibles' : o.nombre }))))),
-        bloque('Con el dedo', 'Toca para moverte, golpear o usar algo. Mantén el dedo sobre una casilla, un talento o un objeto para ver su ficha. Al apuntar, el primer toque enseña la zona y el segundo confirma.'),
+        bloque('Con el dedo', 'Toca para moverte, golpear o usar algo. Mantén el dedo sobre una casilla, un talento o un objeto para ver su ficha. Al apuntar, el primer toque enseña la zona y el segundo confirma. En las plantas de jefe, si las casillas son muy pequeñas, también se confirma cada paso con un segundo toque.'),
       ),
     ],
   });

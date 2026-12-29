@@ -174,18 +174,19 @@ describe('luz', () => {
 describe('daño', () => {
   it('armadura, marcado, mojado, frágil y perforante con valores exactos', () => {
     const j = sala('buzo');
+    const base = 10 * AJUSTE.buzo.dano;
     const s = pon(j, SIMPLE, este, { vida: 90 });
     s.armadura = 3;
-    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(7);
-    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe', true)).toBe(10);
-    expect(j.danoPrevisto(s, 10, 'veneno', 'golpe')).toBe(10);
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(Math.round(base - 3));
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe', true)).toBe(Math.round(base));
+    expect(j.danoPrevisto(s, 10, 'veneno', 'golpe')).toBe(Math.round(base));
     j.pon(s, 'fragil', 3);
-    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(10);
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(Math.round(base));
     j.pon(s, 'marcado', 3, 50);
-    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(15);
+    expect(j.danoPrevisto(s, 10, 'fisico', 'golpe')).toBe(Math.round(base * 1.5));
     j.quita(s, 'marcado');
     j.pon(s, 'mojado', 3);
-    expect(j.danoPrevisto(s, 10, 'rayo', 'golpe')).toBe(15);
+    expect(j.danoPrevisto(s, 10, 'rayo', 'golpe')).toBe(Math.round(base * 1.5));
     expect(j.danoPrevisto(s, 10, 'fuego', 'golpe')).toBe(5);
   });
   it('el escudo absorbe antes que la vida', () => {

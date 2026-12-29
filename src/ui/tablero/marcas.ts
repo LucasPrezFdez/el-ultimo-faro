@@ -6,6 +6,7 @@ import type { Juego } from '../../nucleo/motor.ts';
 import { distancia, xDe, yDe } from '../../nucleo/rejilla.ts';
 import type { Estado, Ser } from '../../nucleo/tipos.ts';
 import type { CapaPunteria } from '../lienzo.ts';
+import { zonaVista } from '../prevision.ts';
 import { etiquetasZona, lugarCifra, type Golpe } from './cifras.ts';
 import type { Avisos } from './paleta.ts';
 
@@ -46,10 +47,7 @@ function trama(ctx: Ctx, x: number, y: number, c: number, color: string, paso: n
 export function pintaFijadas(ctx: Ctx, j: Juego, c: number, av: Avisos, pulso: number): void {
   const turnos = new Map<number, number>();
   for (const s of j.g.seres) {
-    if (s.bando !== 'enemigo' || s.intencion.tipo !== 'habilidad' || j.ve(s) !== 2) continue;
-    const h = j.habsDe(s)[s.intencion.hab];
-    if (!h || h.modo !== 'fijado' || (h.uso ?? 'atacar') !== 'atacar') continue;
-    for (const p of s.intencion.casillas) turnos.set(p, Math.min(turnos.get(p) ?? 9, turnosHasta(j, s)));
+    for (const p of zonaVista(j, s)) turnos.set(p, Math.min(turnos.get(p) ?? 9, turnosHasta(j, s)));
   }
   for (const [p, en] of turnos) {
     const x = xDe(p) * c;
@@ -94,11 +92,8 @@ export function pintaFijadasNumeros(ctx: Ctx, j: Juego, c: number, av: Avisos, e
   const ocupadas = new Set<number>([j.jug.p]);
   for (const s of j.g.seres) {
     if (j.ve(s)) ocupadas.add(s.p);
-    if (s.bando !== 'enemigo' || s.intencion.tipo !== 'habilidad' || j.ve(s) !== 2) continue;
-    const h = j.habsDe(s)[s.intencion.hab];
-    if (!h || h.modo !== 'fijado' || (h.uso ?? 'atacar') !== 'atacar') continue;
     const n = j.danoIntencion(s);
-    for (const p of s.intencion.casillas) {
+    for (const p of zonaVista(j, s)) {
       const y = suma.get(p);
       suma.set(p, { n: (y?.n ?? 0) + n, en: Math.min(y?.en ?? 9, turnosHasta(j, s)) });
     }

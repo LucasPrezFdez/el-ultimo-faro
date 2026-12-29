@@ -37,7 +37,7 @@ Planta circular en una rejilla de 21×21. Movimiento y distancias ortogonales (M
 |---|---|---|---|
 | Apagado | 1 | 0 | 2 |
 | Tenue | 3 | 0,25 | 5 |
-| Pleno | 6 | 0,65 | 8 |
+| Pleno | 6 | 0,8 | 8 |
 
 Estás **a oscuras** si tu casilla no recibe luz: farol apagado y sin fanales, fuego ni resplandor cerca. A oscuras los enemigos hacen +45 % de daño, tu golpe a un enemigo desprevenido hace el doble y, con la vista acostumbrada, el botín sube de rareza.
 

@@ -1,10 +1,10 @@
 // Fragmentos visuales reutilizados: fichas de objeto, talento y enemigo.
 import { clase, defSer, esJefe, habilidad, objeto, pacto } from '../datos/catalogo.ts';
-import { comparaLineas, describeAtaques, describeCaracter, textoRasgo, describeHabilidad, describeIntencion, describeObjeto, describePacto, esGratis, type CifraDano } from '../datos/textos.ts';
+import { comparaLineas, describeAliado, describeAtaques, describeCaracter, textoRasgo, describeHabilidad, describeIntencion, describeObjeto, describePacto, esGratis, type CifraAliado, type CifraDano } from '../datos/textos.ts';
 import { habilidadNivel, Juego } from '../nucleo/motor.ts';
 import type { Clase, Habilidad, Hueco, Opcion, Rareza, Ser } from '../nucleo/tipos.ts';
 import { dibujo, h, mete } from './dom.ts';
-import { ALERTA, ESTADOS, type FichaCasilla } from './narrador.ts';
+import { esCria, ESTADOS, type FichaCasilla } from './narrador.ts';
 import type { Cifras } from './prevision.ts';
 import { pintaClase, pintaIcono, pintaSer } from './sprites/indice.ts';
 import { plural } from './texto.ts';
@@ -40,13 +40,13 @@ export function fichaHabilidad(id: string, nivel: number, extra?: string, real?:
     b.sabor ? h('p', { clase: 'sabor', texto: b.sabor }) : null,
   );
 }
-export function fichaObjeto(id: string, cifra?: CifraDano): HTMLElement {
+export function fichaObjeto(id: string, cifra?: CifraDano, aliado?: CifraAliado): HTMLElement {
   const o = objeto(id);
   return h(
     'article',
     { clase: `ficha-cosa rareza-${o.rareza}` },
     h('div', { clase: 'ficha-titulo' }, iconoObjeto(id, 36), h('div', {}, h('h3', { texto: o.nombre }), h('p', { clase: 'ficha-tipo', texto: `${tipoObjeto(o)}${o.hueco === 'consumible' ? ` · ${enTurnos(o)}` : ''}` }))),
-    h('ul', { clase: 'reglas' }, ...reglas(describeObjeto(id, cifra))),
+    h('ul', { clase: 'reglas' }, ...reglas(describeObjeto(id, cifra, aliado))),
     o.sabor ? h('p', { clase: 'sabor', texto: o.sabor }) : null,
   );
 }
@@ -78,15 +78,18 @@ export function fichaDeCasilla(j: Juego, f: FichaCasilla): HTMLElement {
     return el;
   }
   const d = defSer(s.def);
-  // Contra ti y en cifras; de los aliados solo se dice el porcentaje.
-  const ataques = describeAtaques(s.def, s.bando === 'enemigo' ? (hab, e) => j.danoHab(s, { ...hab, efectos: [e] }) : undefined);
+  const enemigo = s.bando === 'enemigo';
+  // Contra ti y en cifras.
+  const ataques = enemigo ? describeAtaques(s.def, (hab, e) => j.danoHab(s, { ...hab, efectos: [e] })) : [];
+  const aguanta = enemigo ? (j.jug.cont[`aguante:${s.id}`] ?? 0) - j.g.turno : 0;
   mete(
     el,
     h('div', { clase: 'ficha-titulo' }, retratoSer(s.def, 56), h('div', {}, h('h3', { texto: f.titulo }), h('p', { clase: 'ficha-tipo', texto: `Vida ${s.vida} de ${s.vidaMax}${s.armadura ? ` · armadura ${s.armadura}` : ''}${s.escudo ? ` · escudo ${s.escudo}` : ''}` }), barraVida(s.vida, s.vidaMax))),
     esJefe(d) ? h('p', { clase: 'sabor ficha-consejo', texto: d.sabor }) : null,
-    s.bando === 'enemigo' ? h('p', { clase: s.alerta < 2 || s.intencion.tipo !== 'habilidad' ? 'intencion intencion-tranquila' : 'intencion', texto: s.alerta < 2 ? ALERTA[s.alerta] : describeIntencion(j, s) }) : h('p', { clase: 'intencion intencion-tranquila', texto: s.turnos > 0 ? `Lucha a tu lado ${plural(s.turnos, 'turno')} más.` : 'Lucha a tu lado.' }),
+    enemigo ? h('p', { clase: s.alerta < 2 || s.intencion.tipo !== 'habilidad' ? 'intencion intencion-tranquila' : 'intencion', texto: describeIntencion(j, s) }) : h('p', { clase: 'intencion intencion-tranquila', texto: `${s.turnos > 0 ? `Lucha a tu lado ${plural(s.turnos, 'turno')} más.` : 'Lucha a tu lado.'} ${describeIntencion(j, s)}` }),
     estadosEl(s.estados),
-    h('ul', { clase: 'reglas reglas-menores' }, ...(s.extra ? [h('li', { clase: 'regla-elite', texto: `De élite. ${textoRasgo(s.extra)}` })] : []), ...reglas(describeCaracter(s.def)), ...(esJefe(d) ? [] : reglas(ataques))),
+    aguanta > 0 ? h('p', { clase: 'ficha-tipo', texto: `Resiste aturdimiento, miedo y raíces ${plural(aguanta, 'turno')} más.` }) : null,
+    h('ul', { clase: 'reglas reglas-menores' }, ...(s.extra ? [h('li', { clase: 'regla-elite', texto: `De élite. ${textoRasgo(s.extra)}` })] : []), ...reglas(enemigo ? describeCaracter(s.def, esCria(s)) : describeAliado(j, s)), ...(esJefe(d) ? [] : reglas(ataques))),
     esJefe(d) ? h('details', { clase: 'ficha-ataques', open: ataquesAbiertos, ontoggle: (e: Event) => (ataquesAbiertos = (e.target as HTMLDetailsElement).open) }, h('summary', { texto: 'Todos sus ataques' }), h('ul', { clase: 'reglas reglas-menores' }, ...reglas(ataques))) : null,
     d.sabor && !esJefe(d) ? h('p', { clase: 'sabor', texto: d.sabor }) : null,
     s.estados.length ? h('ul', { clase: 'reglas reglas-menores' }, ...reglas(s.estados.map((e) => `${ESTADOS[e.e].nombre}: ${minus(ESTADOS[e.e].texto(e.pot))}`))) : null,
@@ -95,10 +98,10 @@ export function fichaDeCasilla(j: Juego, f: FichaCasilla): HTMLElement {
   return el;
 }
 /** Botón de una elección (talento, botín, compra…). */
-export function botonOpcion(o: Opcion, i: number, alElegir: () => void, real?: (h: Habilidad) => Cifras, cifra?: CifraDano): HTMLButtonElement {
+export function botonOpcion(o: Opcion, i: number, alElegir: () => void, real?: (h: Habilidad) => Cifras, cifra?: CifraDano, aliado?: CifraAliado): HTMLButtonElement {
   const r = o.ref;
   const hab = r?.tipo === 'habilidad' ? habilidadNivel(r.id, r.nivel ?? 1) : null;
-  const ahora = r && hab ? describeHabilidad(r.id, r.nivel ?? 1, real?.(hab)) : r?.tipo === 'objeto' ? describeObjeto(r.id, cifra) : r?.tipo === 'pacto' ? describePacto(r.id) : [];
+  const ahora = r && hab ? describeHabilidad(r.id, r.nivel ?? 1, real?.(hab)) : r?.tipo === 'objeto' ? describeObjeto(r.id, cifra, aliado) : r?.tipo === 'pacto' ? describePacto(r.id) : [];
   // Una mejora se cuenta comparada con lo que ya tienes.
   const nivel = r?.nivel ?? 1;
   const previa = r && hab && o.accion.t === 'mejorar' && nivel > 1 ? sinTipo(describeHabilidad(r.id, nivel - 1, real?.(habilidadNivel(r.id, nivel - 1)))) : null;

@@ -269,6 +269,8 @@ button.hueco:hover, button.con:hover { background: var(--noche3); }
 .guia h2 { font-size: 1.22rem; margin-bottom: 0.2rem; }
 .guia-cuenta { float: right; font-size: 0.85rem; color: var(--tinta2); }
 
+.previa, .ver-bitacora { display: none; }
+
 /* ───────── Avisos ───────── */
 .avisos { position: fixed; z-index: 60; left: 50%; top: 0.8rem; translate: -50% 0; display: grid; gap: 0.4rem; justify-items: center; width: min(32rem, 94vw); pointer-events: none; }
 .aviso { background: #050f13f2; border: 1px solid var(--linea); border-radius: 3px; padding: 0.45rem 0.95rem; animation: cae 0.18s ease-out; text-align: center; }
@@ -278,11 +280,14 @@ button.hueco:hover, button.con:hover { background: var(--noche3); }
   body:has(.partida) .aviso { text-align: left; font-size: 0.94rem; }
   body:has(.menu, .final, .clases) .avisos { top: auto; bottom: 1rem; }
 }
-/* En vertical, bajo el tablero si hay hueco. Si no, tapa las órdenes antes que el tablero; se quita tocándolo o jugando. */
+/* En vertical, bajo el tablero si hay hueco. */
 @media (max-width: 860px) {
   .avisos { top: auto; bottom: 0.4rem; }
   body:has(.clases) .avisos { bottom: 5rem; }
-  body:has(.partida[data-hueco='si']) .avisos { bottom: var(--sobre-mando, 12rem); }
+  /* Sin hueco bajo el tablero van arriba, sobre el nombre de la planta: nunca encima de los mandos ni del tablero. */
+  body:has(.partida) .avisos { top: 0.25rem; bottom: auto; }
+  body:has(.partida[data-hueco='si']) .avisos { top: auto; bottom: var(--sobre-mando, 12rem); }
+  body:has(.partida) .avisos .aviso { padding: 0.3rem 0.7rem; font-size: 0.88rem; line-height: 1.25; }
 }
 .aviso-consejo { background: var(--papel); color: var(--tinta); border-color: var(--laton2); text-align: left; pointer-events: auto; cursor: pointer; }
 .aviso-pagina { background: var(--papel); color: var(--tinta); border-color: var(--laton2); text-align: left; font: italic 1rem/1.4 var(--titulos); pointer-events: auto; cursor: pointer; }
@@ -332,6 +337,9 @@ button.hueco:hover, button.con:hover { background: var(--noche3); }
 /* La salida de un diálogo de elección vive en el pie, siempre visible. */
 .dialogo-eleccion .dialogo-pie { justify-content: space-between; align-items: center; border-top: 1px solid #bda677; } .dialogo-pie .opcion { width: auto; min-height: 2.75rem; padding-block: 0.35rem; }
 .llevas { margin-top: 0.9rem; } .llevas summary { cursor: pointer; min-height: 1.9rem; }
+.lo-nuevo { margin-bottom: 0.8rem; padding-bottom: 0.7rem; border-bottom: 2px solid #bda677; }
+.dialogo-espera .opcion { opacity: 0.72; }
+.con .cuantos { position: absolute; right: 0.1rem; top: 0; font-size: 0.78rem; line-height: 1; color: var(--espuma); text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .llevas .ficha-cosa { border-top: 1px solid #bda677; padding: 0.6rem 0; }
 /* El lienzo lleva un 30 % de aire por lado: el fondo se recorta para no tapar el texto. */
 .papel .ficha-titulo .dibujo { background: #12303a; clip-path: inset(17% round 3px); }
@@ -448,10 +456,15 @@ summary { cursor: pointer; font-family: var(--titulos); font-size: 1.12rem; }
   /* Sin barra de jefe, en la esquina que el tablero redondo deja libre: así no lo empuja. */
   .brillo { grid-area: bri; font-size: 0.8rem; } .brillo-propio { display: none; }
   .partida:not(:has(.jefe-nombre)) .brillo { position: relative; z-index: 2; height: 0; max-width: 5.2rem; pointer-events: none; }
+  .partida:has(.jefe-nombre) .brillo { grid-area: est; justify-self: end; align-self: center; z-index: 2; padding-left: 0.5rem; background: var(--noche); white-space: nowrap; pointer-events: none; }
+  .mando[data-previa='si'] .cons { display: none; } .mando[data-previa='si'] .previa { display: flex; align-items: center; justify-content: center; width: 100%; height: max(2.75rem, 44px); overflow: hidden auto; font-size: 0.84rem; line-height: 1.22; text-align: center; color: var(--ambar); }
+  .ver-bitacora { position: absolute; right: 0; bottom: 0; display: grid; justify-items: center; align-content: center; gap: 0.2rem; width: max(2.75rem, 44px); height: max(2.75rem, 44px); padding: 0; background: none; border: 0; color: var(--laton); font-size: 0.66rem; }
+  .ver-bitacora i { width: 1.15rem; height: 0.8rem; background: repeating-linear-gradient(currentColor 0 0.12rem, transparent 0.12rem 0.33rem); }
   .te-mata { margin-top: 0.12rem; padding: 0 0.4rem; font-size: 0.8rem; } .te-mata + .cifras { display: none; }
   .hab .gratis { inset: 0.1rem auto auto 0.1rem; }
   .con kbd { display: none; } .bitacora-titulo kbd { display: none; }
-  .zona-estados { grid-area: est; } .zona-estados .estados { flex-wrap: nowrap; overflow: auto hidden; } .estado { white-space: nowrap; }
+  /* Alto fijo: ganar o perder un estado no mueve el tablero. */
+  .zona-estados { grid-area: est; height: 1.6rem; overflow: hidden; } .zona-estados .estados { flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; } .estado { white-space: nowrap; }
   .centro { padding: 0.2rem 0; } .hueco-tablero { place-items: start center; }
   .guia { padding: 0.45rem 0.8rem; font-size: 0.92rem; line-height: 1.28; height: 7.9rem; }
   .jefe { padding: 0 0.6rem 0.25rem; } .jefe-nombre b { font-size: 1.05rem; } .jefe-nombre { font-size: 0.8rem; } .jefe-barra { height: 1.05rem; } .jefe-barra span { line-height: 0.95rem; font-size: 0.76rem; }

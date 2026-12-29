@@ -73,25 +73,30 @@ export function recogido(antes: readonly EnSuelo[], j: Juego, sucesos: readonly 
   return [...objetos, ...(aceite ? ['aceite'] : [])].join(' y ');
 }
 
-export type Exploracion = { paso: number; meta: number; que: 'recoger' | 'explorar' | 'rasgo' | 'salida' } | { alto: string; /** Rasgo junto al que se para. */ rasgo?: number };
+export type Exploracion = { paso: number; meta: number; que: 'recoger' | 'explorar' | 'rasgo' | 'salida' } | { alto: string; /** Rasgo junto al que se para, o `RESTO`. */ rasgo?: number };
+/** Marca de que ya se ha dicho lo que queda por usar. */
+export const RESTO = -1;
 
 /** ¿Hay todavía algo sin descubrir al otro lado de lo que se puede pisar? */
 export function quedaPorDescubrir(j: Juego): boolean {
   const d = distancias(j.jug.p, (p) => pisable(j, p, true));
   return d.some((x, p) => x >= 0 && VECINOS[p]!.some((q) => !j.nivel.explorado[q]));
 }
+/** Casillas de quienes no te han descubierto: los que se ven y los que se recuerdan. */
+const sinDescubrirte = (j: Juego, dormidos: readonly number[]): number[] => [...new Set([...j.enemigos().filter((s) => s.alerta < 2 && j.ve(s) > 0).map((s) => s.p), ...dormidos])];
 /**
  * Siguiente paso seguro: recoger lo visto, ir a los cofres, descubrir, revisar los
  * demás rasgos y salir. `dejados`: rasgos junto a los que ya se paró y se siguió.
+ * `dormidos`: casillas de quienes no te habían descubierto la última vez que se los vio.
  */
-export function exploraPaso(j: Juego, dejados: ReadonlySet<number> = new Set()): Exploracion {
+export function exploraPaso(j: Juego, dejados: ReadonlySet<number> = new Set(), dormidos: readonly number[] = []): Exploracion {
   if (j.eleccion) return { alto: 'Hay una elección pendiente.' };
   if (enCombate(j).length) return { alto: 'Hay enemigos a la vista.' };
   const n = j.nivel;
   const o = j.jug.p;
   // Pasar pegado a quien duerme lo despertaría.
-  const duermen = j.enemigos().filter((s) => s.alerta < 2 && j.ve(s) > 0);
-  const lejos = (p: number) => duermen.every((s) => distancia(s.p, p) > Math.min(2, distancia(s.p, o) - 1));
+  const duermen = sinDescubrirte(j, dormidos);
+  const lejos = (p: number) => duermen.every((s) => distancia(s, p) > Math.min(2, distancia(s, o) - 1));
   const sirve = (p: number) => pisable(j, p, false) && lejos(p);
   const d = distancias(o, sirve);
   const cerca = (l: number[]) => l.filter((p) => d[p]! > 0).sort((a, b) => d[a]! - d[b]! || a - b)[0];
@@ -107,7 +112,7 @@ export function exploraPaso(j: Juego, dejados: ReadonlySet<number> = new Set()):
   // Se acerca, pero abrirlos es decisión de la persona. Los cofres vistos, antes que lo desconocido.
   const visita = (l: typeof rasgos): Exploracion | null => {
     const junto = l.find((r) => VECINOS[r.p]!.includes(o));
-    if (junto) return { alto: `Has llegado: ${junto.abisal ? 'un cofre abisal' : NOMBRE_RASGO[junto.tipo]}. Avanza una casilla más para usarlo.`, rasgo: junto.p };
+    if (junto) return { alto: `Has llegado: ${junto.abisal ? 'un cofre abisal' : NOMBRE_RASGO[junto.tipo]}. Avanza una casilla más para usarlo, o vuelve a explorar para dejarlo.`, rasgo: junto.p };
     const lado = cerca(l.flatMap((r) => [...VECINOS[r.p]!]));
     return lado === undefined ? null : va(lado, 'rasgo');
   };
@@ -119,10 +124,40 @@ export function exploraPaso(j: Juego, dejados: ReadonlySet<number> = new Set()):
   if (frontera !== undefined) return va(frontera, 'explorar');
   const resto = visita(rasgos);
   if (resto) return resto;
-  if (duermen.length && quedaPorDescubrir(j)) return { alto: 'Lo que queda pasa junto a alguien que no te ha descubierto. Sigue a mano.' };
-  if (o === n.salida) return { alto: 'Todo explorado. Estás en la escalera.' };
+  const queda = loQueQueda(j);
+  if (duermen.length && quedaPorDescubrir(j)) return { alto: `Lo que falta pasa junto a alguien que no te ha descubierto. ${queda}Sigue a mano.` };
+  if (o === n.salida) return { alto: `Todo explorado. ${queda}Estás en la escalera.` };
+  // Antes de irse se dice qué se deja atrás.
+  if (queda && !dejados.has(RESTO)) return { alto: `Todo explorado. ${queda}Vuelve a explorar para ir a la escalera.`, rasgo: RESTO };
   if (n.explorado[n.salida] && d[n.salida]! > 0) return va(n.salida, 'salida');
-  return { alto: 'No queda nada seguro por explorar.' };
+  return { alto: `No queda nada seguro por explorar. ${queda}`.trim() };
 }
 
+/** «Quedan 2 cofres y el buhonero. »; vacío si no queda nada conocido por usar. */
+export function loQueQueda(j: Juego): string {
+  const l = j.nivel.rasgos.filter((r) => !r.usado && j.nivel.explorado[r.p]);
+  if (!l.length) return '';
+  const partes = (Object.keys(NOMBRE_RASGO) as (keyof typeof NOMBRE_RASGO)[]).flatMap((t) => {
+    const n = l.filter((r) => r.tipo === t).length;
+    return n ? [n === 1 ? NOMBRE_RASGO[t] : `${n} ${VARIOS[t]}`] : [];
+  });
+  return `Queda${l.length === 1 ? '' : 'n'} ${partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}` : partes[0]}. `;
+}
+
+/**
+ * Una tanda de exploración seguida. No vuelve a pisar una casilla sin haber sabido
+ * algo nuevo desde la última vez: así nunca va y viene.
+ */
+export class Ronda {
+  private pisadas = new Map<number, string>();
+  siguiente(j: Juego, dejados: ReadonlySet<number>, dormidos: readonly number[] = []): Exploracion {
+    const n = j.nivel;
+    const sabe = [n.explorado.reduce((a, b) => a + (b ? 1 : 0), 0), n.suelo.length, n.rasgos.filter((r) => r.usado).length, dejados.size, sinDescubrirte(j, dormidos).length].join('|');
+    this.pisadas.set(j.jug.p, sabe);
+    const e = exploraPaso(j, dejados, dormidos);
+    return 'paso' in e && this.pisadas.get(e.paso) === sabe ? { alto: 'No hay un camino seguro que no hayas probado. Sigue a mano.' } : e;
+  }
+}
+
+const VARIOS = { cofre: 'cofres', fanal: 'fanales apagados', mercader: 'buhoneros', altar: 'altares', forja: 'forjas', santuario: 'santuarios' } as const;
 const NOMBRE_RASGO = { cofre: 'un cofre', fanal: 'un fanal apagado', mercader: 'el buhonero', altar: 'un altar', forja: 'una forja', santuario: 'un santuario' } as const;

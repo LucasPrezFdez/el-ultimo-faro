@@ -10,7 +10,13 @@ export interface OpcionesDialogo {
   contenido: (Node | null | false)[];
   pie?: (Node | null | false)[];
   alCerrar?: () => void;
+  /** Lo que se elige no tiene vuelta atrás: nada viene enfocado y no se acepta lo pulsado antes de poder leerlo. */
+  permanente?: boolean;
+  /** Salida que usa Escape cuando el diálogo no se cierra sin más. */
+  escape?: () => void;
 }
+/** Milisegundos en los que un diálogo permanente no acepta elecciones. */
+export const ESPERA = 300;
 export interface Dialogo {
   el: HTMLElement;
   cierra: () => void;
@@ -43,12 +49,26 @@ export function abreDialogo(o: OpcionesDialogo): Dialogo {
     cuerpo,
     o.pie?.length ? h('footer', { clase: 'dialogo-pie' }, ...o.pie) : null,
   );
+  const abierto0 = performance.now();
+  if (o.permanente) {
+    const calla = (e: Event) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    // Ratón, dedo, cifras e Intro acaban todos en un clic.
+    caja.addEventListener('click', (e) => performance.now() - abierto0 < ESPERA && (e.target as Element).closest('.opcion, .boton-peligro') && calla(e), true);
+    // Una tecla que sigue pulsada no elige.
+    caja.addEventListener('keydown', (e) => e.repeat && (e.key === 'Enter' || e.key === ' ') && calla(e), true);
+    caja.classList.add('dialogo-espera');
+    setTimeout(() => caja.classList.remove('dialogo-espera'), ESPERA);
+  }
   const velo = h('div', { clase: 'velo', onpointerdown: (e: Event) => e.target === velo && cerrable && cierra() }, caja);
 
   const tecla = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && cerrable) {
+    if (e.key === 'Escape' && (cerrable || o.escape)) {
       e.preventDefault();
-      cierra();
+      if (cerrable) cierra();
+      else if (!e.repeat) o.escape!();
       return;
     }
     if (e.key === 'Tab') {
@@ -99,7 +119,7 @@ export function abreDialogo(o: OpcionesDialogo): Dialogo {
   alCambiarDialogos.abre();
   document.getElementById('app')!.inert = true;
   document.body.append(velo);
-  const primero = caja.querySelector<HTMLElement>('[data-inicial]') ?? caja.querySelector<HTMLElement>('button.opcion:not([disabled])') ?? caja;
+  const primero = caja.querySelector<HTMLElement>('[data-inicial]') ?? (o.permanente ? caja : (caja.querySelector<HTMLElement>('button.opcion:not([disabled])') ?? caja));
   primero.focus({ preventScroll: true });
   return { el: caja, cierra };
 }
@@ -125,6 +145,7 @@ export function confirma(titulo: string, texto: string, si: string, no = 'Volver
       titulo,
       intro: texto,
       clase: 'dialogo-corto',
+      permanente: true,
       contenido: [],
       pie: [
         h('button', { clase: 'boton', type: 'button', 'data-inicial': true, onclick: () => d.cierra() }, no),
