@@ -134,8 +134,8 @@ describe('luz', () => {
     expect(j.jug.luz).toBe(10 + EQ.luzFanal);
     expect(j.oscuro()).toBe(false);
   });
-  it('a oscuras se recibe un 30 % más; la contrabandista no', () => {
-    for (const [c, f] of [['farero', 1.3], ['contrabandista', 1]] as const) {
+  it('a oscuras se recibe más daño; la contrabandista no', () => {
+    for (const [c, f] of [['farero', EQ.danoOscuro], ['contrabandista', 1]] as const) {
       const j = sala(c);
       j.jug.farol = 0;
       j.cambiaVision();

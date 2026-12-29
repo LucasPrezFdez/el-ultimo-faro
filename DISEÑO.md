@@ -39,7 +39,7 @@ Planta circular en una rejilla de 21×21. Movimiento y distancias ortogonales (M
 | Tenue | 3 | 0,25 | 5 |
 | Pleno | 6 | 0,65 | 8 |
 
-Estás **a oscuras** si tu casilla no recibe luz: farol apagado y sin fanales, fuego ni resplandor cerca. A oscuras los enemigos hacen +30 % de daño, tus golpes a enemigos desprevenidos hacen el doble, y el botín sube de rareza.
+Estás **a oscuras** si tu casilla no recibe luz: farol apagado y sin fanales, fuego ni resplandor cerca. A oscuras los enemigos hacen +45 % de daño, tus golpes a enemigos desprevenidos hacen el doble, y el botín sube de rareza.
 
 ### Luz
 - Golpe básico: 1. Sin luz se puede golpear igual, pero con la mitad de fuerza: nunca hay bloqueo.

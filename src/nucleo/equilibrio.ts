@@ -23,7 +23,7 @@ export const EQ = {
   vidaJefe: 0.68,
   vidaJefePorPiso: 0.12,
   danoJefePorPiso: 0.06,
-  danoOscuro: 1.3,
+  danoOscuro: 1.45,
   /** Turnos seguidos a oscuras para que la vista se acostumbre y el botín mejore. */
   turnosVista: 6,
   golpeDesprevenido: 2,
@@ -58,10 +58,10 @@ export const EQ = {
 
 /** Ajuste fino por clase obtenido con el simulador: % de vida y de daño hecho. */
 export const AJUSTE: Record<Clase, { vida: number; dano: number }> = {
-  farero: { vida: 0.97, dano: 0.98 },
-  arponera: { vida: 1.12, dano: 1.13 },
+  farero: { vida: 0.96, dano: 0.97 },
+  arponera: { vida: 1.13, dano: 1.14 },
   buzo: { vida: 1.04, dano: 1.03 },
-  pirotecnica: { vida: 1.04, dano: 1.02 },
+  pirotecnica: { vida: 1.03, dano: 1.01 },
   contrabandista: { vida: 1.1, dano: 1.08 },
-  medium: { vida: 1.1, dano: 1.06 },
+  medium: { vida: 1.11, dano: 1.07 },
 };

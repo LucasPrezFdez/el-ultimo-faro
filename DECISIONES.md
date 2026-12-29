@@ -30,3 +30,6 @@ Decisiones tomadas sin consultar, con su motivo.
 | D24 | El valor de talentos y objetos se mide regalándolos al empezar con las mismas semillas | Comparar partidas con y sin la pieza confunde causa y efecto: quien llega lejos acumula más cosas |
 | D25 | Las guardias se desbloquean por clase y el modo sereno no las desbloquea | Dan un objetivo tras la primera victoria sin castigar a quien prefiere jugar tranquilo |
 | D26 | Al caer el jefe se ve la escalera | El experto daba unas 80 vueltas por una arena ya vacía |
+| D27 | A oscuras se recibe un 45 % más, la sorpresa vale para un solo enemigo y pide un turno a oscuras | La segunda revisión ganó casi sin luz: con la regla anterior el bot que nunca encendía en combate ganaba casi lo mismo que el que gestionaba el farol |
+| D28 | Las zonas que caen al turno siguiente se centran a un lado | Centradas en la víctima no se podía salir con un paso, y el juego decía que sí |
+| D29 | Sustituir una reliquia o un consumible va en dos pasos | Hasta nueve tarjetas para tres objetos |
