@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 296 · Pendientes: 3 · Total: 299
+Hechas: 311 · Pendientes: 12 · Total: 323
 
 ## Cimientos
 
@@ -278,7 +278,7 @@ Hechas: 296 · Pendientes: 3 · Total: 299
 - [x] **T222** (P1) Faro del día. *Criterio:* misma semilla y clase para cualquiera en la misma fecha, con su mejor marca guardada.
 - [x] **T223** (P1) Cámaras: salas con un problema propio (tesoro custodiado, polvorín, cisterna, nido, relicario a oscuras). *Criterio:* al menos seis tipos, conexas en 200 semillas y presentes en un tercio de las plantas o más.
 - [x] **T224** (P2) Páginas del cuaderno de guardia. *Criterio:* 20 textos que se encuentran al jugar y se leen en el códice.
-- [ ] **T225** (P1) Medir el valor causal de talentos y objetos. *Criterio:* tabla con las 200 piezas frente a las mismas semillas.
+- [x] **T225** (P1) Medir el valor causal de talentos y objetos. *Criterio:* tabla con las 200 piezas frente a las mismas semillas.
 - [ ] **T226** (P1) Corregir lo que reste victorias. *Criterio:* ninguna pieza no maldita queda por debajo de −0,5 plantas en una segunda medida.
 - [x] **T227** (P2) Dos finales según cuánta luz quede al vencer. *Criterio:* textos y escena distintos.
 
@@ -362,3 +362,30 @@ Hechas: 296 · Pendientes: 3 · Total: 299
 - [x] **T297** (P2) Las crías se explican. *Criterio:* «Se parte en dos» y ficha sin el rasgo.
 - [x] **T298** (P2) Duraciones que cuentan el turno en curso. *Criterio:* el texto coincide con los turnos que quedan.
 - [x] **T299** (P1) Lista de textos de la cuarta revisión. *Criterio:* todos corregidos, con prueba de que ningún identificador sale en pantalla.
+
+## Quinta revisión
+
+- [x] **T300** (P0) En táctil, morir junto a un enemigo lleva al final. *Criterio:* navegador táctil, que falla sin el arreglo.
+- [x] **T301** (P0) El primer paso del tutorial se cumple de un toque. *Criterio:* hay camino hasta la casilla señalada al empezar.
+- [x] **T302** (P0) El móvil tumbado no enseña una pantalla rota. *Criterio:* pide girarlo.
+- [x] **T303** (P0) Dos pestañas no se pisan la partida. *Criterio:* la que se queda atrás se cierra y lo dice.
+- [x] **T304** (P0) Todo golpe fuerte de zona tiene salida andando. *Criterio:* prueba con cada enemigo y fase.
+- [x] **T305** (P1) El lector de pantalla cuenta pasos, muros y peligro. *Criterio:* cada turno amenazado dice cuánta vida se pierde.
+- [x] **T306** (P1) Un jefe a oscuras avisa si te va a golpear. *Criterio:* la casilla propia sale en la zona.
+- [x] **T307** (P1) Esquivar se aprende esquivando. *Criterio:* matar al enemigo no completa el paso.
+- [x] **T308** (P1) El tutorial no anuncia cámaras que no tiene y avisa del ruido del cofre. *Criterio:* test y texto.
+- [x] **T309** (P1) Botón para subir de guardia al ganar. *Criterio:* es el principal cuando se abre una nueva.
+- [x] **T310** (P1) Aceite limitado por buhonero. *Criterio:* dos medidas.
+- [x] **T311** (P1) Importar pide confirmación si hay partida. *Criterio:* dice qué se pierde.
+- [x] **T312** (P1) Toque doble en combate con casillas de menos de 30 px. *Criterio:* el primero señala.
+- [x] **T313** (P2) Textos ambiguos de la quinta revisión. *Criterio:* los once más confusos corregidos.
+- [ ] **T314** (P1) Dar salida a las perlas en la mitad profunda. *Criterio:* al menos una compra que cambie la forma de jugar desde la planta 7.
+- [ ] **T315** (P1) Guardias con reglas propias, no solo números. *Criterio:* tres guardias cambian una regla.
+- [ ] **T316** (P1) Los enemigos de apoyo apoyan. *Criterio:* sus curas crecen con la planta y no se quedan quietos.
+- [ ] **T317** (P2) La armadura no anula a los enemigos débiles. *Criterio:* daño mínimo proporcional, medido por guardia.
+- [ ] **T318** (P2) Cambiar de fase no cancela el golpe cargado. *Criterio:* la fase nueva empieza con su golpe marcado.
+- [ ] **T319** (P2) Madreperla obliga a moverse a quien ataca de lejos. *Criterio:* no se gana quieto.
+- [ ] **T320** (P1) Maqueta jugable con el móvil tumbado. *Criterio:* casillas de 30 px a 844×390.
+- [ ] **T321** (P1) Zonas de peligro con contraste 3:1. *Criterio:* medido en los cuatro modos de color.
+- [ ] **T322** (P2) Textos apagados con contraste 4,5:1. *Criterio:* los siete medidos por la revisión.
+- [ ] **T323** (P2) La bitácora sobrevive a recargar. *Criterio:* últimas 50 líneas.

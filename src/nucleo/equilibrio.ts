@@ -19,8 +19,8 @@ export const EQ = {
   cauterizaPct: 0.14,
   /** Escalado enemigo por planta. */
   vidaPorPiso: 0.17,
-  danoPorPiso: 0.08,
-  vidaJefe: 0.68,
+  danoPorPiso: 0.083,
+  vidaJefe: 0.73,
   vidaJefePorPiso: 0.12,
   danoJefePorPiso: 0.06,
   danoOscuro: 1.45,
@@ -66,10 +66,10 @@ export const EQ = {
 
 /** Ajuste fino por clase obtenido con el simulador: % de vida y de daño hecho. */
 export const AJUSTE: Record<Clase, { vida: number; dano: number }> = {
-  farero: { vida: 0.97, dano: 0.97 },
-  arponera: { vida: 1.09, dano: 1.09 },
-  buzo: { vida: 1.01, dano: 1.0 },
-  pirotecnica: { vida: 0.97, dano: 0.95 },
-  contrabandista: { vida: 1.07, dano: 1.05 },
-  medium: { vida: 1.07, dano: 1.03 },
+  farero: { vida: 0.93, dano: 0.94 },
+  arponera: { vida: 1.07, dano: 1.07 },
+  buzo: { vida: 1.0, dano: 0.98 },
+  pirotecnica: { vida: 0.94, dano: 0.92 },
+  contrabandista: { vida: 1.04, dano: 1.02 },
+  medium: { vida: 1.03, dano: 1.0 },
 };

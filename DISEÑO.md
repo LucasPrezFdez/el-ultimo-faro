@@ -39,7 +39,7 @@ Planta circular en una rejilla de 21×21. Movimiento y distancias ortogonales (M
 | Tenue | 3 | 0,25 | 5 |
 | Pleno | 6 | 0,8 | 8 |
 
-Estás **a oscuras** si tu casilla no recibe luz: farol apagado y sin fanales, fuego ni resplandor cerca. A oscuras los enemigos hacen +45 % de daño, tu golpe a un enemigo desprevenido hace el doble y, con la vista acostumbrada, el botín sube de rareza.
+Estás **a oscuras** si tu casilla no recibe luz: farol apagado y sin fanales, fuego ni resplandor cerca. A oscuras los enemigos hacen +45 % de daño, tu golpe a un enemigo desprevenido hace el doble y el botín de los cofres sube de rareza, aunque abrirlos atrae a alguien.
 
 La sorpresa pide llevar al menos un turno a oscuras y alcanzar a un solo enemigo: ni encender para mirar y apagar para golpear, ni barrer una sala dormida con un ataque de área.
 
@@ -72,8 +72,11 @@ En la segunda planta de cada bioma siempre hay buhonero. El santuario obliga a e
 ### Veneno y sangrado
 Se acumulan e ignoran la armadura, con un tope de 6 por turno sobre el jugador y de 12 sobre los enemigos.
 
-### Vista acostumbrada
-El botín mejora solo tras 6 turnos seguidos a oscuras: la recompensa es por arriesgarse, no por apagar el farol un instante.
+### Cofres a oscuras
+Basta un turno a oscuras para que el cofre dé mejor botín. A cambio, el ruido trae a un enemigo: la recompensa es por el riesgo, no por esperar.
+
+### Golpes de los que se puede salir
+Toda zona fuerte deja salida andando en los turnos que avisa. Las centradas en ti caen algo descentradas, y una onda de radio 2 avisa con dos turnos. `tests/revision5.test.ts` lo comprueba con todos los enemigos y fases.
 
 ### Élites
 Más vida, más daño, mejor botín y un rasgo de más (acorazado, espinoso, regenera, explota, rápido o pesado) que cambia cómo se les combate.

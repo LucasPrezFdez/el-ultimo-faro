@@ -11,7 +11,7 @@ Roguelike táctico por turnos para navegador, en español. El faro de Punta Nadi
 Ver, pegar, usar talentos y curarte salen del mismo depósito.
 
 - **Con luz** ves qué hará cada enemigo en su próximo turno, sobre qué casillas y con cuánto daño.
-- **A oscuras** no gastas y te detectan peor. Si aguantas unos turnos, los cofres dan mejor botín, pero los golpes duelen más y no sabes quién va a darlos.
+- **A oscuras** no gastas y te detectan peor. Los cofres dan mejor botín, aunque abrirlos atrae a alguien; los golpes duelen más y no sabes quién va a darlos.
 - **La marea** sube si te entretienes: no se puede esperar para siempre.
 
 | Jefe de las Viviendas Anegadas | Cimientos de Coral |

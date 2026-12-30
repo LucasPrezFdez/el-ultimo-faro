@@ -38,3 +38,8 @@ Decisiones tomadas sin consultar, con su motivo.
 | D32 | Un farol recién avivado no se apaga hasta el turno siguiente | Encender, leer las intenciones y apagar en el mismo turno anulaba el precio de no ver |
 | D33 | El farol pleno gasta 0,8 por turno | Con 0,65, llevarlo siempre encendido ganaba solo 8 puntos menos que gestionarlo; con 0,85, 13 menos |
 | D34 | El ánima de la Médium se retira herida, se recupera y vuelve en cada planta | Caía en el primer combate y no pintaba nada |
+| D35 | Todo golpe fuerte de zona tiene salida andando | La quinta revisión recibió golpes que decían «sal de la zona» sin que diera tiempo; ahora hay una prueba por enemigo y fase |
+| D36 | El buhonero lleva dos medidas de aceite | Con cuatro medidas y cauterizando se recuperaba toda la vida justo antes del jefe |
+| D37 | Con el móvil tumbado se pide girarlo | El tablero quedaba en casillas de 10 px: es mejor decirlo que enseñarlo roto |
+| D38 | Si otra pestaña sigue la partida, esta se cierra | Dos pestañas se pisaban el guardado sin avisar |
+| D39 | Se cierra antes de las 12 horas | Lo pidió la persona dueña del proyecto durante la sesión, a condición de pasar todas las comprobaciones |

@@ -523,6 +523,9 @@ try {
         f.dispatchEvent(new Event('scroll'));
         let si = false;
         for (let k = 0; k < 20 && !si; k++) {
+          // Si el juego repinta la ficha en medio, el relleno se va con ella.
+          if (!relleno.isConnected) f.append(relleno);
+          f.dispatchEvent(new Event('scroll'));
           await new Promise((s) => setTimeout(s, 100));
           si = [f, ...document.querySelectorAll('.lado')].some((x) => x.classList.contains('hay-mas'));
         }
@@ -1093,6 +1096,56 @@ try {
   comprueba(!!final, 'móvil: morir junto a un enemigo lleva a la pantalla final');
   await foto(m, '24b-movil-final');
   await cm.close();
+
+  // ── Móvil tumbado: se pide girarlo en vez de enseñar una pantalla rota ──
+  const ch = await nav.newContext({ viewport: { width: 844, height: 390 }, locale: 'es-ES', isMobile: true, hasTouch: true });
+  const t = await ch.newPage();
+  vigila(t, 'tumbado');
+  await t.goto(url, { waitUntil: 'load' });
+  await t.getByRole('button', { name: /Nueva guardia/ }).tap();
+  await t.getByRole('button', { name: 'Empezar a bajar' }).tap();
+  await t.waitForSelector('.partida');
+  comprueba(await t.locator('.gira').isVisible(), 'tumbado: pide girar el móvil');
+  await foto(t, '25-movil-tumbado');
+  await t.setViewportSize({ width: 390, height: 844 });
+  await t.waitForTimeout(300);
+  comprueba(!(await t.locator('.gira').isVisible()), 'tumbado: al girarlo se juega');
+  await ch.close();
+
+  // ── Dos pestañas, importar con permiso y subir de guardia ──
+  const cd = await nav.newContext({ viewport: { width: 1280, height: 800 }, locale: 'es-ES' });
+  const [a, b] = [await cd.newPage(), await cd.newPage()];
+  for (const x of [a, b]) {
+    vigila(x, 'dos pestañas');
+    await x.goto(url, { waitUntil: 'load' });
+    await x.waitForSelector('.menu');
+  }
+  await a.getByRole('button', { name: /Nueva guardia/ }).click();
+  await a.getByRole('button', { name: 'Empezar a bajar' }).click();
+  await a.waitForSelector('.partida');
+  await b.getByRole('button', { name: /Continuar/ }).click({ timeout: 4000 });
+  await b.waitForSelector('.partida');
+  await b.waitForTimeout(400);
+  await a.evaluate(() => window.__faro!.actua({ t: 'esperar' }));
+  await b.waitForSelector('.menu', { timeout: 4000 }).catch(() => null);
+  comprueba((await b.locator('.menu').count()) === 1 && (await b.getByText('sigue en otra pestaña').count()) > 0, 'dos pestañas: la que se queda atrás se cierra y lo dice');
+  comprueba((await estado(a))!.turno === 1, 'dos pestañas: la buena sigue en su turno');
+  // Ganar abre la guardia 1 y el botón principal sube a ella.
+  await a.evaluate(() => {
+    const j = window.__faro!.juego()!;
+    j.g.seres = [];
+    j.nivel.piso = 14;
+    j.nivel.salida = j.jug.p;
+    j.refresca();
+    window.__faro!.actua({ t: 'bajar' });
+  });
+  if (await a.waitForSelector('.final', { timeout: 5000 }).catch(() => null)) {
+    await foto(a, '26-final-guardia');
+    await a.getByRole('button', { name: 'Subir a la guardia 1' }).click({ timeout: 3000 });
+    await a.waitForSelector('.partida');
+    comprueba((await a.evaluate(() => window.__faro!.juego()!.g.guardia)) === 1, 'el final ofrece subir a la guardia recién abierta');
+  } else comprueba(false, 'la victoria lleva al final');
+  await cd.close();
 
   // ── Texto grande en móvil: ninguna pantalla ni diálogo se sale ──
   for (const [ancho, escala] of [[390, 1.25], [390, 1.5], [360, 1.15], [360, 1.5], [390, 0.85]] as const) {
