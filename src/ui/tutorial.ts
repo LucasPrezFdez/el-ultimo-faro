@@ -30,7 +30,7 @@ const PLANO = [
 ] as const;
 
 const donde = (c: string): number => PLANO.join('').indexOf(c);
-export const LUGAR = { entrada: donde('@'), meta: donde('m'), primero: donde('A'), segundo: donde('B'), dormido: donde('D'), cofre: donde('C'), fanal: donde('F'), salida: donde('>') };
+export const LUGAR = { entrada: donde('@'), meta: donde('m'), primero: donde('A'), segundo: donde('B'), dormido: donde('D'), cofre: donde('C'), fanal: donde('F'), salida: donde('>'), relevos: [10 * LADO + 8, 10 * LADO + 15, 14 * LADO + 8, 15 * LADO + 15] };
 
 /** Del catálogo: uno sencillo cuerpo a cuerpo, otro que marca una zona ancha y otro al que sorprender dormido. */
 function elencos(): { simple: DefEnemigo; fijado: DefEnemigo; dormido: DefEnemigo } {
@@ -53,7 +53,7 @@ export function creaTutorial(): Juego {
   const terreno = PLANO.join('').split('').map((c) => (c === '#' ? T.muro : c === '+' ? T.puerta : c === 'I' ? T.columna : c === '>' ? T.escalera : T.suelo));
   const ceros = () => new Array<number>(CASILLAS).fill(0);
   g.nivel = {
-    ...g.nivel, piso: 0, bioma: 'galeria', terreno, superficie: ceros(), supTurnos: ceros(), explorado: ceros(),
+    ...g.nivel, camara: undefined, piso: 0, bioma: 'galeria', terreno, superficie: ceros(), supTurnos: ceros(), explorado: ceros(),
     entrada: LUGAR.entrada, salida: LUGAR.salida,
     rasgos: [{ tipo: 'cofre', p: LUGAR.cofre, usado: false }, { tipo: 'fanal', p: LUGAR.fanal, usado: false }],
     suelo: [], turnosAqui: 0, marea: 1_000_000, ordenMarea: [], inundadas: 0, esJefe: false,
@@ -71,6 +71,8 @@ export function creaTutorial(): Juego {
   pon(simple, LUGAR.primero, 14, 6);
   pon(fijado, LUGAR.segundo, 18, 12);
   pon(dormido, LUGAR.dormido, 18, 6);
+  // La primera sala ya se conoce: se puede ir de un toque a la casilla señalada.
+  for (let y = 3; y <= 9; y++) for (let x = 2; x <= 8; x++) j.nivel.explorado[y * LADO + x] = 1;
   j.sucesos = [];
   j.refresca();
   return j;
@@ -122,6 +124,15 @@ const vivo = (j: Juego, quien: 'simple' | 'fijado' | 'dormido') => {
   const id = elencos()[quien].id;
   return j.enemigos().some((s) => s.def === id);
 };
+function otroFijado(j: Juego): void {
+  const p = [LUGAR.segundo, ...LUGAR.relevos].find((x) => j.libre(x) && Math.abs((x % LADO) - (j.jug.p % LADO)) + Math.abs(Math.floor(x / LADO) - Math.floor(j.jug.p / LADO)) > 2);
+  const s = p === undefined ? null : j.invoca(elencos().fijado.id, p, 'enemigo', -1);
+  if (!s) return;
+  s.vida = s.vidaMax = 18;
+  s.ataque = 12;
+  j.jug.vida = j.vidaMax();
+  j.refresca();
+}
 /** Un cascote deja la vida al 60 %: la herida tiene que tener una causa a la vista. */
 function derrumbe(j: Juego, m: Memoria): void {
   const n = j.jug.vida - Math.round(j.vidaMax() * 0.6);
@@ -142,20 +153,22 @@ const visto = (j: Juego) => j.enemigos().some((s) => j.ve(s) === 2 && s.alerta =
 
 export const PASOS: Paso[] = [
   { id: 'mover', titulo: 'Un paso y luego otro', senala: LUGAR.meta, hecho: (j) => j.jug.p % LADO >= LUGAR.meta % LADO, texto: (t, tac) => (tac ? 'Toca la casilla señalada, junto a la puerta, para caminar hasta ella.' : `Ve hasta la casilla señalada, junto a la puerta: flechas, ${t('arriba')}${t('izquierda')}${t('abajo')}${t('derecha')} o un clic.`) },
-  { id: 'farol', titulo: 'La luz es todo lo que tienes', hecho: (j) => j.jug.farol === 2, texto: (t, tac) => `Vas a oscuras: apenas ves lo que tocas. ${tac ? 'Toca el farol' : `Pulsa ${t('farol')}`} para encenderlo. Tenue gasta poco; pleno gasta más y se ve lejos.` },
+  { id: 'farol', titulo: 'La luz es todo lo que tienes', hecho: (j) => j.jug.farol > 0, texto: (t, tac) => `Vas a oscuras: apenas ves lo que tocas. ${tac ? 'Toca Pleno' : `Pulsa ${t('farol')}`} para encenderlo. Tenue gasta poco; pleno gasta más y se ve lejos.` },
   { id: 'intencion', titulo: 'Lo iluminado enseña sus cartas', hecho: (j, m) => (m.examinado && visto(j)) || !vivo(j, 'simple'), texto: (t, tac) => `Cruza la puerta. Un enemigo iluminado siempre muestra lo que hará en su próximo turno. Cuando te vea, ${tac ? 'mantén el dedo sobre él' : `pasa el ratón por encima o pulsa ${t('examinar')} y muévete hasta él`} para leer su intención.` },
   { id: 'atacar', titulo: 'Golpear también gasta luz', hecho: (j) => !vivo(j, 'simple'), texto: (t, tac) => `Avanza contra el enemigo para golpearlo: cuesta 1 de luz. ${tac ? 'En la barra están tus talentos' : `${t('hab1')} y ${t('hab2')} usan tus talentos`}: ${talento(0)} hiere y ciega, ${talento(1)} te da escudo, y cuestan más luz. Los enemigos vencidos dejan ascuas.` },
-  { id: 'esquivar', titulo: 'Las casillas marcadas', hecho: (j, m) => m.esquivado || !vivo(j, 'fijado'), texto: () => 'Baja por la puerta del sur. El siguiente enemigo marca en el suelo todas las casillas que va a golpear. Hace mucho daño, pero no te sigue: sal de la zona marcada antes de que caiga.' },
+  { id: 'esquivar', titulo: 'Las casillas marcadas', hecho: (_, m) => m.esquivado, texto: () => 'Baja por la puerta del sur. El siguiente enemigo marca en el suelo todas las casillas que va a golpear. Hace mucho daño, pero no te sigue: sal de la zona marcada antes de que caiga.' },
   { id: 'vencer', titulo: 'Entre golpe y golpe', hecho: (j) => !vivo(j, 'fijado'), texto: () => 'Bien esquivado. Acércate mientras prepara el siguiente y acaba con él.' },
   { id: 'cauterizar', titulo: 'Cambiar luz por vida', alEntrar: derrumbe, hecho: (_, m) => m.cauterizado, texto: (t, tac) => `La torre cruje y un cascote te ha abierto una brecha. ${tac ? 'Toca Cauterizar' : `Pulsa ${t('cauterizar')}`} para quemar luz y cerrar heridas. Puedes hacerlo cuando quieras, también en combate.` },
   { id: 'apagar', titulo: 'También se apaga', hecho: (j) => j.jug.farol === 0 || !vivo(j, 'dormido'), texto: (t, tac) => `Tras la puerta del oeste duerme alguien, y la luz lo despertaría de lejos. ${tac ? 'Toca Apagado en el farol' : `Pulsa ${t('farol')} hasta apagarlo`}: bajar el farol no gasta turno ni luz. Pero a oscuras recibes un ${Math.round((EQ.danoOscuro - 1) * 100)} % más de daño y no ves qué harán.` },
   { id: 'acechar', titulo: 'Golpear sin que te vean', senala: LUGAR.dormido, hecho: (j) => !vivo(j, 'dormido'), texto: (t, tac) => `Cruza la puerta y párate a dos casillas de él; más cerca te oirá. ${tac ? 'Toca Destello' : `Usa Destello con ${t('hab1')}`}: a oscuras, el primer golpe a quien no te ha visto hace el doble.` },
-  { id: 'cofre', titulo: 'Botín', senala: LUGAR.cofre, alEntrar: descubreSala, hecho: (j, m) => m.cofre && !j.eleccion, texto: () => 'En esta misma sala hay un cofre, en la casilla señalada. Ábrelo avanzando hacia él. Lo que no quieras llevar se funde y se vuelve luz. Tras un rato a oscuras, los cofres son mejores.' },
+  { id: 'cofre', titulo: 'Botín', senala: LUGAR.cofre, alEntrar: descubreSala, hecho: (j, m) => m.cofre && !j.eleccion, texto: () => 'Abre el cofre señalado avanzando hacia él. Lo que no quieras se funde y se vuelve luz. A oscuras guardan algo mejor, pero el ruido atrae a alguien: enciende antes el farol si no quieres pelea.' },
   { id: 'bajar', titulo: 'Siempre hacia abajo', senala: LUGAR.salida, hecho: (_, m) => m.bajado, texto: (t, tac) => `Enciende el fanal si te falta luz y ve a la escalera. ${tac ? 'Toca Bajar' : `Pulsa ${t('bajar')}`} para seguir. No te entretengas en las plantas de verdad: pasado un tiempo sube la marea.` },
 ];
 
 /** Avanza todos los pasos ya cumplidos y devuelve el índice actual. */
 export function avanza(i: number, j: Juego, m: Memoria): number {
+  // Si cae antes de que hayas esquivado nada, viene otro: ese paso no se aprende matándolo.
+  if (PASOS[i]?.id === 'esquivar' && !m.esquivado && !vivo(j, 'fijado')) otroFijado(j);
   while (i < PASOS.length && PASOS[i]!.hecho(j, m)) {
     i++;
     PASOS[i]?.alEntrar?.(j, m);

@@ -139,7 +139,7 @@ textarea { width: 100%; font: 0.85rem/1.4 ui-monospace, Consolas, monospace; }
 .luz-max { color: var(--bruma); }
 .luz-max::before { content: 'luz'; }
 .luz-baja .luz-numero { color: var(--sangre); }
-.farol-modos { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--linea); border-radius: 4px; overflow: hidden; flex: none; }
+.farol-modos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--linea); border-radius: 4px; overflow: hidden; flex: none; }
 .farol-modo { min-height: 2.4rem; background: var(--noche2); border: 0; border-right: 1px solid var(--linea); padding: 0.2rem; font-size: 0.92rem; }
 .farol-modo:last-child { border: 0; }
 .farol-modo:hover { background: var(--noche3); }
@@ -520,3 +520,10 @@ summary { cursor: pointer; font-family: var(--titulos); font-size: 1.12rem; }
 @media (min-width: 861px) { :root[data-grande='si'] .guia { height: 7.2rem; } }
 @media (max-width: 860px) { :root[data-grande='si'] .guia { height: 9.8rem; } }
 .regla-elite { color: var(--luz, #ffc75a); }
+
+/* ───────── Móvil tumbado ─────────
+   No cabe un tablero que se pueda tocar: se pide girarlo en vez de enseñarlo roto. */
+.gira { display: none; }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .partida > .gira { display: grid; place-content: center; position: fixed; inset: 0; z-index: 60; padding: 1rem; background: var(--noche); color: var(--ambar); font: 600 1.4rem/1.3 var(--titulos); text-align: center; }
+}

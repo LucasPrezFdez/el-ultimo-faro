@@ -64,7 +64,7 @@ export function pantallaMenu(app: App, nav: Navega): HTMLElement {
         entrada('Hoja de servicio', '', () => abreEstadisticas(app)),
         entrada('Opciones', '', () => abreOpciones(app)),
         entrada('Ayuda', '', () => abreAyuda(app)),
-        entrada('Traer una partida', '', () => abreImportar(app, nav)),
+        entrada('Importar una partida', '', () => abreImportar(app, nav)),
       ),
     ),
   );
@@ -189,7 +189,7 @@ export function pantallaFinal(app: App, j: Juego, nav: Navega, heridas: readonly
       heridas.length && !gana ? h('section', { clase: 'final-golpes' }, h('h2', { texto: heridas.length > 1 ? 'Los últimos golpes' : 'El último golpe' }), h('ol', {}, ...heridas.map((x) => h('li', {}, `Turno ${x.turno}. ${textoHerida(x)}.`)))) : null,
       h('dl', { clase: 'final-datos' }, ...datos.map(([k, v]) => h('div', {}, h('dt', { texto: k }), h('dd', { texto: v })))),
       h('div', { clase: 'final-equipo' }, ...[g.jugador.arma, g.jugador.abrigo, g.jugador.farolObj, ...g.jugador.reliquias].filter((x): x is string => !!x).map((id) => h('span', { clase: `hueco rareza-${objeto(id).rareza}`, title: objeto(id).nombre, role: 'img', 'aria-label': objeto(id).nombre }, iconoObjeto(id, 30))), ...g.jugador.habilidades.map((x) => h('span', { clase: 'hueco', title: `${habilidad(x.id).nombre}, nivel ${x.nivel}`, role: 'img', 'aria-label': habilidad(x.id).nombre }, iconoHabilidad(x.id, 30)))),
-      h('div', { clase: 'final-botones' }, boton(dia ? 'Repetir este faro' : guardia ? `Repetir la guardia ${guardia}` : 'Repetir con la misma clase', repite, 'boton-tinta-principal', { 'data-inicial': true }), dia && boton('Copiar resultado', () => void copiaTexto(app, textoCompartir(dia, marcaDe(g)), 'Resultado copiado.'), 'boton-tinta'), boton('Otra clase', nav.clases, 'boton-tinta'), boton('Menú', nav.menu, 'boton-tinta'), boton('Ayuda', () => abreAyuda(app), 'boton-tinta')),
+      h('div', { clase: 'final-botones' }, abreGuardia(g) && boton(`Subir a la guardia ${guardia + 1}`, () => nav.empieza(g.jugador.clase, Math.floor(Math.random() * 1e9), guardia + 1), 'boton-tinta-principal', { 'data-inicial': true }), boton(dia ? 'Repetir este faro' : guardia ? `Repetir la guardia ${guardia}` : 'Repetir con la misma clase', repite, abreGuardia(g) ? 'boton-tinta' : 'boton-tinta-principal', { 'data-inicial': !abreGuardia(g) }), dia && boton('Copiar resultado', () => void copiaTexto(app, textoCompartir(dia, marcaDe(g)), 'Resultado copiado.'), 'boton-tinta'), boton('Otra clase', nav.clases, 'boton-tinta'), boton('Menú', nav.menu, 'boton-tinta'), boton('Ayuda', () => abreAyuda(app), 'boton-tinta')),
     ),
   );
 }
@@ -340,7 +340,7 @@ export function abreOpciones(app: App, { alCambiar, ayuda, alAyuda }: EnPartida 
     id = 0;
     return [
       h('fieldset', {}, h('legend', { texto: 'Sonido' }), rango('Efectos', 'volumenEfectos', 0, 1, 0.05), rango('Música', 'volumenMusica', 0, 1, 0.05), casilla('Subtítulos de sonido', 'subtitulos', 'Escribe en el tablero los sonidos importantes.')),
-      h('fieldset', {}, h('legend', { texto: 'Vista' }), rango('Tamaño del texto', 'escalaTexto', 0.85, 1.5, 0.05), casilla('Alto contraste', 'altoContraste'), lista('Colores de aviso', a.paleta, [['normal', 'De fábrica'], ['rojoverde', 'Para rojo y verde'], ['azulamarillo', 'Para azul y amarillo']], (v) => (a.paleta = v)), casilla('Reducir movimiento', 'movimientoReducido', 'Quita desplazamientos, vaivenes y destellos.'), lista('Velocidad de animación', a.velocidad, [[1, 'Normal'], [2, 'Doble'], [4, 'Cuádruple']], (v) => (a.velocidad = v))),
+      h('fieldset', {}, h('legend', { texto: 'Vista' }), rango('Tamaño del texto', 'escalaTexto', 0.85, 1.5, 0.05), casilla('Alto contraste', 'altoContraste'), lista('Daltonismo', a.paleta, [['normal', 'Ninguno'], ['rojoverde', 'Para rojo y verde'], ['azulamarillo', 'Para azul y amarillo']], (v) => (a.paleta = v)), casilla('Reducir movimiento', 'movimientoReducido', 'Quita desplazamientos, vaivenes y destellos.'), lista('Velocidad de animación', a.velocidad, [[1, 'Normal'], [2, 'Doble'], [4, 'Cuádruple']], (v) => (a.velocidad = v))),
       h('fieldset', {}, h('legend', { texto: 'Juego' }), casilla('Consejos durante la partida', 'consejos'), lista<Ajustes['ayuda']>('Daño que recibes', recibes, [[1, 'Normal'], [0.75, 'Sereno: tres cuartos'], [0.5, 'Muy sereno: la mitad']], (v) => (recibes = a.ayuda = v), 'El modo sereno consta en el resumen final. Dentro de una partida solo puede bajarse.', alAyuda), boton('Volver a enseñar los consejos', () => { app.progreso.consejos = []; app.guardaProgreso(); app.avisa('Los consejos volverán a salir.'); }, 'boton-menor')),
     ];
   };
@@ -386,7 +386,7 @@ export function abreAyuda(app: App): void {
         bloque('A qué se juega', `Baja quince plantas y enciende la lámpara del fondo. Cada tres plantas un jefe guarda la escalera. Al bajar eliges un talento.`),
         bloque('La luz', 'Ver, golpear, usar talentos y curarte gastan el mismo depósito. Golpear cuesta 1. Sin luz puedes seguir golpeando, con la mitad de fuerza.', `Farol pleno: alcance ${EQ.farolRadio[2]}, gasta ${gasto(2)} por turno. Tenue: alcance ${EQ.farolRadio[1]}, gasta ${gasto(1)}. Apagado: no gasta. Subir el farol cuesta 1; bajarlo es gratis, y ninguna de las dos cosas consume turno.`, 'La recuperas con ascuas de enemigos, aceite, fanales, al bajar de planta y fundiendo objetos.'),
         bloque('Las intenciones', 'Un enemigo iluminado enseña lo que hará en su próximo turno. Los golpes seguidos aciertan si sigues a su alcance. Los golpes fijados caen en las casillas marcadas, estés o no, y también hieren a otros enemigos.'),
-        bloque('A oscuras', `Estás a oscuras si ninguna luz toca tu casilla. No ves intenciones y recibes un ${Math.round((EQ.danoOscuro - 1) * 100)} % más, y si te quedas mucho acuden enemigos. A cambio te detectan más tarde, desde el turno siguiente tu golpe a un desprevenido hace el doble (si alcanza a varios, no) y los cofres dan a elegir entre dos objetos mejores, pero al abrirlos acude alguien. Si acabas de avivar el farol, no puedes apagarlo hasta el turno siguiente.`),
+        bloque('A oscuras', `Estás a oscuras si ninguna luz toca tu casilla. No ves intenciones y recibes un ${Math.round((EQ.danoOscuro - 1) * 100)} % más de daño, y si te quedas mucho acuden enemigos. A cambio te detectan más tarde, desde el turno siguiente tu golpe a un desprevenido hace el doble (si alcanza a varios, no) y los cofres dan a elegir entre dos objetos mejores, pero al abrirlos acude alguien. Si acabas de avivar el farol, no puedes apagarlo hasta el turno siguiente.`),
         bloque('Cámaras, páginas y guardias', 'Algunas plantas esconden una cámara: una sala pequeña con premio y con su propio peligro. Al entrar se dice cuál es. El cofre con espinas y un ojo da a elegir como si llevaras rato a oscuras.', 'En el suelo puede haber páginas del cuaderno de guardia. Se leen al pasar y quedan en el códice.', 'Al ganar con una clase se le abre una guardia más dura, que se elige antes de empezar.'),
         bloque('La marea', 'Pasado un tiempo el agua cubre la planta, de lo más lejano hacia la escalera. Hiere cada turno.'),
         h('section', {}, h('h3', { texto: 'Estados' }), h('dl', { clase: 'ayuda-estados' }, ...Object.values(ESTADOS).map((e) => h('div', {}, h('dt', { texto: e.nombre }), h('dd', { texto: e.texto(0).replace(/Pierde 0 de vida/, 'Pierde vida').replace(/Recupera 0 de vida/, 'Recupera vida').replace(/\+0 de/, 'Más').replace(/un 0 % más/, 'más') }))))),
@@ -401,15 +401,17 @@ function abreImportar(app: App, nav: Navega): void {
   const caja = h('textarea', { id: 'traer', rows: '6', spellcheck: 'false', autocomplete: 'off', 'data-inicial': true });
   const error = h('p', { clase: 'error', role: 'alert' });
   const d = abreDialogo({
-    titulo: 'Traer una partida',
-    intro: 'Pega el texto que copiaste en el menú de pausa. Sustituye a la partida guardada.',
+    titulo: 'Importar una partida',
+    intro: 'Pega el texto que copiaste en el menú de pausa.',
     contenido: [h('label', { for: 'traer', texto: 'Texto de la partida' }), caja, error],
     pie: [
-      boton('Traer', () => void importa(caja.value).then((r) => {
+      boton('Importar', () => void importa(caja.value).then(async (r) => {
         if ('error' in r) {
           error.textContent = r.error;
           return;
         }
+        const antes = cargaPartida(app.almacen).partida;
+        if (antes && !(await confirma('Sustituir la partida', `Tienes una partida en la planta ${antes.nivel.piso + 1}. Se perderá y seguirás la importada, en la planta ${r.partida.nivel.piso + 1}.`, 'Sustituir'))) return;
         if (!guardaPartida(app.almacen, r.partida, true)) {
           error.textContent = 'No hay sitio en el navegador para guardarla. La partida de antes sigue como estaba.';
           return;

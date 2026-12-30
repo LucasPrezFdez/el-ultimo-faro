@@ -162,7 +162,7 @@ export function despertara(j: Juego, h: Apuntable, zona: readonly number[], fuen
   ensaya(j, lanza(h, zona, fuente), false, (s) => l.add(s.id));
   return l.size;
 }
-export const textoDespertara = (n: number): string => (n ? `Despertará a ${n === 1 ? 'uno que no te ha descubierto' : `${n} que no te han descubierto`}.` : '');
+export const textoDespertara = (n: number): string => (n ? `Alertará a ${n === 1 ? 'uno que no te ha descubierto' : `${n} que no te han descubierto`}.` : '');
 /** A quién conviene apuntar: 3 te amenaza, 2 te ha descubierto, 1 aún no, 0 nadie. */
 export function urgencia(j: Juego, s: Ser | undefined): 0 | 1 | 2 | 3 {
   if (!s || s.bando !== 'enemigo' || !j.ve(s)) return 0;
@@ -282,7 +282,8 @@ export function zonaVista(j: Juego, s: Ser): number[] {
   if (j.ve(s) === 2) return it.casillas;
   if (!esJefe(defSer(s.def))) return [];
   const { ve, luz } = j.vision();
-  return it.casillas.filter((p) => ve[p] && luz[p]);
+  // Tu casilla siempre: que un jefe vaya a golpearte ahí no puede ser una sorpresa.
+  return it.casillas.filter((p) => p === j.jug.p || (ve[p] && luz[p]));
 }
 export interface Amenaza {
   ser: Ser;

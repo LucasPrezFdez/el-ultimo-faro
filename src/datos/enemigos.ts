@@ -86,7 +86,7 @@ export const ENEMIGOS: DefEnemigo[] = [
     id: 'vidriera_viva', nombre: 'Vidriera viva', bioma: 'galeria', sabor: 'Dura si está quieta y estalla en esquirlas a su alrededor.',
     vida: 28, dano: 7, armadura: 1, conducta: 'cuerpo', rasgos: ['acorazado', 'pesado'], resiste: { luz: 60, rayo: -30 }, peso: 3,
     habilidades: [
-      { id: 'esquirlas', nombre: 'Lluvia de esquirlas', modo: 'fijado', forma: 'nova', alcance: 2, radio: 2, recarga: 3, efectos: [dano(1.6), { t: 'estado', e: 'sangrado', turnos: 3, pot: 2 }] },
+      { id: 'esquirlas', nombre: 'Lluvia de esquirlas', modo: 'fijado', forma: 'nova', alcance: 2, radio: 2, recarga: 3, carga: 2, efectos: [dano(1.6), { t: 'estado', e: 'sangrado', turnos: 3, pot: 2 }] },
       golpe('Canto afilado', [dano(1)]),
     ],
     aspecto: { cuerpo: 'cristal', tono: '#e87fb0', tono2: '#ffe9a0', detalle: ['corona'] },
@@ -312,7 +312,7 @@ export const ENEMIGOS: DefEnemigo[] = [
     vida: 27, dano: 7, armadura: 1, conducta: 'cuerpo', resiste: { rayo: 100 }, peso: 3,
     habilidades: [
       { id: 'cargar', nombre: 'Acumular', modo: 'seguido', forma: 'yo', alcance: 0, recarga: 7, uso: 'propia', efectos: [{ t: 'escudo', n: 8 }, { t: 'estado', e: 'furia', turnos: 4, pot: 2, a: 'yo' }] },
-      { id: 'anillo', nombre: 'Anillo de rayos', modo: 'fijado', forma: 'nova', alcance: 3, radio: 3, recarga: 3, efectos: [dano(1.5, 'rayo')] },
+      { id: 'anillo', nombre: 'Anillo de rayos', modo: 'fijado', forma: 'nova', alcance: 2, radio: 2, recarga: 3, carga: 2, efectos: [dano(1.5, 'rayo')] },
       golpe('Contacto', [dano(0.9, 'rayo')]),
     ],
     aspecto: { cuerpo: 'torreta', tono: '#70b8e8', tono2: '#fff890', detalle: ['brillo', 'antenas'] },

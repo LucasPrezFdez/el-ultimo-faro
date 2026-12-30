@@ -72,7 +72,7 @@ describe('intenciones', () => {
     const otro = pon(j, 'humedad', C - 1);
     expect(s.intencion.casillas).toContain(C - 1);
     const v = otro.vida;
-    espera(j);
+    for (let k = s.intencion.en; k > 0; k--) espera(j);
     expect(otro.vida).toBeLessThan(v);
   });
 });

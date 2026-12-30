@@ -105,7 +105,7 @@ export function textoMod(s: Stat, v: number): string {
     case 'costeGolpe': return `cada golpe básico cuesta ${num(a)} de luz ${masMenos}`;
     case 'recarga': return `los talentos tardan ${turnos(a)} ${masMenos} en recargarse`;
     case 'cura': return `${signo(v)} % de curación recibida`;
-    case 'sigilo': return v < 0 ? `los enemigos te detectan desde ${casillas(a)} más lejos` : `los enemigos te detectan ${casillas(a)} más tarde`;
+    case 'sigilo': return v < 0 ? `los enemigos te detectan desde ${casillas(a)} más lejos` : `los enemigos te detectan desde ${casillas(a)} más cerca`;
     case 'botin': return `${signo(v)} % de calidad del botín`;
     case 'perlas': return `${signo(v)} % de perlas`;
     case 'espinas': return `devuelves ${num(v)} de daño a quien te golpea de cerca`;

@@ -1688,9 +1688,11 @@ export class Juego {
     });
   }
   private opcionAceite(i: number): Opcion {
-    const precio = EQ.aceitePrecio + EQ.aceiteSube * (this.nivel.rasgos[i]!.aceite ?? 0);
+    const van = this.nivel.rasgos[i]!.aceite ?? 0;
+    const precio = EQ.aceitePrecio + EQ.aceiteSube * van;
+    if (van >= EQ.aceiteMax) return { texto: 'Aceite agotado', detalle: 'No le queda ni una medida.', accion: { t: 'nada' }, disponible: false };
     const n = Math.min(EQ.aceiteLuz, Math.ceil(this.luzMax() - this.jug.luz));
-    return { texto: `Medida de aceite: ${precio} perlas`, detalle: n > 0 ? `+${n} de luz. La siguiente será más cara.` : 'Depósito lleno.', accion: { t: 'aceite', n: EQ.aceiteLuz, precio }, disponible: n > 0 && this.jug.perlas >= precio };
+    return { texto: `Medida de aceite: ${precio} perlas`, detalle: n > 0 ? `+${n} de luz. ${van + 1 < EQ.aceiteMax ? 'La siguiente será más cara.' : 'Es la última que le queda.'}` : 'Depósito lleno.', accion: { t: 'aceite', n: EQ.aceiteLuz, precio }, disponible: n > 0 && this.jug.perlas >= precio };
   }
   private eleccionMercader(i: number): Eleccion {
     const j = this.jug;
@@ -1749,7 +1751,7 @@ export class Juego {
     if (this.azar.prob(0.5)) saca(deClase) || saca(mejoras);
     else saca(comunes) || saca(mejoras);
     saca(mejoras) || saca(comunes) || saca(deClase);
-    ops.push(this.opcionLuz('Guardar fuerzas', EQ.renunciaLuz));
+    ops.push(this.opcionLuz('No aprender nada', EQ.renunciaLuz));
     this.g.pendientes.push({ tipo: 'talento', titulo: 'Lo que enseña el descenso', texto: 'Elige un talento.', opciones: ops });
   }
 

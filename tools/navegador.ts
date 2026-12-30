@@ -596,7 +596,7 @@ try {
   await s.getByLabel('Efectos', { exact: true }).fill('0.1');
   await s.getByLabel('Tamaño del texto').fill('1.3');
   await s.getByLabel('Alto contraste').check();
-  await s.getByLabel('Colores de aviso').selectOption('rojoverde');
+  await s.getByLabel('Daltonismo').selectOption('rojoverde');
   await s.getByLabel(/^Daño que recibes/).selectOption('0.5');
   const cambiados = await controles();
   await s.getByRole('button', { name: 'Restaurar todo' }).click();

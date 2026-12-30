@@ -30,6 +30,8 @@ export const EQ = {
   aceiteLuz: 25,
   aceitePrecio: 14,
   aceiteSube: 8,
+  /** Medidas de aceite que lleva cada buhonero. */
+  aceiteMax: 2,
   golpeDesprevenido: 2,
   /** Veneno o sangrado acumulados que puede llevar el jugador, por turno. */
   venenoTope: 6,

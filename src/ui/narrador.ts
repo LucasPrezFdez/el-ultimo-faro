@@ -135,7 +135,7 @@ export function fichaCasilla(j: Juego, p: number): FichaCasilla {
   const visto = s ? j.ve(s) : 0;
   const r = n.rasgos[j.rasgoEn(p)];
   const suelo = n.suelo.filter((x) => x.p === p);
-  for (const x of suelo) lineas.push(x.tipo === 'objeto' ? `Hay algo: ${objeto(x.id).nombre}.` : x.tipo === 'aceite' ? `Aceite: +${x.n} de luz.` : x.tipo === 'pagina' ? 'Una página del cuaderno de guardia. Pasa por encima para leerla.' : `${plural(x.n, 'perla')}.`);
+  for (const x of suelo) lineas.push(x.tipo === 'objeto' ? `En el suelo: ${objeto(x.id).nombre}.` : x.tipo === 'aceite' ? `Aceite: +${x.n} de luz.` : x.tipo === 'pagina' ? 'Una página del cuaderno de guardia. Pasa por encima para leerla.' : `${plural(x.n, 'perla')}.`);
   if (r) lineas.push(r.usado ? deRasgo(r).usado : deRasgo(r).texto);
   const [t, tt] = TERRENOS[n.terreno[p]!] ?? ['Suelo', ''];
   const avisos: string[] = [];
@@ -143,7 +143,7 @@ export function fichaCasilla(j: Juego, p: number): FichaCasilla {
   else if (tt) avisos.push(tt);
   if (n.terreno[p] === T.vapor) {
     const k = [1, 2, 3, 4, 5, 6].find((q) => Juego.vaporEn(p, n.turnosAqui + q))!;
-    avisos.push(k === 1 ? 'Saltará al acabar este turno.' : `Saltará en ${k} turnos.`);
+    avisos.push(k === 1 ? 'Soltará vapor al acabar este turno.' : `Soltará vapor en ${k} turnos.`);
   }
   const sup = nombreSuperficie(n.superficie[p]!);
   if (sup) avisos.push(`${SUPERFICIES[sup][0]}${n.supTurnos[p]! < 200 ? ` (${plural(n.supTurnos[p]!, 'turno')})` : ''}: ${SUPERFICIES[sup][1]}`);

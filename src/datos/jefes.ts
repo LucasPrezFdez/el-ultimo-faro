@@ -10,19 +10,19 @@ const golpe = (nombre: string, efectos: Efecto[], recarga = 0): HabEnemigo => ({
 // ── Galería ──
 const polvo: HabEnemigo = { id: 'polvo', nombre: 'Polvo cegador', modo: 'fijado', forma: 'cono', alcance: 3, recarga: 4, efectos: [dano(1.2), { t: 'estado', e: 'cegado', turnos: 3 }] };
 const beberLlama = golpe('Beber la llama', [dano(0.9), { t: 'apagaLuz', n: 3 }]);
-const vendaval: HabEnemigo = { id: 'vendaval', nombre: 'Vendaval de alas', modo: 'fijado', forma: 'nova', alcance: 3, radio: 3, recarga: 5, carga: 2, efectos: [dano(1.8), { t: 'empuja', n: 3 }] };
+const vendaval: HabEnemigo = { id: 'vendaval', nombre: 'Vendaval de alas', modo: 'fijado', forma: 'nova', alcance: 2, radio: 2, recarga: 5, carga: 2, efectos: [dano(1.8), { t: 'empuja', n: 3 }] };
 const picado: HabEnemigo = { id: 'picado', nombre: 'Caída a la llama', modo: 'fijado', forma: 'linea', alcance: 7, recarga: 3, efectos: [{ t: 'embiste' }, dano(1.6)] };
 
 const haz = (carga: 1 | 2, esc: number): HabEnemigo => ({ id: 'haz', nombre: 'Haz de Fresnel', modo: 'fijado', forma: 'linea', alcance: 12, recarga: 4, carga, efectos: [dano(esc, 'luz')] });
 const foco: HabEnemigo = { id: 'foco', nombre: 'Foco al rojo', modo: 'fijado', forma: 'area', alcance: 7, radio: 1, recarga: 4, efectos: [dano(1.4, 'luz')] };
-const repeler: HabEnemigo = { id: 'repeler', nombre: 'Fulgor', modo: 'fijado', forma: 'nova', alcance: 2, radio: 2, recarga: 5, efectos: [dano(1.3, 'luz'), { t: 'empuja', n: 2 }] };
+const repeler: HabEnemigo = { id: 'repeler', nombre: 'Fulgor', modo: 'fijado', forma: 'nova', alcance: 2, radio: 2, recarga: 5, carga: 2, efectos: [dano(1.3, 'luz'), { t: 'empuja', n: 2 }] };
 const punzada: HabEnemigo = { id: 'punzada', nombre: 'Punzada de luz', modo: 'seguido', forma: 'ser', alcance: 4, recarga: 2, efectos: [dano(0.7, 'luz')] };
 
 // ── Viviendas ──
 const fregar: HabEnemigo = { id: 'fregar', nombre: 'Fregar el suelo', modo: 'fijado', forma: 'cono', alcance: 3, recarga: 4, efectos: [dano(1, 'frio'), { t: 'estado', e: 'mojado', turnos: 5 }, { t: 'empuja', n: 1 }] };
 const llaves: HabEnemigo = { id: 'llaves', nombre: 'Lanzar el manojo', modo: 'fijado', forma: 'linea', alcance: 6, recarga: 2, efectos: [dano(1.5)] };
 const cadena: HabEnemigo = { id: 'cadena', nombre: 'Ven aquí ahora mismo', modo: 'fijado', forma: 'linea', alcance: 7, recarga: 5, efectos: [dano(0.6), { t: 'atrae', n: 6 }] };
-const timbre: HabEnemigo = { id: 'timbre', nombre: 'Timbre del servicio', modo: 'fijado', forma: 'nova', alcance: 3, radio: 3, recarga: 5, carga: 2, efectos: [dano(1.9, 'rayo')] };
+const timbre: HabEnemigo = { id: 'timbre', nombre: 'Timbre del servicio', modo: 'fijado', forma: 'nova', alcance: 2, radio: 2, recarga: 5, carga: 2, efectos: [dano(1.9, 'rayo')] };
 
 const tentaculos: HabEnemigo = { id: 'tentaculos', nombre: 'Tentáculos por el techo', modo: 'fijado', forma: 'area', alcance: 6, radio: 1, recarga: 2, efectos: [dano(1.5)] };
 const tinta: HabEnemigo = { id: 'tinta', nombre: 'Apagar la habitación', modo: 'fijado', forma: 'area', alcance: 5, radio: 2, recarga: 9, efectos: [{ t: 'superficie', s: 'tinta', turnos: 4 }, dano(0.8)] };
@@ -32,7 +32,7 @@ const estrujar: HabEnemigo = { id: 'estrujar', nombre: 'Estrujar', modo: 'fijado
 const derrame: HabEnemigo = { id: 'derrame', nombre: 'Derrame', modo: 'fijado', forma: 'area', alcance: 5, radio: 2, recarga: 6, efectos: [{ t: 'superficie', s: 'aceite', turnos: 14 }, dano(0.5)] };
 const escupitajo: HabEnemigo = { id: 'escupitajo', nombre: 'Escupir brasas', modo: 'fijado', forma: 'area', alcance: 6, radio: 1, recarga: 3, efectos: [dano(1.2, 'fuego'), { t: 'superficie', s: 'fuego', turnos: 3 }] };
 const purga: HabEnemigo = { id: 'purga', nombre: 'Purga mayor', modo: 'fijado', forma: 'cono', alcance: 4, recarga: 4, carga: 2, efectos: [dano(2.1, 'fuego')] };
-const sobrepresion: HabEnemigo = { id: 'sobrepresion', nombre: 'Sobrepresión', modo: 'fijado', forma: 'nova', alcance: 3, radio: 3, recarga: 5, carga: 2, efectos: [dano(2, 'fuego'), { t: 'empuja', n: 2 }] };
+const sobrepresion: HabEnemigo = { id: 'sobrepresion', nombre: 'Sobrepresión', modo: 'fijado', forma: 'nova', alcance: 2, radio: 2, recarga: 5, carga: 2, efectos: [dano(2, 'fuego'), { t: 'empuja', n: 2 }] };
 
 const rodada: HabEnemigo = { id: 'rodada', nombre: 'Rodada', modo: 'fijado', forma: 'linea', alcance: 9, recarga: 3, efectos: [{ t: 'embiste' }, dano(1.6), { t: 'empuja', n: 1 }] };
 const dientes: HabEnemigo = { id: 'dientes', nombre: 'Dientes', modo: 'fijado', forma: 'nova', alcance: 1, radio: 1, recarga: 2, efectos: [dano(1.4), { t: 'estado', e: 'sangrado', turnos: 3, pot: 2 }] };
@@ -138,7 +138,7 @@ export const JEFES: DefJefe[] = [
   },
   {
     id: 'el_que_escucha', nombre: 'El que Escucha', titulo: 'Ya estaba aquí antes del mar', bioma: 'fosa',
-    sabor: 'No pisa la luz plena: el farol lo mantiene a raya, pero desde la sombra también alcanza.',
+    sabor: 'No entra por su pie en la luz plena, pero desde la sombra también alcanza, y si la luz le cae encima no huye.',
     vida: 128, dano: 8, conducta: 'cuerpo', rasgos: ['temeLuz', 'vuela'], resiste: { sombra: 80, luz: -40, fisico: 10 }, peso: 3,
     habilidades: [silencio, zarpa, preguntar, golpe('Abrazo', [dano(1, 'sombra')])],
     fases: [

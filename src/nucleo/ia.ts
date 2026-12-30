@@ -222,7 +222,7 @@ export function planifica(J: Juego, s: Ser): void {
       return;
     }
     if (!obj || !alcanza(J, s, h, obj)) continue;
-    const centro = h.forma === 'area' && (h.carga ?? 1) < 2 ? descentra(J, s, h.radio ?? 1, obj.p) : obj.p;
+    const centro = h.forma === 'area' ? descentra(J, s, h.radio ?? 1, obj.p) : obj.p;
     const casillas = h.modo === 'fijado' ? casillasForma(J.nivel, h.forma, h.alcance, h.radio ?? 1, s.p, centro) : [obj.p];
     s.intencion = { tipo: 'habilidad', hab: i, casillas, en: h.carga ?? 1, objetivo: 'def' in obj ? obj.id : -1 };
     return;

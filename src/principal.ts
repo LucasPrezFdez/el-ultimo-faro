@@ -3,7 +3,7 @@ import { Juego } from './nucleo/motor.ts';
 import type { Accion } from './nucleo/tipos.ts';
 import { App } from './ui/app.ts';
 import { hayDialogo, teclaAyuda } from './ui/dialogo.ts';
-import { guardaPartida } from './ui/guardado.ts';
+import { CLAVES, guardaPartida } from './ui/guardado.ts';
 import { abreAyuda, pantallaClases, pantallaFinal, pantallaMenu, type Navega } from './ui/menus.ts';
 import { PantallaPartida } from './ui/partida.ts';
 import { estrena } from './ui/progreso.ts';
@@ -67,6 +67,15 @@ teclaAyuda.pulsa = (e) => {
 // En partida, sin diálogo delante, la atiende el tablero.
 window.addEventListener('keydown', (e) => {
   if (!actual && !hayDialogo()) teclaAyuda.pulsa(e);
+});
+// Otra pestaña ha jugado o empezado una partida: esta se aparta en vez de pisarla.
+window.addEventListener('storage', (e) => {
+  if (e.key !== CLAVES.partida) return;
+  if (actual) {
+    if (actual.esTutorial) return;
+    nav.menu();
+    app.avisa('La partida sigue en otra pestaña. Aquí se ha cerrado para no pisarla.', 'aviso-malo', 9000);
+  } else if (document.querySelector('.menu') && !hayDialogo()) nav.menu();
 });
 nav.menu();
 if (app.almacen.temporal) app.avisa('Este navegador no deja guardar: la partida y el progreso se perderán al cerrar la pestaña.', 'aviso-malo', 9000);

@@ -183,7 +183,8 @@ describe('jefes, aliados y crías (T294, T295, T297)', () => {
     expect(leeEntorno(j)).toContain('zona marcada de un jefe');
     j.jug.farol = 0;
     j.refresca();
-    expect(zonaAmenazada(j).size).toBe(0);
+    // A oscuras solo se sabe de la casilla propia: el golpe de un jefe nunca llega sin aviso.
+    expect([...zonaAmenazada(j)]).toEqual([C]);
   });
   it('la ficha de un aliado da su daño en cifras y dice cuándo vuelve', () => {
     const j = Juego.nueva(3, 'medium');
