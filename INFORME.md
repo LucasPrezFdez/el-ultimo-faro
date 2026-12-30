@@ -64,16 +64,17 @@ Ningún bot se quedó bloqueado ni intentó una acción inválida. Una partida g
 - **Embate y Garfio, dos talentos iniciales, fallaban en diagonal.** Lanzaban al Buzo contra la pared del fondo y hacían que la presa pasara de largo.
 - **Recargar la partida podía cambiar lo que pasaba después.** En una comprobación de 125.000 acciones, la partida viva y la recargada ya coinciden siempre.
 - **Esperar seis turnos ante cada cofre compensaba siempre.** Ahora abrir a oscuras da mejor botín y atrae a alguien.
-- **El Ancla de alma y el Barrilete de pólvora restaban victorias.** La medición de valor lo descubrió: la pólvora despertaba a enemigos dormidos.
+- **El Barrilete de pólvora restaba victorias.** La medición de valor lo descubrió: despertaba a enemigos dormidos. Ya no.
 
 ## Lo que queda pendiente
 
-Está en `BACKLOG.md` (T314 a T323). Lo más importante:
+Está en `BACKLOG.md` (T226 y T314 a T323). Lo más importante:
 
 - Desde media partida sobran perlas: falta en qué gastarlas.
 - Las guardias suben números más que cambiar reglas.
 - Los enemigos de apoyo ayudan poco a los suyos.
 - Con el móvil tumbado no se juega: se pide girarlo.
+- Dos reliquias abisales siguen perjudicando a los bots en la última medida: el Ancla de alma (−15,6 puntos de victoria) y, menos, el Ojo del abismo (−2,2).
 
 ## Lo que no se ha podido comprobar
 
