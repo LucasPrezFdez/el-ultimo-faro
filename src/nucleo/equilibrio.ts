@@ -67,9 +67,9 @@ export const EQ = {
 /** Ajuste fino por clase obtenido con el simulador: % de vida y de daño hecho. */
 export const AJUSTE: Record<Clase, { vida: number; dano: number }> = {
   farero: { vida: 0.93, dano: 0.94 },
-  arponera: { vida: 1.07, dano: 1.07 },
-  buzo: { vida: 1.0, dano: 0.98 },
-  pirotecnica: { vida: 0.94, dano: 0.92 },
+  arponera: { vida: 1.08, dano: 1.08 },
+  buzo: { vida: 0.99, dano: 0.97 },
+  pirotecnica: { vida: 0.92, dano: 0.91 },
   contrabandista: { vida: 1.04, dano: 1.02 },
   medium: { vida: 1.03, dano: 1.0 },
 };

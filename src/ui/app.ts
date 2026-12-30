@@ -61,6 +61,8 @@ export class App {
     // Lo anunciado en la pantalla anterior ya no viene a cuento.
     this.viva.replaceChildren();
     this.urgente.textContent = '';
+    // Un logro se deja acabar; un consejo de la pantalla anterior estorba.
+    if (this.nota?.de.clase !== LOGRO) this.quitaNota();
     this.raiz.replaceChildren(el);
     const foco = el.querySelector<HTMLElement>('[data-inicial]') ?? el.querySelector<HTMLElement>('h1');
     if (foco) {

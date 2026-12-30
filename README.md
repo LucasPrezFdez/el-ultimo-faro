@@ -4,7 +4,7 @@ Roguelike táctico por turnos para navegador, en español. El faro de Punta Nadi
 
 **[Jugar ahora](https://lucasprezfdez.github.io/el-ultimo-faro/)**. No hay que instalar nada, funciona en ordenador y en móvil, y tras la primera visita también sin conexión.
 
-![Un torrero de élite marca cinco casillas en la Galería de la Linterna](docs/capturas/galeria.jpg)
+![Un espejo andante de élite marca una línea en la Galería de la Linterna](docs/capturas/galeria.jpg)
 
 ## La luz lo paga todo
 
@@ -16,7 +16,7 @@ Ver, pegar, usar talentos y curarte salen del mismo depósito.
 
 | Jefe de las Viviendas Anegadas | Cimientos de Coral |
 |---|---|
-| ![El Ama de Llaves a punto de tocar el timbre](docs/capturas/jefe.jpg) | ![Combate entre coral punzante](docs/capturas/coral.jpg) |
+| ![El Inquilino del Ático marca la zona que va a cubrir de tinta](docs/capturas/jefe.jpg) | ![Combate entre coral punzante](docs/capturas/coral.jpg) |
 
 <img src="docs/capturas/movil.jpg" alt="Partida en un móvil, en la Sala de Máquinas" width="280" />
 

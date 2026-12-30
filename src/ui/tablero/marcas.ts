@@ -58,15 +58,19 @@ export function pintaFijadas(ctx: Ctx, j: Juego, c: number, av: Avisos, pulso: n
     ctx.globalAlpha = en > 1 ? 0.55 : 0.85;
     trama(ctx, x, y, c, av.peligro, en > 1 ? c * 0.5 : c * 0.3);
     ctx.globalAlpha = 1;
-    // Contorno solo donde acaba la zona.
-    ctx.strokeStyle = av.peligro;
-    ctx.lineWidth = Math.max(2, c * 0.075);
-    if (en > 1) ctx.setLineDash([c * 0.18, c * 0.12]);
+    // Contorno solo donde acaba la zona, sobre un filo oscuro: se distingue de cualquier suelo.
     ctx.beginPath();
     if (!turnos.has(p - 21)) (ctx.moveTo(x, y), ctx.lineTo(x + c, y));
     if (!turnos.has(p + 21)) (ctx.moveTo(x, y + c), ctx.lineTo(x + c, y + c));
     if (!turnos.has(p - 1) || xDe(p) === 0) (ctx.moveTo(x, y), ctx.lineTo(x, y + c));
     if (!turnos.has(p + 1)) (ctx.moveTo(x + c, y), ctx.lineTo(x + c, y + c));
+    const grueso = Math.max(2, c * 0.075);
+    ctx.strokeStyle = av.tinta;
+    ctx.lineWidth = grueso * 2.2;
+    ctx.stroke();
+    ctx.strokeStyle = av.peligro;
+    ctx.lineWidth = grueso;
+    if (en > 1) ctx.setLineDash([c * 0.18, c * 0.12]);
     ctx.stroke();
     ctx.setLineDash([]);
   }

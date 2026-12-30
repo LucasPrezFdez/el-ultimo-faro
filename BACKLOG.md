@@ -2,7 +2,7 @@
 
 Prioridad: P0 imprescindible, P1 importante, P2 deseable. Se actualiza con `node tools/backlog.ts`.
 
-Hechas: 311 · Pendientes: 12 · Total: 323
+Hechas: 314 · Pendientes: 9 · Total: 323
 
 ## Cimientos
 
@@ -197,7 +197,7 @@ Hechas: 311 · Pendientes: 12 · Total: 323
 - [x] **T150** (P1) Fuzzing del motor. *Criterio:* 10.000 acciones al azar sin invariantes rotas.
 - [x] **T151** (P1) Revisión crítica por subagente. *Criterio:* hallazgos añadidos al backlog.
 - [x] **T152** (P1) README con capturas y enlace. *Criterio:* capturas actuales y enlace que funciona.
-- [ ] **T153** (P1) INFORME.md. *Criterio:* resultados finales, equilibrio y limitaciones.
+- [x] **T153** (P1) INFORME.md. *Criterio:* resultados finales, equilibrio y limitaciones.
 - [x] **T154** (P2) Icono y metadatos. *Criterio:* favicon por código y descripción para compartir.
 - [x] **T155** (P2) Funciona sin conexión. *Criterio:* segunda visita sin red carga el juego.
 - [x] **T156** (P2) Peso del paquete. *Criterio:* menos de 300 kB comprimido.
@@ -386,6 +386,6 @@ Hechas: 311 · Pendientes: 12 · Total: 323
 - [ ] **T318** (P2) Cambiar de fase no cancela el golpe cargado. *Criterio:* la fase nueva empieza con su golpe marcado.
 - [ ] **T319** (P2) Madreperla obliga a moverse a quien ataca de lejos. *Criterio:* no se gana quieto.
 - [ ] **T320** (P1) Maqueta jugable con el móvil tumbado. *Criterio:* casillas de 30 px a 844×390.
-- [ ] **T321** (P1) Zonas de peligro con contraste 3:1. *Criterio:* medido en los cuatro modos de color.
-- [ ] **T322** (P2) Textos apagados con contraste 4,5:1. *Criterio:* los siete medidos por la revisión.
+- [x] **T321** (P1) Zonas de peligro con contraste 3:1. *Criterio:* medido en los cuatro modos de color.
+- [x] **T322** (P2) Textos apagados con contraste 4,5:1. *Criterio:* los siete medidos por la revisión.
 - [ ] **T323** (P2) La bitácora sobrevive a recargar. *Criterio:* últimas 50 líneas.

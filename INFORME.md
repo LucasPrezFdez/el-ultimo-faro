@@ -2,7 +2,7 @@
 
 Juego: <https://lucasprezfdez.github.io/el-ultimo-faro/> · Código: <https://github.com/LucasPrezFdez/el-ultimo-faro>
 
-> Borrador en curso. Las cifras de equilibrio se rehacen con la última versión antes de cerrar.
+> Empezado el 29 de diciembre de 2026 a las 16:01 y cerrado hacia las 02:45 del día 30, algo menos de once horas después. El encargo pedía doce; la persona dueña del proyecto permitió acabar antes a condición de pasar todas las comprobaciones.
 
 ## Qué es
 
@@ -27,19 +27,53 @@ Además: mapas procedurales con cámaras especiales, guardado con copia de segur
 - El valor de cada talento y objeto se mide regalándolo al empezar y comparando con las mismas semillas.
 - El dilema de la luz se comprueba obligando al bot a llevar el farol siempre apagado o siempre pleno: las dos cosas tienen que ganar bastante menos que gestionarlo.
 
-{equilibrio}
+### Resultado con la versión final
+
+Bot experto, 1.980 partidas con semillas nuevas (330 por clase, margen de ±5,4 puntos):
+
+| Clase | Victorias |
+|---|---|
+| Farero | 49,7 % |
+| Arponera | 47,0 % |
+| Buzo | 51,8 % |
+| Pirotécnica | 53,0 % |
+| Contrabandista | 53,6 % |
+| Médium | 49,4 % |
+| **Todas** | **50,8 %** |
+
+Con 210 partidas cada uno, el bot medio gana el 14 % y el novato ninguna: cae casi siempre ante el primer jefe. Para quien empieza hay un modo sereno que reduce el daño.
+
+| Cómo lleva el farol el experto | Victorias |
+|---|---|
+| Lo gestiona | 50,8 % |
+| Siempre apagado (540 partidas) | 38,7 % |
+| Siempre pleno (540 partidas) | 29,6 % |
+
+Ningún bot se quedó bloqueado ni intentó una acción inválida. Una partida ganada dura unos 1.430 turnos.
 
 ## Qué cambió gracias a las revisiones
 
 - **Vivir a oscuras era casi siempre lo mejor.** Una revisora automática ganó una partida casi sin luz. Ahora a oscuras se recibe más daño, la sorpresa vale para un solo enemigo y pide un turno a oscuras.
 - **El juego decía «sal de la zona» cuando no se podía.** Las zonas que caen al turno siguiente se centran a un lado y siempre se sale con un paso si hay hueco.
+- **Algunos golpes de jefe no tenían salida andando.** La quinta revisión lo sufrió jugando. Hay una prueba con cada enemigo y cada fase, que además encontró tres casos que nadie había visto.
+- **En el móvil, morir pegado a un enemigo congelaba la partida.** Corregido, con una prueba táctil que falla sin el arreglo.
+- **Dos pestañas se pisaban la partida.** Ahora la que se queda atrás se cierra y lo dice.
 - **No se aprendía al morir.** Hay aviso de «Te mata» y el final cuenta los últimos golpes.
-- **Tras vencer a un jefe había que buscar la escalera.** Ahora queda a la vista, y las partidas ganadas bajaron de unos 1.630 a unos 1.330 turnos.
+- **Tras vencer a un jefe había que buscar la escalera.** Ahora queda a la vista, y las partidas ganadas bajaron de unos 1.630 a unos 1.330 turnos (hoy, con jefes más duros, unos 1.430).
 - **El veneno acumulado mataba sin verse venir.** Tiene un tope sobre el jugador.
 - **Embate y Garfio, dos talentos iniciales, fallaban en diagonal.** Lanzaban al Buzo contra la pared del fondo y hacían que la presa pasara de largo.
 - **Recargar la partida podía cambiar lo que pasaba después.** En una comprobación de 125.000 acciones, la partida viva y la recargada ya coinciden siempre.
 - **Esperar seis turnos ante cada cofre compensaba siempre.** Ahora abrir a oscuras da mejor botín y atrae a alguien.
 - **El Ancla de alma y el Barrilete de pólvora restaban victorias.** La medición de valor lo descubrió: la pólvora despertaba a enemigos dormidos.
+
+## Lo que queda pendiente
+
+Está en `BACKLOG.md` (T314 a T323). Lo más importante:
+
+- Desde media partida sobran perlas: falta en qué gastarlas.
+- Las guardias suben números más que cambiar reglas.
+- Los enemigos de apoyo ayudan poco a los suyos.
+- Con el móvil tumbado no se juega: se pide girarlo.
 
 ## Lo que no se ha podido comprobar
 
