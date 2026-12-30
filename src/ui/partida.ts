@@ -930,8 +930,13 @@ export class PantallaPartida {
       return { validas: senala !== undefined ? [senala] : [], zona: [], cursor: this.encima, ...(c ? { camino: c } : {}) };
     }
     // Con el dedo no se puede pasar por encima: lo que quitaría tu golpe va escrito sobre cada uno.
-    const golpes = tactil() && !j.eleccion ? new Map(j.golpeables().filter((s) => j.ve(s) > 0).map((s) => [s.p, preveGolpe(j, s.p)!])) : null;
-    if (golpes?.size) return { validas: senala !== undefined ? [senala] : [], zona: [], cursor: -1, dano: cifras(golpes) };
+    const golpes = new Map<number, Prevision>();
+    if (tactil() && !j.eleccion && j.g.estado === 'jugando')
+      for (const s of j.golpeables()) {
+        const g = j.ve(s) > 0 ? preveGolpe(j, s.p) : null;
+        if (g) golpes.set(s.p, g);
+      }
+    if (golpes.size) return { validas: senala !== undefined ? [senala] : [], zona: [], cursor: -1, dano: cifras(golpes) };
     return senala !== undefined ? { validas: [senala], zona: [], cursor: -1 } : undefined;
   }
   /** Resumen de lo señalado para quien no tiene la ficha a la vista. */

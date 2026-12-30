@@ -1075,6 +1075,23 @@ try {
   await m.waitForTimeout(2500);
   await foto(m, '23-movil-explora');
   if (await m.locator('.dialogo').count()) await foto(m, '24-movil-dialogo');
+  // Morir con un enemigo pegado y a la vista lleva a la pantalla final, también con el dedo.
+  await m.evaluate(() => {
+    const j = window.__faro!.juego()!;
+    while (j.eleccion) window.__faro!.actua({ t: 'elegir', i: j.eleccion.opciones.length - 1 });
+    const q = [1, -1, 21, -21].map((d) => j.jug.p + d).find((x) => j.libre(x))!;
+    Object.assign(j.invoca('sanguijuela', q, 'enemigo', -1)!, { vida: 90, vidaMax: 90, alerta: 2 });
+    j.jug.luz = j.luzMax();
+    j.jug.farol = 2;
+    j.jug.reliquias = [];
+    j.refresca();
+    j.jug.escudo = 0;
+    j.jug.vida = 1;
+    for (let k = 0; k < 12 && j.g.estado === 'jugando'; k++) window.__faro!.actua({ t: 'esperar' });
+  });
+  const final = await m.waitForSelector('.final', { timeout: 6000 }).catch(() => null);
+  comprueba(!!final, 'móvil: morir junto a un enemigo lleva a la pantalla final');
+  await foto(m, '24b-movil-final');
   await cm.close();
 
   // ── Texto grande en móvil: ninguna pantalla ni diálogo se sale ──
