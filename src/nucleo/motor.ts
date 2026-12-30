@@ -858,7 +858,8 @@ export class Juego {
         if (ctx.autor === -1) return contrarios().filter((c) => this.ve(c as Ser) > 0);
         return contrarios().filter((c) => (esMio ? this.ve(c as Ser) > 0 : true) && distancia(c.p, ctx.origen) <= 7 && hayLinea(this.nivel, c.p, ctx.origen));
       case 'azar': {
-        const l = contrarios().filter((c) => distancia(c.p, ctx.origen) <= 5 && hayLinea(this.nivel, c.p, ctx.origen));
+        // Un rebote no despierta a nadie: solo busca a quien ya está en la pelea.
+        const l = contrarios().filter((c) => (ctx.autor !== -1 || (c as Ser).alerta === 2) && distancia(c.p, ctx.origen) <= 5 && hayLinea(this.nivel, c.p, ctx.origen));
         return l.length ? [this.azar.elige(l)] : [];
       }
       default:

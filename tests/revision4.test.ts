@@ -148,3 +148,15 @@ describe('cuarta revisión', () => {
     expect(defSer(s.def).nombre).toBeTruthy();
   });
 });
+
+it('un rebote al azar no despierta a quien duerme', () => {
+  const j = sala();
+  const dormido = pon(j, 'vigia_hueco', C + 3, { vida: 50, alerta: 0 });
+  const ctx = { autor: -1, origen: C, casillas: [], fuente: 'gatillo' as const };
+  j.aplica([{ t: 'dano', base: 9, a: 'azar' }], ctx);
+  expect([dormido.vida, dormido.alerta]).toEqual([50, 0]);
+  const alerta = pon(j, 'vigia_hueco', C - 3, { vida: 50, alerta: 2 });
+  j.aplica([{ t: 'dano', base: 9, a: 'azar' }], ctx);
+  expect(alerta.vida).toBeLessThan(50);
+  expect(dormido.vida).toBe(50);
+});

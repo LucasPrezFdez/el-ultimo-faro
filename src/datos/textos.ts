@@ -191,7 +191,7 @@ function aQuien(a: Destino | undefined, voz: Voz): string {
     case 'yo': return ' a ti';
     case 'adyacentes': return ' a los enemigos pegados a ti';
     case 'visibles': return ' a los enemigos a la vista';
-    case 'azar': return ' a un enemigo cercano al azar';
+    case 'azar': return ' a un enemigo cercano que ya te haya visto, al azar';
     default: return voz === 'gatillo' ? ' a ese enemigo' : '';
   }
 }
